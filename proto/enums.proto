@@ -420,6 +420,23 @@ enum GpioAction
     SUSTAIN_SOCD_MODE_ADVANCED_2 = 140;
     SUSTAIN_SOCD_MODE_ADVANCED_3 = 141;
     SUSTAIN_SOCD_MODE_ADVANCED_4 = 142;
+    ABSOLUTE_ANALOG_1            = 143;
+    ABSOLUTE_ANALOG_2            = 144;
+    ABSOLUTE_ANALOG_3            = 145;
+    ABSOLUTE_ANALOG_4            = 146;
+    ABSOLUTE_ANALOG_5            = 147;
+    ABSOLUTE_ANALOG_6            = 148;
+    ABSOLUTE_ANALOG_7            = 149;
+    ABSOLUTE_ANALOG_8            = 150;
+    ABSOLUTE_ANALOG_9            = 151;
+}
+
+enum AbsoluteAnalogStick
+{
+    option (nanopb_enumopt).long_names = false;
+
+    ABSOLUTE_ANALOG_STICK_LEFT  = 0;
+    ABSOLUTE_ANALOG_STICK_RIGHT = 1;
 }
 
 enum GpioDirection
@@ -517,6 +534,15 @@ enum GamepadHotkey
     HOTKEY_SOCD_ADVANCED_2       = 89;
     HOTKEY_SOCD_ADVANCED_3       = 90;
     HOTKEY_SOCD_ADVANCED_4       = 91;
+    HOTKEY_ABSOLUTE_ANALOG_1     = 92;
+    HOTKEY_ABSOLUTE_ANALOG_2     = 93;
+    HOTKEY_ABSOLUTE_ANALOG_3     = 94;
+    HOTKEY_ABSOLUTE_ANALOG_4     = 95;
+    HOTKEY_ABSOLUTE_ANALOG_5     = 96;
+    HOTKEY_ABSOLUTE_ANALOG_6     = 97;
+    HOTKEY_ABSOLUTE_ANALOG_7     = 98;
+    HOTKEY_ABSOLUTE_ANALOG_8     = 99;
+    HOTKEY_ABSOLUTE_ANALOG_9     = 100;
 }
 
 // This has to be kept in sync with LEDFormat in NeoPico.h
