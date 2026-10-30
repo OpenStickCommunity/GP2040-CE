@@ -156,7 +156,8 @@ enum InputMode
     INPUT_MODE_PS5 = 13;
     INPUT_MODE_GENERIC = 14;
     INPUT_MODE_SWITCH_PRO = 15;
-    INPUT_MODE_P5GENERAL = 16;
+    // reuse this and remove deprecated for a new type since P5General is baked into PS5
+    INPUT_MODE_P5GENERAL = 16 [deprecated = true];
     INPUT_MODE_SINPUT = 17;
     INPUT_MODE_SWITCH2_PRO = 19;
     INPUT_MODE_CONFIG = 255;
