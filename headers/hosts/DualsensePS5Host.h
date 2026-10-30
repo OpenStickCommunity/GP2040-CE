@@ -8,8 +8,6 @@
 
 #include <gphost.h>
 
-#include "drivers/p5general/P5GeneralDescriptors.h"
-
 //
 // Dualsense PS5 Controller Host
 //

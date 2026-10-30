@@ -17,7 +17,6 @@
 #include "drivers/xbone/XBOneDriver.h"
 #include "drivers/xboxog/XboxOriginalDriver.h"
 #include "drivers/xinput/XInputDriver.h"
-#include "drivers/p5general/P5GeneralDriver.h"
 #include "drivers/sinput/SInputDriver.h"
 
 #include "usbhostmanager.h"
