@@ -34,7 +34,7 @@ void PS3Driver::initialize() {
             .steeringLow = LSB(PS3_WHEEL_MID),
             .steeringHigh = MSB(PS3_WHEEL_MID),
             .reserved1 = 1,
-            .combinedPedals = PS3_JOYSTICK_MID,
+            .combinedPedals = PS3_WHEEL_PEDALS_MID,
             .dpadDirection = PS3_HAT_NOTHING,
             .reserved2 = 1,
             .gasPedal = PS3_JOYSTICK_MAX,
@@ -76,8 +76,7 @@ void PS3Driver::initialize() {
 
         ps3ReportAlt = {};
         ps3ReportAlt.drums.dpadDirection = PS3_HAT_NOTHING;
-        ps3ReportAlt.drums.padding0[0] = PS3_JOYSTICK_MID;
-        ps3ReportAlt.drums.padding0[1] = PS3_JOYSTICK_MID;
+        memset(ps3ReportAlt.drums.padding0, PS3_JOYSTICK_MID, sizeof(ps3ReportAlt.drums.padding0));
 
         buttonDrumPadRed = new GamepadButtonMapping(0);
         buttonDrumPadBlue = new GamepadButtonMapping(0);
@@ -248,10 +247,10 @@ bool PS3Driver::process(Gamepad * gamepad) {
         ps3Report.buttonPS       = gamepad->pressedA1();
         ps3Report.buttonTP       = gamepad->pressedA2();
 
-        ps3Report.leftStickX = static_cast<uint8_t>(gamepad->state.lx >> 8);
-        ps3Report.leftStickY = static_cast<uint8_t>(gamepad->state.ly >> 8);
-        ps3Report.rightStickX = static_cast<uint8_t>(gamepad->state.rx >> 8);
-        ps3Report.rightStickY = static_cast<uint8_t>(gamepad->state.ry >> 8);
+        ps3Report.leftStickX = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.lx >> 8;
+        ps3Report.leftStickY = gamepad->state.ly == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ly >> 8;
+        ps3Report.rightStickX = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.rx >> 8;
+        ps3Report.rightStickY = gamepad->state.ry == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ry >> 8;
 
         if (gamepad->hasAnalogTriggers)
         {
@@ -401,10 +400,10 @@ bool PS3Driver::process(Gamepad * gamepad) {
             ps3ReportAlt.gamepad.buttonPS     = gamepad->pressedA1();
             ps3ReportAlt.gamepad.buttonTP     = gamepad->pressedA2();
 
-            ps3ReportAlt.gamepad.leftStickX = static_cast<uint8_t>(gamepad->state.lx >> 8);
-            ps3ReportAlt.gamepad.leftStickY = static_cast<uint8_t>(gamepad->state.ly >> 8);
-            ps3ReportAlt.gamepad.rightStickX = static_cast<uint8_t>(gamepad->state.rx >> 8);
-            ps3ReportAlt.gamepad.rightStickY = static_cast<uint8_t>(gamepad->state.ry >> 8);
+            ps3ReportAlt.gamepad.leftStickX = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.lx >> 8;
+            ps3ReportAlt.gamepad.leftStickY = gamepad->state.ly == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ly >> 8;
+            ps3ReportAlt.gamepad.rightStickX = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.rx >> 8;
+            ps3ReportAlt.gamepad.rightStickY = gamepad->state.ry == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ry >> 8;
 
             if (gamepad->hasAnalogTriggers)
             {

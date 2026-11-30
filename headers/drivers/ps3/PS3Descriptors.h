@@ -74,12 +74,13 @@
 
 // HID analog sticks only report 8 bits
 #define PS3_JOYSTICK_MIN 0x00
-#define PS3_JOYSTICK_MID 0x7F
+#define PS3_JOYSTICK_MID 0x80
 #define PS3_JOYSTICK_MAX 0xFF
 
 #define PS3_WHEEL_MIN 0x000
 #define PS3_WHEEL_MID 0x200
 #define PS3_WHEEL_MAX 0x3FF
+#define PS3_WHEEL_PEDALS_MID 0x7F
 
 #define PS3_CENTER_SIXAXIS 0xFF01
 
@@ -335,9 +336,8 @@ typedef struct __attribute((packed, aligned(1)))
 
             uint8_t dpadDirection;
 
-            uint8_t padding0[2];
-            uint8_t midi0;
-            uint8_t padding1[5];
+            uint8_t padding0[4];
+            uint8_t padding1[4];
 
             uint8_t velocityYellow;
             uint8_t velocityRed;

@@ -143,10 +143,6 @@ void XInputDriver::initialize() {
         .buttons2 = 0,
         .lt = 0,
         .rt = 0,
-        .lx = GAMEPAD_JOYSTICK_MID,
-        .ly = GAMEPAD_JOYSTICK_MID,
-        .rx = GAMEPAD_JOYSTICK_MID,
-        .ry = GAMEPAD_JOYSTICK_MID,
         ._reserved = { },
     };
 
@@ -297,9 +293,9 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
         | (gamepad->pressedB4() ? XBOX_MASK_Y    : 0)
     ;
 
-    xinputReport.lx = static_cast<int16_t>(gamepad->state.lx) + INT16_MIN;
+    xinputReport.lx = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? 0 : gamepad->state.lx + INT16_MIN;
     xinputReport.ly = static_cast<int16_t>(~gamepad->state.ly) + INT16_MIN;
-    xinputReport.rx = static_cast<int16_t>(gamepad->state.rx) + INT16_MIN;
+    xinputReport.rx = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? 0 : gamepad->state.rx + INT16_MIN;
     xinputReport.ry = static_cast<int16_t>(~gamepad->state.ry) + INT16_MIN;
 
     if (gamepad->hasAnalogTriggers)
@@ -513,6 +509,9 @@ bool XInputDriver::vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_co
             tud_control_xfer(rhport, request, tud_buffer, len);
         }
     } else if (request->bmRequestType_bit.direction == TUSB_DIR_OUT) {
+        if (request->bRequest == XSM360_AUTH_KEEPALIVE && request->wLength == 0) {
+            return stage != CONTROL_STAGE_SETUP || tud_control_status(rhport, request);
+        }
         if ((request->bRequest != XSM360_INIT_AUTH || request->wLength != X360_AUTHLEN_CONSOLE_INIT) &&
             (request->bRequest != XSM360_VERIFY_AUTH || request->wLength != X360_AUTHLEN_CHALLENGE)) {
             return false;

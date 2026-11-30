@@ -43,8 +43,8 @@ static uint8_t xb1_guide_on[] = { 0x01, 0x5b };
 static uint8_t xb1_guide_off[] = { 0x00, 0x5b };
 
 // Neutral 14-byte gamepad core: buttons, triggers, LX/LY/RX/RY
-static uint8_t xboneIdle[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff,
-                       0x00, 0x00, 0xff, 0xff, 0x00, 0x00};
+static uint8_t xboneIdle[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                       0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 
 // Security status: 01 00 = authenticated; 01 01 = retry; 01 02 = failed
@@ -389,10 +389,6 @@ void XBOneDriver::initialize() {
         .rightThumbClick = 0,
         .leftTrigger = 0,
         .rightTrigger = 0,
-        .leftStickX = GAMEPAD_JOYSTICK_MID,
-        .leftStickY = GAMEPAD_JOYSTICK_MID,
-        .rightStickX = GAMEPAD_JOYSTICK_MID,
-        .rightStickY = GAMEPAD_JOYSTICK_MID
     };
     class_driver = 	{
 #if CFG_TUSB_DEBUG >= 2
@@ -548,9 +544,9 @@ bool XBOneDriver::process(Gamepad * gamepad) {
     newInputReport.dpadLeft = gamepad->pressedLeft();
     newInputReport.dpadRight = gamepad->pressedRight();
 
-    newInputReport.leftStickX = static_cast<int16_t>(gamepad->state.lx) + INT16_MIN;
+    newInputReport.leftStickX = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? 0 : gamepad->state.lx + INT16_MIN;
     newInputReport.leftStickY = static_cast<int16_t>(~gamepad->state.ly) + INT16_MIN;
-    newInputReport.rightStickX = static_cast<int16_t>(gamepad->state.rx) + INT16_MIN;
+    newInputReport.rightStickX = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? 0 : gamepad->state.rx + INT16_MIN;
     newInputReport.rightStickY = static_cast<int16_t>(~gamepad->state.ry) + INT16_MIN;
 
     // Expand 8-bit triggers to 10 bits by replicating the high bits.
