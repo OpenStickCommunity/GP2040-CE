@@ -816,6 +816,15 @@ const HOTKEY_ACTIONS = [
 	{ labelKey: 'hotkey-actions.socd-advanced-2', value: 89 },
 	{ labelKey: 'hotkey-actions.socd-advanced-3', value: 90 },
 	{ labelKey: 'hotkey-actions.socd-advanced-4', value: 91 },
+	{ labelKey: 'hotkey-actions.absolute-analog-1', value: 92 },
+	{ labelKey: 'hotkey-actions.absolute-analog-2', value: 93 },
+	{ labelKey: 'hotkey-actions.absolute-analog-3', value: 94 },
+	{ labelKey: 'hotkey-actions.absolute-analog-4', value: 95 },
+	{ labelKey: 'hotkey-actions.absolute-analog-5', value: 96 },
+	{ labelKey: 'hotkey-actions.absolute-analog-6', value: 97 },
+	{ labelKey: 'hotkey-actions.absolute-analog-7', value: 98 },
+	{ labelKey: 'hotkey-actions.absolute-analog-8', value: 99 },
+	{ labelKey: 'hotkey-actions.absolute-analog-9', value: 100 },
 ];
 
 const FORCED_SETUP_MODES = [

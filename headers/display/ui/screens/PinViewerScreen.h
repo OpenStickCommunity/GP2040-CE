@@ -158,6 +158,15 @@ class PinViewerScreen : public GPScreen {
             {GpioAction::MODE_WHEEL_PEDAL_GAS, "GAS"},
             {GpioAction::MODE_WHEEL_PEDAL_BRAKE, "BRAKE"},
             {GpioAction::MODE_WHEEL_PEDAL_CLUTCH, "CLUTCH"},
+            {GpioAction::ABSOLUTE_ANALOG_1, "AA1"},
+            {GpioAction::ABSOLUTE_ANALOG_2, "AA2"},
+            {GpioAction::ABSOLUTE_ANALOG_3, "AA3"},
+            {GpioAction::ABSOLUTE_ANALOG_4, "AA4"},
+            {GpioAction::ABSOLUTE_ANALOG_5, "AA5"},
+            {GpioAction::ABSOLUTE_ANALOG_6, "AA6"},
+            {GpioAction::ABSOLUTE_ANALOG_7, "AA7"},
+            {GpioAction::ABSOLUTE_ANALOG_8, "AA8"},
+            {GpioAction::ABSOLUTE_ANALOG_9, "AA9"},
         };
 };
 
