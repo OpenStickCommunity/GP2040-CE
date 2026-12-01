@@ -140,6 +140,8 @@ static const struct {
     { "turboToggle6Pin", "turboToggle6ButtonMask" },
     { "turboToggle7Pin", "turboToggle7ButtonMask" },
     { "turboToggle8Pin", "turboToggle8ButtonMask" },
+};
+
 // ArduinoJson stores const char* keys by pointer, so these must be literals, not a stack buffer.
 static const struct {
     const char* enabled;
@@ -2731,6 +2733,9 @@ std::string setAddonOptions()
     for (int index = 0; index < ABSOLUTE_ANALOG_COUNT; index++) {
         docToValue(absoluteAnalogOptions.entries[index].enabled, doc, ABSOLUTE_ANALOG_KEYS[index].enabled);
         docToValue(absoluteAnalogOptions.entries[index].stick, doc, ABSOLUTE_ANALOG_KEYS[index].stick);
+        if (absoluteAnalogOptions.entries[index].stick != ABSOLUTE_ANALOG_STICK_RIGHT) {
+            absoluteAnalogOptions.entries[index].stick = ABSOLUTE_ANALOG_STICK_LEFT;
+        }
         docToValue(absoluteAnalogOptions.entries[index].x, doc, ABSOLUTE_ANALOG_KEYS[index].x);
         docToValue(absoluteAnalogOptions.entries[index].y, doc, ABSOLUTE_ANALOG_KEYS[index].y);
     }

@@ -547,6 +547,7 @@ const AbsoluteAnalog = ({
 											value={values[stickKey]}
 											error={errors[stickKey]}
 											isInvalid={Boolean(errors[stickKey])}
+											disabled={!values[enabledKey]}
 											onChange={handleChange}
 										>
 											<option value={0}>
@@ -567,7 +568,11 @@ const AbsoluteAnalog = ({
 											value={values[xKey]}
 											error={errors[xKey]}
 											isInvalid={Boolean(errors[xKey])}
+											disabled={!values[enabledKey]}
 											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setFieldValue(xKey, e.target.value)
+											}
+											onBlur={(e: React.FocusEvent<HTMLInputElement>) =>
 												setFieldValue(xKey, clampAxis(Number(e.target.value)))
 											}
 										/>
@@ -581,7 +586,11 @@ const AbsoluteAnalog = ({
 											value={values[yKey]}
 											error={errors[yKey]}
 											isInvalid={Boolean(errors[yKey])}
+											disabled={!values[enabledKey]}
 											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setFieldValue(yKey, e.target.value)
+											}
+											onBlur={(e: React.FocusEvent<HTMLInputElement>) =>
 												setFieldValue(yKey, clampAxis(Number(e.target.value)))
 											}
 										/>

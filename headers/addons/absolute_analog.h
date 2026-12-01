@@ -31,4 +31,4 @@ private:
     Mask_t pinMasks[ABSOLUTE_ANALOG_COUNT];
 };
 
-#endif  // _AbsoluteAnalog_H_
+#endif  // _AbsoluteAnalog_H

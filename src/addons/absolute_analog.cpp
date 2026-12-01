@@ -1,15 +1,23 @@
 #include "addons/absolute_analog.h"
 #include "storagemanager.h"
-#include "helper.h"
 #include "config.pb.h"
+#include "drivermanager.h"
+
+static_assert(ABSOLUTE_ANALOG_COUNT == sizeof(AbsoluteAnalogOptions::entries) / sizeof(AbsoluteAnalogEntry),
+    "ABSOLUTE_ANALOG_COUNT must match max_count of AbsoluteAnalogOptions.entries in config.proto");
 
 // Scale -255..255 into the gamepad's 16-bit axis range
 static uint16_t scaleAxis(int32_t value) {
     if (value > ABSOLUTE_ANALOG_AXIS_MAX) value = ABSOLUTE_ANALOG_AXIS_MAX;
     if (value < -ABSOLUTE_ANALOG_AXIS_MAX) value = -ABSOLUTE_ANALOG_AXIS_MAX;
 
-    int32_t scaled = (int32_t)GAMEPAD_JOYSTICK_MID +
-        ((value * ((int32_t)GAMEPAD_JOYSTICK_MID + 1)) / ABSOLUTE_ANALOG_AXIS_MAX);
+    int32_t midValue = GAMEPAD_JOYSTICK_MID;
+    if (DriverManager::getInstance().getDriver() != nullptr) {
+        midValue = DriverManager::getInstance().getDriver()->GetJoystickMidValue();
+    }
+
+    int32_t span = (value >= 0) ? ((int32_t)GAMEPAD_JOYSTICK_MAX - midValue) : (midValue - (int32_t)GAMEPAD_JOYSTICK_MIN);
+    int32_t scaled = midValue + ((value * span) / ABSOLUTE_ANALOG_AXIS_MAX);
 
     if (scaled < (int32_t)GAMEPAD_JOYSTICK_MIN) scaled = (int32_t)GAMEPAD_JOYSTICK_MIN;
     if (scaled > (int32_t)GAMEPAD_JOYSTICK_MAX) scaled = (int32_t)GAMEPAD_JOYSTICK_MAX;
@@ -47,15 +55,15 @@ void AbsoluteAnalogAddon::setup() {
     for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++)
     {
         switch (pinMappings[pin].action) {
-            case GpioAction::ABSOLUTE_ANALOG_1: pinMasks[0] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_2: pinMasks[1] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_3: pinMasks[2] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_4: pinMasks[3] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_5: pinMasks[4] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_6: pinMasks[5] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_7: pinMasks[6] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_8: pinMasks[7] |= 1 << pin; break;
-            case GpioAction::ABSOLUTE_ANALOG_9: pinMasks[8] |= 1 << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_1: pinMasks[0] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_2: pinMasks[1] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_3: pinMasks[2] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_4: pinMasks[3] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_5: pinMasks[4] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_6: pinMasks[5] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_7: pinMasks[6] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_8: pinMasks[7] |= Mask_t{1} << pin; break;
+            case GpioAction::ABSOLUTE_ANALOG_9: pinMasks[8] |= Mask_t{1} << pin; break;
             default:    break;
         }
     }
