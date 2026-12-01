@@ -19,6 +19,10 @@ export default {
 		'プロファイルの変更ホットキーに設定しているボタンや方向キーの設定変更は、現在のプロファイル選択状況がわからなくなる原因となるため非推奨です。',
 	'profile-copy-base': 'Baseプロファイルをコピー',
 	'pin-inversion-label': '端子入力反転',
+	'profile-socd-mode-label': 'SOCDクリーナモード',
+	'profile-socd-mode-global': 'グローバル設定を利用',
+	'profile-socd-mode-description':
+		'このプロファイルが有効な間利用。ただしSOCDスライダーの設定値が優先されます。',
 	'pin-inversion-tooltip':
 		'端子横にチェックボックスを表示します。チェックをつけた端子はアクティブハイ判定となり、端子入力が＋状態で押下判定となります。',
 	'pin-invert-label': 'GP{{pin}}反転',
