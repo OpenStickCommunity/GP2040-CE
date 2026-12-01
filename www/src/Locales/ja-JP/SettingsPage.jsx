@@ -141,36 +141,10 @@ export default {
 		stock: '標準',
 		custom: 'カスタム',
 	},
-	'switch2-pro-identity-label': 'コントローラ種別',
-	'switch2-pro-identity-options': {
-		pro2: 'Switch 2 Pro コントローラー',
-		gamecube: 'GameCube コントローラー',
-	},
 	'switch2-pro-gamecube-no-options':
 		'GameCubeコントローラモードに追加の設定はありません。',
 	'switch2-pro-joycon2-experimental-warning':
 		'<strong>注意:</strong> {{mode}} モードは実験機能です。大抵の場合においては他のSwitch 2 Pro コントローラー等のコントローラ種別を選択することを推奨します。このモードを試したい場合はNintendo Switch 2のコントローラー接続画面でペアリングボタンを押してJoy-Con 2が水平状態で表示されたことを確認ください。この作業はSwtich 2がスリープから復帰する毎に実施する必要が有ります。メイン画面でペアリングしてしまうとJoy-Conが縦状態でペアリングされボタンのマッピングが正しく動作しません。',
-	'switch2-pro-joycon2-color-explanation':
-		'このコントローラをSwitchが何色で表示するかを設定します。',
-	'switch2-pro-joycon2-color-presets': {
-		stock: '標準',
-		'purple-green': '紫 / 緑',
-		'blue-yellow': '青 / 黄',
-		custom: 'カスタム',
-	},
-	'switch2-pro-joycon2-color-parts': {
-		body: '本体',
-		buttons: 'ボタン',
-		accent: 'アクセント',
-		stick: 'スティック',
-	},
-	'switch2-pro-color-label': 'コントローラ表示色',
-	'switch2-pro-color-explanation':
-		'このコントローラをSwitch 2が何色で表示するかを設定します。',
-	'switch2-pro-color-presets': {
-		stock: '標準',
-		custom: 'カスタム',
-	},
 	'switch-pro-joycon-single-note':
 		"Joy-Con単体での利用の場合は、「持ちかた/順番を変える」に行きSL+SR ({{buttons}}) を押下してください。この操作は {{mode}} とJoy-Con (L + R)モードを切替える毎に実施が必要です",
 	'switch-pro-joycon-single-warning':
@@ -196,12 +170,6 @@ export default {
 		'left-buttons': '左ボタン',
 		'right-body': '右本体',
 		'right-buttons': '右ボタン',
-	},
-	'switch2-pro-color-parts': {
-		'face-plate': 'フェースプレート',
-		buttons: 'ボタン',
-		highlight: 'ハイライト',
-		'main-body': '本体',
 	},
 	'ps4-id-mode-options': {
 		console: 'コンソール',
