@@ -21,7 +21,7 @@ uint32_t getMillis() {
 	return to_ms_since_boot(get_absolute_time());
 }
 
-uint64_t getMicro() {
+uint64_t __not_in_flash_func(getMicro)() {
 	return to_us_since_boot(get_absolute_time());
 }
 

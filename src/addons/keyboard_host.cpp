@@ -18,7 +18,7 @@ void KeyboardHostAddon::setup() {
   ((KeyboardHostListener*)listener)->setup();
 }
 
-void KeyboardHostAddon::preprocess() {
+void __not_in_flash_func(KeyboardHostAddon::preprocess)() {
   ((KeyboardHostListener*)listener)->process();
 }
 
