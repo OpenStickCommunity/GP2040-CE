@@ -32,9 +32,34 @@ export default {
 	'voltage-table-pressed-text': '最大押下',
 	'voltage-table-polarity-text': '極性',
 	'voltage-table-rapid-trigger-text': 'ラピッドトリガー',
-	'voltage-table-release-text': 'ラピッドトリガー判定値',
-	'voltage-table-noise-text': 'ラピッドトリガーノイズ除去',
+	'voltage-table-press-sensitivity-text': 'RT 押下',
+	'voltage-table-release-sensitivity-text': 'RT 戻り',
+	'voltage-table-continuous-text': '連続 RT',
+	'voltage-table-noise-text': 'ヒステリシス',
 	'voltage-table-disabled-label': '(無効)',
+	'voltage-table-enabled-label': '有効',
+	'voltage-table-off-label': '無効',
+	'voltage-table-na-label': 'N/A',
+	'voltage-table-separate-text': '個別 RT',
+	'voltage-table-edit-label': 'テーブル編集',
+	'voltage-table-unsaved-text': '{{count}}個のトリガーが未保存',
+	'voltage-table-discard-button': '未保存の変更を破棄',
+	'voltage-table-discard-confirm':
+		'編集中のみ保存のトリガー設定や調整知を破棄します。よろしいですか？',
+	'direct-label': '直接',
+	'quick-calibration-button': 'クイック調整 ⚡',
+	'quick-calibration-header-text': 'クイック調整',
+	'quick-calibration-instructions':
+		'すべてのボタンが未押下状態で開いてください。各ボタンを下死点まで押下してから離してください。ボタンの可動範囲が記録され緑になります。' +
+		'すべて完了したら完了ボタンを推してください。緑になったボタンのみ更新されます。作動点については同様の値が保持されます。' +
+		'完了後には必ず押下判定値保存ボタンを押してください。',
+	'quick-calibrated-count': '{{total}} 中 {{count}} 個調整完了',
+	'quick-no-triggers': 'ADC端子にトリガーが有効なマルチプレクサ端子がありません',
+	'quick-read-error': 'ホールセンサトリガーの値を読み込めませんでした。',
+	'quick-cancel-button': 'キャンセル',
+	'quick-finish-button': '完了',
+	'switch-travel-label': 'スイッチストローク変換(mm)',
+	'switch-travel-placeholder': '例：4.0',
 	'overwrite-all-warning': '全ボタンに反映',
 	'overwrite-confirm': '全ボタン設定反映確認',
 	'next-calibration-text': '次へ',
@@ -47,8 +72,27 @@ export default {
 	'pressed-text': '押下！',
 	'idle-input-text': '未押下電圧',
 	'activation-input-text': '押下判定電圧',
-	'rapid-trigger-threshold-input-text': 'ラピッドトリガー作動値',
-	'rapid-trigger-noise-input-text': 'ラピッドトリガーノイズ除去',
+	'actuation-point-text': '作動点',
+	'rapid-trigger-description':
+		'ラピッドトリガーは固定の作動点ではなく押下方向と戻り方向のそれぞれのストローク量で押下状態を判定します。連続ラピッドトリガーを有効にしない限りは一定の作動点以下でのみ稼働します。',
+	'rt-sensitivity-input-text': 'ラピッドトリガー感度',
+	'rt-sensitivity-description':
+		'ボタンが未押下判定になるために必要な戻り方向のストローク量、または押下方向で押下判定になるまでのストローク量。値が少ない程判定しやすくなります。',
+	'rt-press-sensitivity-input-text': '押下方向感度',
+	'rt-press-sensitivity-description':
+		'ラピッドトリガーリリース後に再度押下判定するために必要な押下ストローク量',
+	'rt-release-sensitivity-input-text': '戻り方向感度',
+	'rt-release-sensitivity-description':
+		'押下判定解除に必要な戻り方向のストローク量',
+	'rt-separate-sensitivity-label': '押下／戻り方向個別感度設定',
+	'rt-separate-sensitivity-description':
+		'押下方向と戻り方向で個別の感度を設定します。',
+	'rt-continuous-label': '連続ラピッドトリガー',
+	'rt-continuous-description':
+		'作動点未満でも完全にボタンがリリースされるまでラピッドトリガー判定を有効にします。',
+	'hysteresis-input-text': 'ヒステリシス',
+	'hysteresis-description':
+		'チャタリング除去に設定するヒステリシス値。ラピッドトリガーの最低感度にもなるため、センサーのノイズ値よりは大きく設定してください。',
 	'pressed-input-text': '最大押下電圧',
 	'activation-reading-text': '押下判定電圧値:',
 	'calibrate-all-button': '全センサの調整 🧲',

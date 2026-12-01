@@ -21,6 +21,9 @@ export default {
 	},
 	'input-mode-group': {
 		primary: '主要入力モード',
+		sony: 'ソニーモード',
+		nintendo: '任天堂モード',
+		microsoft: 'マイクロソフトモード',
 		mini: 'Mini/Classic コンソールモード',
 	},
 	'boot-input-mode-label': '起動時入力モード',
@@ -50,6 +53,18 @@ export default {
 		'first-win': '先入力優先',
 		off: '無効',
 	},
+	'advanced-socd-description':
+		'各スロットの各軸毎にルール設定。有効化されたスロットは上記のSOCDクリーナモードリストに表示され、ホットキーかGPIO端子に割り当て可能になります。スロットが有効な場合、二重の軸入力はニュートラル判定となります。',
+	'advanced-socd-enabled-label': 'SOCD詳細設定',
+	'advanced-socd-name-label': '名称',
+	'advanced-socd-up-down-label': '上下同時',
+	'advanced-socd-left-right-label': '左右同時',
+	'advanced-socd-action-label': 'カスタムSOCD: {{name}}',
+	'advanced-socd-axis-neutral': 'ニュートラル',
+	'advanced-socd-axis-last-win': '後入力優先',
+	'advanced-socd-axis-first-win': '先入力優先',
+	'advanced-socd-axis-off': 'クリーナ無効',
+	'advanced-socd-axis-up-priority': '上優先',
 	'profile-label': 'プロファイル',
 	'debounce-delay-label': 'チャタリング除去ディレイ(ミリ秒)',
 	'mini-menu-gamepad-input':
@@ -71,6 +86,8 @@ export default {
 		stock: '標準',
 		'purple-green': '紫 / 緑',
 		'blue-yellow': '青 / 黄',
+		'legendary-left': '伝説40周年 左',
+		'legendary-right': '伝説40周年 右',
 		custom: 'カスタム',
 	},
 	'switch2-pro-joycon2-color-parts': {
@@ -84,6 +101,7 @@ export default {
 		'Switch 2上でこのコントローラを何色で表示するかを設定します。',
 	'switch2-pro-color-presets': {
 		stock: '標準',
+		legendary: '伝説40周年',
 		gp2040: 'GP2040-CE',
 		custom: 'カスタム',
 	},
@@ -92,6 +110,11 @@ export default {
 		buttons: 'ボタン',
 		highlight: 'ハイライト',
 		'main-body': '本体',
+		'left-shoulder': '左ショルダー',
+		'right-shoulder': '右ショルダー',
+		sticks: 'アナログスティック',
+		'left-ring': '左リング',
+		'right-ring': '右リング',
 	},
 	'ps4-id-mode-label': '識別モード',
 	'ps4-id-mode-explanation-text':
@@ -185,7 +208,7 @@ export default {
 		emulation: 'リモート/エミュレーション',
 	},
 	'ps5-mode-explanation-text':
-		'PS5モードはGP2040-CEコントローラを認証済みPS5互換アケコンとして動作させることができます。',
+		'PS5モードはGP2040-CEコントローラを認証済みPS5互換コントローラとして動作させることができます。',
 	'ps5-mode-warning-text':
 		'<span>⏳ 警告 ⏳:</span> 認証無しの場合8分でPS5はタイムアウトして切断します.',
 	'ps5-usb-host-mode-text':
