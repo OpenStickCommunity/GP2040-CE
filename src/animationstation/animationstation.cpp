@@ -133,8 +133,10 @@ bool AnimationStation::IncreaseProfile() {
     // find next valid index
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
     int32_t nextIndex = options.baseProfileIndex;
+    if ( nextIndex < -1 || nextIndex >= MAX_ANIMATION_PROFILES ) // test profile, start from the top
+        nextIndex = -1;
     while ( 1 ) { // find the next LED profile or disable profile
-        if ( nextIndex == MAX_ANIMATION_PROFILES-1 ) { // disable profile
+        if ( nextIndex >= MAX_ANIMATION_PROFILES-1 ) { // disable profile
             SetMode(-1);
             EventManager::getInstance().triggerEvent(new GPLEDEvent(true, false, false, false, false));
             return true;
@@ -156,11 +158,11 @@ bool AnimationStation::DecreaseProfile() {
     // find next valid index
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
     int32_t prevIndex = options.baseProfileIndex;
-    if ( prevIndex == -1 ) { // Disabled, wraparound to the top
+    if ( prevIndex < 0 || prevIndex > MAX_ANIMATION_PROFILES ) { // Disabled or test profile, wraparound to the top
       prevIndex = MAX_ANIMATION_PROFILES;
     }
     while ( 1 ) {
-        if ( prevIndex == 0 ) { // disable profile
+        if ( prevIndex <= 0 ) { // disable profile
             SetMode(-1);
             EventManager::getInstance().triggerEvent(new GPLEDEvent(true, false, false, false, false));
             return true;
@@ -678,7 +680,7 @@ RGB AnimationStation::GetColorForIndex(uint32_t ColorIndex) {
 
     //must be custom color
     ColorIndex -= colors.size();
-    if(ColorIndex > customColors.size())
+    if(ColorIndex >= customColors.size())
     {
       //error, no such color
       return colors[0];
@@ -727,7 +729,8 @@ RGB AnimationStation::StaticGetNonPressedColorForLight(Lights* AllLights, uint32
     else
     {
       //case light or player led
-      colIndex = options.profiles[options.baseProfileIndex].nonButtonStaticColors.bytes[thisLight->NonButtonIndex];
+      const AnimationProfile& profile = options.profiles[options.baseProfileIndex];
+      colIndex = ((uint32_t)thisLight->NonButtonIndex < profile.nonButtonStaticColors.size) ? profile.nonButtonStaticColors.bytes[thisLight->NonButtonIndex] : 0;
     }
   }
 

@@ -29,11 +29,12 @@ private:
     uint8_t gpadToBinary(DpadMode, GamepadState);
     uint8_t updateDpadDDI(uint8_t dpad, DpadDirection direction);
     uint8_t filterToFourWayModeDDI(uint8_t dpad);
-    void SOCDDualClean(SOCDMode);
-    uint8_t SOCDCombine(SOCDMode, uint8_t);
-    uint8_t SOCDGamepadClean(uint8_t, bool isLastWin);
+    void SOCDDualClean(SOCDMode udMode, SOCDMode lrMode);
+    uint8_t SOCDCombine(SOCDMode udMode, SOCDMode lrMode, uint8_t);
+    uint8_t SOCDGamepadClean(uint8_t, bool udLastWin, bool lrLastWin);
     void OverrideGamepad(Gamepad *, DpadMode, uint8_t);
-    const SOCDMode getSOCDMode(Gamepad *);
+    // Per-axis SOCD modes, so Advanced SOCD slots work here too
+    void getSOCDModes(Gamepad *, SOCDMode& udMode, SOCDMode& lrMode);
     uint8_t dualState;          // Dual Directional State
     DpadDirection lastGPUD; // Gamepad Last Up-Down
     DpadDirection lastGPLR; // Gamepad Last Left-Right

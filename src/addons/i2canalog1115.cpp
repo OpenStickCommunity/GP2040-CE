@@ -65,10 +65,11 @@ void I2CAnalog1115Input::setup() {
 
   instance.invert = options.invert_enabled;
   instance.autoCalibrate = options.autoCalibrate;
-  instance.lxChannel = options.lxChannel;
-  instance.lyChannel = options.lyChannel;
-  instance.rxChannel = options.rxChannel;
-  instance.ryChannel = options.ryChannel;
+  // channels index pins[4], fall back to the default order if one is out of range
+  instance.lxChannel = options.lxChannel < ADS1115_CHANNEL_COUNT ? options.lxChannel : ANALOG1115_LX_CHANNEL;
+  instance.lyChannel = options.lyChannel < ADS1115_CHANNEL_COUNT ? options.lyChannel : ANALOG1115_LY_CHANNEL;
+  instance.rxChannel = options.rxChannel < ADS1115_CHANNEL_COUNT ? options.rxChannel : ANALOG1115_RX_CHANNEL;
+  instance.ryChannel = options.ryChannel < ADS1115_CHANNEL_COUNT ? options.ryChannel : ANALOG1115_RY_CHANNEL;
 
   instance.inner_deadzone[0] = options.channel0InnerDeadzone * (1 << 16) / 100;
   instance.outer_deadzone[0] = options.channel0OuterDeadzone * (1 << 16) / 100;
@@ -105,11 +106,11 @@ void I2CAnalog1115Input::process() {
     instance.pins[channelHop] = (uint16_t)result;
 
     channelHop = (channelHop + 1) % 4; // Loop 0-3
-    // Skip if disabled
-    if (!((ADS1115_CHANNEL_FLAG_START >> channelHop) &
-          instance.channel_enable)) {
-      channelHop = (channelHop + 1) % 4; // Loop 0-3
+    // Skip disabled channels, centring each one we skip
+    for (int skipped = 0; skipped < 3 &&
+         !((ADS1115_CHANNEL_FLAG_START >> channelHop) & instance.channel_enable); skipped++) {
       instance.pins[channelHop] = (uint16_t)GAMEPAD_JOYSTICK_MID;
+      channelHop = (channelHop + 1) % 4; // Loop 0-3
     }
     ads->setChannel(channelHop);
     lastPoll =

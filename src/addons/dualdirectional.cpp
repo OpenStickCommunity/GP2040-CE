@@ -110,7 +110,8 @@ void DualDirectionalInput::preprocess()
             | ((values & mapDpadLeft->pinMask)  ? mapDpadLeft->buttonMask : 0)
             | ((values & mapDpadRight->pinMask) ? mapDpadRight->buttonMask : 0);
 
-    const SOCDMode socdMode = getSOCDMode(gamepad);
+    SOCDMode udMode, lrMode;
+    getSOCDModes(gamepad, udMode, lrMode);
 
     // 4-way before SOCD, might have better history without losing any coherent functionality
     if (options.fourWayMode) {
@@ -118,7 +119,7 @@ void DualDirectionalInput::preprocess()
     }
 
     // SOCD clean the dual inputs based on the mode in the gamepad config
-    SOCDDualClean(socdMode);
+    SOCDDualClean(udMode, lrMode);
 }
 
 void DualDirectionalInput::process()
@@ -126,7 +127,8 @@ void DualDirectionalInput::process()
     const DualDirectionalOptions& options = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
     Gamepad * gamepad = Storage::getInstance().GetGamepad();
     uint8_t dualOut = dualState;
-    const SOCDMode socdMode = getSOCDMode(gamepad);
+    SOCDMode udMode, lrMode;
+    getSOCDModes(gamepad, udMode, lrMode);
     uint8_t gamepadDpad = gpadToBinary(gamepad->getActiveDpadMode(), gamepad->state);
 
     // in mixed mode, we need to combine/re-clean the gamepad and DDI outputs to create a coherent behavior
@@ -135,16 +137,20 @@ void DualDirectionalInput::process()
     if (options.combineMode == DualDirectionalCombinationMode::MIXED_MODE ||
             (options.combineMode == DualDirectionalCombinationMode::NONE_MODE &&
              gamepad->getActiveDpadMode() == options.dpadMode)) {
-        if ( socdMode == SOCD_MODE_UP_PRIORITY || socdMode == SOCD_MODE_NEUTRAL ) {
-            // neutral/up priority SOCD cleaning are pretty simple, they just need to be re-neutralized
-            dualOut = SOCDCombine(socdMode, gamepadDpad);
-        } else if ( socdMode != SOCD_MODE_BYPASS ) {
-            // else if not bypass, what's left is first/last input wins SOCD, which need a complicated re-clean
-            dualOut = SOCDGamepadClean(dualOut | gamepadDpad, socdMode == SOCD_MODE_SECOND_INPUT_PRIORITY);
-        } else {
-            // this is bypass SOCD, just OR them together
-            dualOut |= gamepadDpad;
-        }
+        // each axis is mixed on its own, since Advanced SOCD can give the two axes different modes
+        const uint8_t bypassOut = dualOut | gamepadDpad;
+        // neutral/up priority SOCD cleaning are pretty simple, they just need to be re-neutralized
+        const uint8_t combineOut = SOCDCombine(udMode, lrMode, gamepadDpad);
+        // first/last input wins SOCD need a complicated re-clean
+        const uint8_t cleanOut = SOCDGamepadClean(bypassOut,
+            udMode == SOCD_MODE_SECOND_INPUT_PRIORITY, lrMode == SOCD_MODE_SECOND_INPUT_PRIORITY);
+        auto axisOut = [&](SOCDMode mode, uint8_t axisMask) -> uint8_t {
+            if (mode == SOCD_MODE_UP_PRIORITY || mode == SOCD_MODE_NEUTRAL) return combineOut & axisMask;
+            if (mode == SOCD_MODE_BYPASS) return bypassOut & axisMask;
+            return cleanOut & axisMask;
+        };
+        dualOut = axisOut(udMode, GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN) |
+                  axisOut(lrMode, GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT);
         OverrideGamepad(gamepad, gamepad->getActiveDpadMode(), dualOut);
     } else if (options.combineMode != DualDirectionalCombinationMode::NONE_MODE) {
         // this is either of the override modes, which we will treat the same way --- they replace
@@ -176,12 +182,12 @@ void DualDirectionalInput::OverrideGamepad(Gamepad * gamepad, DpadMode mode, uin
     }
 }
 
-uint8_t DualDirectionalInput::SOCDGamepadClean(uint8_t gamepadState, bool isLastWin) {
+uint8_t DualDirectionalInput::SOCDGamepadClean(uint8_t gamepadState, bool udLastWin, bool lrLastWin) {
     // Gamepad SOCD Last-Win OR First-Win Clean
     switch (gamepadState & (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN)) {
         case (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN): // If last state was Up or Down, exclude it from our gamepad
             if (lastGPUD == DIRECTION_NONE) gamepadState ^= (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN);
-            else if (isLastWin) gamepadState ^= (lastGPUD == DIRECTION_UP) ? GAMEPAD_MASK_UP : GAMEPAD_MASK_DOWN;
+            else if (udLastWin) gamepadState ^= (lastGPUD == DIRECTION_UP) ? GAMEPAD_MASK_UP : GAMEPAD_MASK_DOWN;
             else gamepadState ^= (lastGPUD == DIRECTION_UP) ? GAMEPAD_MASK_DOWN : GAMEPAD_MASK_UP;
             break;
         case GAMEPAD_MASK_UP:
@@ -199,7 +205,7 @@ uint8_t DualDirectionalInput::SOCDGamepadClean(uint8_t gamepadState, bool isLast
     switch (gamepadState & (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT)) {
         case (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT):
             if (lastGPLR != DIRECTION_NONE)
-                if (isLastWin) gamepadState ^= (lastGPLR == DIRECTION_LEFT) ? GAMEPAD_MASK_LEFT : GAMEPAD_MASK_RIGHT;
+                if (lrLastWin) gamepadState ^= (lastGPLR == DIRECTION_LEFT) ? GAMEPAD_MASK_LEFT : GAMEPAD_MASK_RIGHT;
                 else gamepadState ^= (lastGPLR == DIRECTION_LEFT) ? GAMEPAD_MASK_RIGHT : GAMEPAD_MASK_LEFT;
             else
                 gamepadState ^= (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT);
@@ -220,26 +226,23 @@ uint8_t DualDirectionalInput::SOCDGamepadClean(uint8_t gamepadState, bool isLast
 }
 
 
-uint8_t DualDirectionalInput::SOCDCombine(SOCDMode mode, uint8_t gamepadState) {
+uint8_t DualDirectionalInput::SOCDCombine(SOCDMode udMode, SOCDMode lrMode, uint8_t gamepadState) {
     uint8_t outState = dualState | gamepadState;
-
-    if (mode == SOCD_MODE_BYPASS) {
-        return outState;
-    }
 
     switch (outState & (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN)) {
         case (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN): // If last state was Up or Down, exclude it from our gamepad
-            if ( mode == SOCD_MODE_NEUTRAL )
+            if ( udMode == SOCD_MODE_NEUTRAL )
                 outState ^= (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN);
-            else if ( mode == SOCD_MODE_UP_PRIORITY )
-                outState = GAMEPAD_MASK_UP;
+            else if ( udMode == SOCD_MODE_UP_PRIORITY )
+                outState ^= GAMEPAD_MASK_DOWN; // keep Up and any Left/Right
             break;
         default:
             break;
     }
     switch (outState & (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT)) {
         case (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT):
-            outState ^= (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT);
+            if ( lrMode != SOCD_MODE_BYPASS )
+                outState ^= (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT);
             break;
         default:
             break;
@@ -248,12 +251,10 @@ uint8_t DualDirectionalInput::SOCDCombine(SOCDMode mode, uint8_t gamepadState) {
     return outState;
 }
 
-void DualDirectionalInput::SOCDDualClean(SOCDMode socdMode) { 
-    if (socdMode == SOCD_MODE_BYPASS) {
-        return;
-    }
-
+void DualDirectionalInput::SOCDDualClean(SOCDMode udMode, SOCDMode lrMode) {
     // Dual SOCD Last-Win Clean
+    SOCDMode socdMode = udMode;
+    if (socdMode != SOCD_MODE_BYPASS)
     switch (dualState & (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN)) {
         case (GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN): // If last state was Up or Down, exclude it from our gamepad
             if ( socdMode == SOCD_MODE_UP_PRIORITY ) {
@@ -278,6 +279,8 @@ void DualDirectionalInput::SOCDDualClean(SOCDMode socdMode) {
             lastDualUD = DIRECTION_NONE;
             break;
     }
+    socdMode = lrMode;
+    if (socdMode != SOCD_MODE_BYPASS)
     switch (dualState & (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT)) {
         case (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT):
             if ( socdMode == SOCD_MODE_UP_PRIORITY || socdMode == SOCD_MODE_NEUTRAL ) {
@@ -338,8 +341,28 @@ uint8_t DualDirectionalInput::gpadToBinary(DpadMode dpadMode, GamepadState state
     return out;
 }
 
-const SOCDMode DualDirectionalInput::getSOCDMode(Gamepad * gamepad) {
-    const SOCDMode mode = gamepad->getActiveSOCDMode();
+static SOCDMode axisToSOCDMode(SOCDAxisMode mode, bool requiresCleaning) {
+    switch (mode) {
+        case SOCD_AXIS_MODE_LAST_WIN:    return SOCD_MODE_SECOND_INPUT_PRIORITY;
+        case SOCD_AXIS_MODE_FIRST_WIN:   return SOCD_MODE_FIRST_INPUT_PRIORITY;
+        case SOCD_AXIS_MODE_UP_PRIORITY: return SOCD_MODE_UP_PRIORITY;
+        case SOCD_AXIS_MODE_OFF:         return requiresCleaning ? SOCD_MODE_NEUTRAL : SOCD_MODE_BYPASS;
+        case SOCD_AXIS_MODE_NEUTRAL:
+        default:                         return SOCD_MODE_NEUTRAL;
+    }
+}
 
-    return Gamepad::isAdvancedSOCDMode(mode) ? SOCD_MODE_NEUTRAL : mode;
+void DualDirectionalInput::getSOCDModes(Gamepad * gamepad, SOCDMode& udMode, SOCDMode& lrMode) {
+    const SOCDMode mode = gamepad->getActiveSOCDMode();
+    if (!Gamepad::isAdvancedSOCDMode(mode)) {
+        udMode = lrMode = mode;
+        return;
+    }
+
+    // Same per-axis modes the gamepad's own cleaner uses (Gamepad::runConfiguredSOCDCleaner)
+    const GamepadOptions& options = gamepad->getOptions();
+    const AdvancedSOCDSlot& slot = options.advancedSOCDSlots[mode - SOCD_MODE_ADVANCED_1];
+    const bool requiresCleaning = Gamepad::socdRequiresCleaning(options);
+    udMode = axisToSOCDMode(slot.upDownMode, requiresCleaning);
+    lrMode = axisToSOCDMode(slot.leftRightMode, requiresCleaning);
 }

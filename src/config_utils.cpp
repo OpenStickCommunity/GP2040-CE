@@ -13,6 +13,9 @@
 #include "hostlighting.h"
 #include "lightingreport.h"
 #include "version.h"
+
+#include <cmath>
+#include <cstdio>
 #include "advanced_socd.h"
 #include "addons/absolute_analog.h"
 #include "addons/analog.h"
@@ -847,7 +850,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         memset(localBuffer, LEDS_PROFILE0_STATIC_COLOR_PRESSED, NUM_BANK0_GPIOS);
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[0], pressedStaticColors, localBuffer);
         unsigned char localCaseBuffer[MAX_NON_BUTTON_LIGHT_COLOR_INDEXES];
-        memset(localCaseBuffer, LEDS_PROFILE0_STATIC_COLOR_CASE, NUM_BANK0_GPIOS);
+        memset(localCaseBuffer, LEDS_PROFILE0_STATIC_COLOR_CASE, sizeof(localCaseBuffer));
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[0], nonButtonStaticColors, localCaseBuffer);
 
         // Set LED Profile 1
@@ -872,7 +875,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[1], notPressedStaticColors, localBuffer);
         memset(localBuffer, LEDS_PROFILE1_STATIC_COLOR_PRESSED, NUM_BANK0_GPIOS);
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[1], pressedStaticColors, localBuffer);
-        memset(localCaseBuffer, LEDS_PROFILE1_STATIC_COLOR_CASE, NUM_BANK0_GPIOS);
+        memset(localCaseBuffer, LEDS_PROFILE1_STATIC_COLOR_CASE, sizeof(localCaseBuffer));
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[1], nonButtonStaticColors, localCaseBuffer);
 
         // Set LED Profile 2
@@ -881,8 +884,8 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], baseCycleTime, LEDS_PROFILE2_NONPRESSED_CYCLE_TIME);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], baseCaseCycleTime, LEDS_PROFILE2_CASE_CYCLE_TIME);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], nonPressedSpecialColor, LEDS_PROFILE2_SPECIAL_COLOR_NONPRESSED.value(LED_FORMAT_RGB, 1.0f));
-        INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], pressedSpecialColor, LEDS_PROFILE2_SPECIAL_COLOR_NONPRESSED.value(LED_FORMAT_RGB, 1.0f));
-        INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], caseSpecialColor, LEDS_PROFILE2_SPECIAL_COLOR_NONPRESSED.value(LED_FORMAT_RGB, 1.0f));
+        INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], pressedSpecialColor, LEDS_PROFILE2_SPECIAL_COLOR_PRESSED.value(LED_FORMAT_RGB, 1.0f));
+        INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], caseSpecialColor, LEDS_PROFILE2_SPECIAL_COLOR_CASE.value(LED_FORMAT_RGB, 1.0f));
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], bNonPressedSpecialColorIsRainbow, LEDS_PROFILE2_SPECIAL_COLOR_IS_RAINBOW_NONPRESSED);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], bPressedSpecialColorIsRainbow, LEDS_PROFILE2_SPECIAL_COLOR_IS_RAINBOW_PRESSED);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[2], bCaseSpecialColorIsRainbow, LEDS_PROFILE2_SPECIAL_COLOR_IS_RAINBOW_CASE);
@@ -897,7 +900,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[2], notPressedStaticColors, localBuffer);
         memset(localBuffer, LEDS_PROFILE2_STATIC_COLOR_PRESSED, NUM_BANK0_GPIOS);
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[2], pressedStaticColors, localBuffer);
-        memset(localCaseBuffer, LEDS_PROFILE2_STATIC_COLOR_CASE, NUM_BANK0_GPIOS);
+        memset(localCaseBuffer, LEDS_PROFILE2_STATIC_COLOR_CASE, sizeof(localCaseBuffer));
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[2], nonButtonStaticColors, localCaseBuffer);
 
         // Set LED Profile 3
@@ -906,8 +909,8 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], baseCycleTime, LEDS_PROFILE3_NONPRESSED_CYCLE_TIME);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], baseCaseCycleTime, LEDS_PROFILE3_CASE_CYCLE_TIME);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], nonPressedSpecialColor, LEDS_PROFILE3_SPECIAL_COLOR_NONPRESSED.value(LED_FORMAT_RGB, 1.0f));
-        INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], pressedSpecialColor, LEDS_PROFILE3_SPECIAL_COLOR_NONPRESSED.value(LED_FORMAT_RGB, 1.0f));
-        INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], caseSpecialColor, LEDS_PROFILE3_SPECIAL_COLOR_NONPRESSED.value(LED_FORMAT_RGB, 1.0f));
+        INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], pressedSpecialColor, LEDS_PROFILE3_SPECIAL_COLOR_PRESSED.value(LED_FORMAT_RGB, 1.0f));
+        INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], caseSpecialColor, LEDS_PROFILE3_SPECIAL_COLOR_CASE.value(LED_FORMAT_RGB, 1.0f));
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], bNonPressedSpecialColorIsRainbow, LEDS_PROFILE3_SPECIAL_COLOR_IS_RAINBOW_NONPRESSED);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], bPressedSpecialColorIsRainbow, LEDS_PROFILE3_SPECIAL_COLOR_IS_RAINBOW_PRESSED);
         INIT_UNSET_PROPERTY(config.animationOptions.profiles[3], bCaseSpecialColorIsRainbow, LEDS_PROFILE3_SPECIAL_COLOR_IS_RAINBOW_CASE);
@@ -922,7 +925,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[3], notPressedStaticColors, localBuffer);
         memset(localBuffer, LEDS_PROFILE3_STATIC_COLOR_PRESSED, NUM_BANK0_GPIOS);
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[3], pressedStaticColors, localBuffer);
-        memset(localCaseBuffer, LEDS_PROFILE3_STATIC_COLOR_CASE, NUM_BANK0_GPIOS);
+        memset(localCaseBuffer, LEDS_PROFILE3_STATIC_COLOR_CASE, sizeof(localCaseBuffer));
         INIT_UNSET_PROPERTY_BYTES(config.animationOptions.profiles[3], nonButtonStaticColors, localCaseBuffer);
 
         config.animationOptions.profiles_count = MAX_ANIMATION_PROFILES;
@@ -1212,6 +1215,8 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, muxADCPin2, HETRIGGER_ADC2);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, muxADCPin3, HETRIGGER_ADC3);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, muxChannels, HETRIGGER_MUX_CHANNELS);
+    if (!HETriggerAddon::isValidMuxChannels(config.addonOptions.heTriggerOptions.muxChannels))
+        config.addonOptions.heTriggerOptions.muxChannels = HETRIGGER_MUX_CHANNELS;
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, emaSmoothing, HETRIGGER_SMOOTHING_ENABLED);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, smoothingFactor, HETRIGGER_SMOOTHING_FACTOR);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, separateSelectPins, !!HETRIGGER_SEPARATE_SELECT_PINS);
@@ -2263,6 +2268,46 @@ void heTriggerSelectPinsMigration(Config& config) {
     config.migrations.heTriggerSelectPinsMigrated = true;
 }
 
+// 0.7.x stored analog smoothing as factor 0-100 (alpha = factor / 1000). 0.8 stores a
+// strength of 0-10 (alpha = 10^(-strength / 2)), so convert configs last saved by 0.7 or older.
+static bool savedBeforeV080(const Config& config) {
+    if (!config.has_boardVersion)
+        return true;
+    const char* version = config.boardVersion;
+    if (*version == 'v' || *version == 'V')
+        version++;
+    int major = 0, minor = 0;
+    if (sscanf(version, "%d.%d", &major, &minor) != 2)
+        return false;
+    return major == 0 && minor < 8;
+}
+
+static float smoothingFactorToStrength(float factor) {
+    if (factor >= 1000.0f)
+        return 0.0f;
+    if (factor <= 0.01f)
+        return 10.0f;
+    // alpha = factor / 1000 = 10^(-strength / 2)
+    return std::min(10.0f, std::max(0.0f, roundf(6.0f - 2.0f * log10f(factor))));
+}
+
+// v0.8.0-Beta1 stored an empty boot-mode pin set as 0xFFFFFFFF. Masks are 64-bit now and 0 means empty.
+void normalizeBootModePinMasks(Config& config) {
+    BootModeOptions& bootModeOptions = config.bootModeOptions;
+    if (bootModeOptions.webConfigPinMask == 0xFFFFFFFFu)
+        bootModeOptions.webConfigPinMask = 0;
+    if (bootModeOptions.usbModePinMask == 0xFFFFFFFFu)
+        bootModeOptions.usbModePinMask = 0;
+}
+
+void migrateAnalogSmoothing(Config& config) {
+    AnalogOptions& analogOptions = config.addonOptions.analogOptions;
+    if (analogOptions.has_smoothing_factor)
+        analogOptions.smoothing_factor = smoothingFactorToStrength(analogOptions.smoothing_factor);
+    if (analogOptions.has_smoothing_factor2)
+        analogOptions.smoothing_factor2 = smoothingFactorToStrength(analogOptions.smoothing_factor2);
+}
+
 void migrateMacroPinsToGpio(Config& config) {
     // Convert Macro pin mapping to GPIO mapping configs
     MacroOptions & macroOptions = config.addonOptions.macroOptions;
@@ -2401,7 +2446,8 @@ static bool loadConfigInner(Config& config)
     }
 
         // Check if dataSize exceeds the reserved space
-    if (footer.dataSize + sizeof(ConfigFooter) > EEPROM_SIZE_BYTES)
+    // Written this way so a corrupt dataSize near UINT32_MAX can't wrap the sum
+    if (footer.dataSize > EEPROM_SIZE_BYTES - sizeof(ConfigFooter))
     {
         return false;
     }
@@ -2430,6 +2476,9 @@ void ConfigUtils::load(Config& config)
         // We are probably dealing with a new device and therefore initialize the config to default values.
         config = Config Config_init_default;
     }
+
+    // Must run before boardVersion is updated below
+    const bool analogSmoothingNeedsMigration = loaded && savedBeforeV080(config);
 
     // run migrations
     if (!config.migrations.hotkeysMigrated)
@@ -2462,6 +2511,9 @@ void ConfigUtils::load(Config& config)
     // Migrate old JS slider add-on to core
     migrateJSliderToCore(config);
     migrateSOCDSliderToCore(config);
+    if (analogSmoothingNeedsMigration)
+        migrateAnalogSmoothing(config);
+    normalizeBootModePinMasks(config);
 
     // Update boardVersion, in case we migrated from an older version
     strncpy(config.boardVersion, GP2040VERSION, sizeof(config.boardVersion));
@@ -2619,12 +2671,26 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint32_t 
     str.append(std::to_string(value));
 }
 
+// Don't inline this function, we do not want to consume stack space in the calling function
+static void __attribute__((noinline)) appendAsString(std::string& str, int64_t value)
+{
+    str.append(std::to_string(value));
+}
+
+// Don't inline this function, we do not want to consume stack space in the calling function
+static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t value)
+{
+    str.append(std::to_string(value));
+}
+
 #define TO_JSON_ENUM(fieldname, submessageType) appendAsString(str, static_cast<int32_t>(s.fieldname));
 #define TO_JSON_UENUM(fieldname, submessageType) appendAsString(str, static_cast<uint32_t>(s.fieldname));
 #define TO_JSON_DOUBLE(fieldname, submessageType) appendAsString(str, static_cast<double>(s.fieldname));
 #define TO_JSON_FLOAT(fieldname, submessageType) appendAsString(str, static_cast<float>(s.fieldname));
 #define TO_JSON_INT32(fieldname, submessageType) appendAsString(str, s.fieldname);
 #define TO_JSON_UINT32(fieldname, submessageType) appendAsString(str, static_cast<uint32_t>(s.fieldname));
+#define TO_JSON_INT64(fieldname, submessageType) appendAsString(str, static_cast<int64_t>(s.fieldname));
+#define TO_JSON_UINT64(fieldname, submessageType) appendAsString(str, static_cast<uint64_t>(s.fieldname));
 #define TO_JSON_BOOL(fieldname, submessageType) str.append((s.fieldname) ? "true" : "false");
 #define TO_JSON_STRING(fieldname, submessageType) str.push_back('"'); str.append(s.fieldname); str.push_back('"');
 #define TO_JSON_BYTES(fieldname, submessageType) str.push_back('"'); str.append(Base64::Encode(reinterpret_cast<const char*>(s.fieldname.bytes), s.fieldname.size)); str.push_back('"');
@@ -2860,6 +2926,8 @@ static bool fromJsonUint32(JsonObjectConst jsonObject, const char* fieldname, T&
 }
 
 #define FROM_JSON_UINT32(fieldname, submessageType) if (!fromJsonUint32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_INT64(fieldname, submessageType) if (!fromJsonUint32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_UINT64(fieldname, submessageType) if (!fromJsonUint32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
 
 static bool fromJsonBool(JsonObjectConst jsonObject, const char* fieldname, bool& value, bool& flag)
 {

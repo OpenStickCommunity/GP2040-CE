@@ -80,6 +80,14 @@ public:
 	}
 
 	/**
+	 * @brief Press a dpad direction from an input source (add-on, external pad) so it also counts as physical input.
+	 */
+	inline void __attribute__((always_inline)) pressDpad(const uint8_t mask) {
+		state.dpad |= mask;
+		state.dpadOriginal |= mask;
+	}
+
+	/**
 	 * @brief Check for an aux button press. Same idea as `pressedButton`.
 	 */
 	inline bool __attribute__((always_inline)) pressedAux(const uint16_t mask) {
@@ -236,6 +244,7 @@ public:
 
 private:
 	void processHotkeyAction(GamepadHotkey action);
+	uint8_t invertDpadAxes(uint8_t dpad);
 	uint8_t runConfiguredSOCDCleaner(uint8_t dpad);
 	void updateStoredSOCDMode();
 
@@ -251,6 +260,8 @@ private:
 	HotkeyEntry hotkeys[16];
 	uint32_t commonHotkeyButtons;
 	GamepadHotkey lastAction = HOTKEY_NONE;
+	uint32_t processedButtons = 0;
+	uint8_t analogDpad = 0;
 
 	absolute_time_t disableFocusModeTimeout = nil_time;
 };
