@@ -125,6 +125,19 @@ export default {
 		'hat-only': 'ハットのみ',
 		'buttons-only': 'ボタンのみ',
 	},
+	'keyboard-interface-label': 'キーボードインターフェース',
+	'keyboard-interface-text':
+		"コントローラとキーボード入力の混在設定用。キーボードをこのモードのコントローラーの入力にあたるXInput、汎用HIDおよびSInputと同時に利用可能にします。キーボード入力送信のキー送信ボタン等はコントローラ側として扱われます。",
+	'keyboard-interface-xinput-mode-label': 'XInput キーボード',
+	'keyboard-interface-xinput-mode-options': {
+		off: '無効 (標準設定, ゲームコンソール向け)',
+		on: '常時有効 (PC専用設定)',
+		auto: '自動 (ホスト自動判定)',
+	},
+	'keyboard-interface-xinput-mode-help':
+		'XInputがホスト照明制御機能サポート状態をどう応答するかの設定です。無効にすることで一般的なコンソール用コントローラーと同様の挙動になります。常時有効のばあい、ホスト照明制御機能有りを起動時から常にレポートするため、ＰＣ専用の設定となります。自動にすることで、ホストがＰＣであることを判別でき次第照明制御機能が有効であることを報告します。キーボード、汎用HIDおよびSInputモードでは常時有効となります。',
+	'keyboard-interface-send-key-text':
+		'コントローラボタン入力の代わりにキー入力を送信するべき設定を各ボタンに設定します。未設定のボタンはコントローラのボタンとして動作します。D-Padモードを左アナログ、又は右アナログスティックとして指定している場合、各方向ボタンはコントローラー側として処理されキー入力送信は行われません。',
 	'switch-pro-controller-type-label': 'コントローラ種別',
 	'switch-pro-controller-type-options': {
 		pro: 'プロコントローラ',
@@ -139,6 +152,9 @@ export default {
 		'このコントローラをSwitchが何色で表示するかを設定します。',
 	'switch-pro-color-presets': {
 		stock: '標準',
+		splat: 'スプラ',
+		xblade: 'ゼノ',
+		'legendary-tears': '伝説',
 		custom: 'カスタム',
 	},
 	'switch2-pro-gamecube-no-options':
@@ -159,6 +175,22 @@ export default {
 		grey: '標準グレー',
 		neon: '標準ネオン',
 		white: '白 (OLED)',
+		black: '黒',
+		blue: '青',
+		'neon-yellow': 'ネオンイエロー',
+		'neon-green-pink': 'ネオングリーン / ネオンピンク',
+		'neon-purple-orange': 'ネオンパープル / ネオンオレンジ',
+		'pastel-pink-yellow': 'パステルピンク / パステルイエロー',
+		'pastel-purple-green': 'パステルパープル / パステルグリーン',
+		'animal-x': 'あつまれ',
+		monster: 'モンハン',
+		'plumber-red': '配管工の赤',
+		'plumber-red-blue': '配管工の赤青',
+		fort: 'フォトナ',
+		'legendary-sword': '伝説 剣',
+		'legendary-tears': '伝説',
+		splat: 'スプラ 青 / 黄色',
+		pocket: 'ポケ 朱 / 紫',
 		custom: 'カスタム',
 	},
 	'switch-pro-color-parts': {
@@ -261,6 +293,15 @@ export default {
 		'rs-down': '右スティック下',
 		'rs-left': '右スティック左',
 		'rs-right': '右スティック右',
+		'absolute-analog-1': 'アナログ絶対値 1',
+		'absolute-analog-2': 'アナログ絶対値 2',
+		'absolute-analog-3': 'アナログ絶対値 3',
+		'absolute-analog-4': 'アナログ絶対値 4',
+		'absolute-analog-5': 'アナログ絶対値 5',
+		'absolute-analog-6': 'アナログ絶対値 6',
+		'absolute-analog-7': 'アナログ絶対値 7',
+		'absolute-analog-8': 'アナログ絶対値 8',
+		'absolute-analog-9': 'アナログ絶対値 9',
 	},
 	'forced-setup-mode-label': '強制セットアップモード',
 	'forced-setup-mode-options': {
