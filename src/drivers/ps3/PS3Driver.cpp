@@ -205,7 +205,7 @@ bool PS3Driver::process(Gamepad * gamepad) {
         scheduler.resetInputTiming();
     }
     scheduler.beginInputProcessing();
-    Mask_t values = Storage::getInstance().GetGamepad()->debouncedGpio;
+    const Mask_t values = gamepad->debouncedGpio;
 
     const uint8_t *report = reinterpret_cast<const uint8_t *>(&ps3ReportAlt);
     uint16_t report_size = sizeof(ps3ReportAlt);
@@ -645,7 +645,7 @@ bool PS3Driver::ds3ControlTransfer(uint8_t rhport, uint8_t stage, tusb_control_r
         request->bmRequestType_bit.type == TUSB_REQ_TYPE_CLASS &&
         request->bmRequestType_bit.recipient == TUSB_REQ_RCPT_INTERFACE &&
         request->wIndex == 0 && request->bRequest == HID_REQ_CONTROL_GET_REPORT) {
-        auto *driver = static_cast<PS3Driver *>(DriverManager::getInstance().getDriver());
+        PS3Driver *driver = static_cast<PS3Driver *>(DriverManager::getInstance().getDriver());
         uint8_t const reportType = tu_u16_high(request->wValue);
         uint8_t const reportId = tu_u16_low(request->wValue);
         if (reportType == HID_REPORT_TYPE_FEATURE) {
@@ -671,9 +671,9 @@ uint16_t PS3Driver::get_report(uint8_t report_id, hid_report_type_t report_type,
         if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
             input = &ps3WheelReport;
             reportSize = sizeof(ps3WheelReport);
-        } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_DRUM) {
-            input = &ps3ReportAlt.drums;
-            reportSize = sizeof(ps3ReportAlt.drums);
+        } else if (deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
+            input = &ps3ReportAlt;
+            reportSize = sizeof(ps3ReportAlt);
         }
         uint16_t const responseLen = MIN(reqlen, reportSize);
         memcpy(buffer, input, responseLen);

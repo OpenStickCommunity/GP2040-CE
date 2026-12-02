@@ -28,7 +28,7 @@ void SwitchDriver::initialize() {
 }
 
 bool SwitchDriver::process(Gamepad * gamepad) {
-	auto &scheduler = USBReportScheduler::getInstance();
+	USBReportScheduler &scheduler = USBReportScheduler::getInstance();
 	if (analogSchedulingProfile != gamepad->lastReinitProfileNumber) {
 		analogSchedulingProfile = gamepad->lastReinitProfileNumber;
 		analogSchedulingAllowed = !hasDigitalAxisMappings();
