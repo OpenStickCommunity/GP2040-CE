@@ -474,7 +474,7 @@ bool PS4Driver::process(Gamepad * gamepad) {
         scheduler.resetInputTiming();
     }
     scheduler.beginInputProcessing();
-    Mask_t values = Storage::getInstance().GetGamepad()->debouncedGpio;
+    const Mask_t values = gamepad->debouncedGpio;
     switch (gamepad->state.dpad & GAMEPAD_MASK_DPAD)
     {
         case GAMEPAD_MASK_UP:                        ps4Report.dpad = PS4_HAT_UP;        break;

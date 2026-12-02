@@ -270,8 +270,6 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
     USBReportScheduler &scheduler = USBReportScheduler::getInstance();
     scheduler.beginInputProcessing();
 
-    const Mask_t values = gamepad->debouncedGpio;
-
     xinputReport.buttons1 = 0
         | (gamepad->pressedUp()    ? XBOX_MASK_UP    : 0)
         | (gamepad->pressedDown()  ? XBOX_MASK_DOWN  : 0)
@@ -311,12 +309,14 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
 
     // map to Xinput for special buttons
     if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
+        const Mask_t values = gamepad->debouncedGpio;
         // wheel
-        if (values & buttonSteerLeft->pinMask)      { xinputReport.lx = GAMEPAD_JOYSTICK_MIN; }
-        if (values & buttonSteerRight->pinMask)     { xinputReport.lx = GAMEPAD_JOYSTICK_MAX; }
+        if (values & buttonSteerLeft->pinMask)      { xinputReport.lx = INT16_MIN; }
+        if (values & buttonSteerRight->pinMask)     { xinputReport.lx = INT16_MAX; }
         if (values & buttonBrake->pinMask)          { xinputReport.lt = GAMEPAD_TRIGGER_MAX ; }
         if (values & buttonGas->pinMask)            { xinputReport.rt = GAMEPAD_TRIGGER_MAX ; }
     } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GUITAR) {
+        const Mask_t values = gamepad->debouncedGpio;
         // guitar
         if (values & buttonFretGreen->pinMask)      { xinputReport.buttons2 |= XBOX_MASK_A; }
         if (values & buttonFretRed->pinMask)        { xinputReport.buttons2 |= XBOX_MASK_B; }
@@ -330,9 +330,10 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
         if (values & buttonFretSoloBlue->pinMask)   { xinputReport.buttons1 |= XBOX_MASK_LS; xinputReport.buttons2 |= XBOX_MASK_X; }
         if (values & buttonFretSoloOrange->pinMask) { xinputReport.buttons1 |= XBOX_MASK_LS; xinputReport.buttons2 |= XBOX_MASK_LB; }
         
-        if (values & buttonWhammy->pinMask)         { xinputReport.rx = GAMEPAD_JOYSTICK_MAX; }
-        if (values & buttonTilt->pinMask)           { xinputReport.ry = GAMEPAD_JOYSTICK_MAX; }
+        if (values & buttonWhammy->pinMask)         { xinputReport.rx = INT16_MAX; }
+        if (values & buttonTilt->pinMask)           { xinputReport.ry = INT16_MAX; }
     } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_DRUM) {
+        const Mask_t values = gamepad->debouncedGpio;
         // drum
         if (values & buttonDrumPadRed->pinMask)     { xinputReport.buttons1 |= XBOX_MASK_RS; xinputReport.buttons2 |= XBOX_MASK_B; }
         if (values & buttonDrumPadBlue->pinMask)    { xinputReport.buttons1 |= XBOX_MASK_RS; xinputReport.buttons2 |= XBOX_MASK_X; }

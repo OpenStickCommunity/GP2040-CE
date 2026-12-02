@@ -60,12 +60,13 @@ void USBReportScheduler::resetHid(uint8_t rhport) {
 
 uint16_t USBReportScheduler::openHid(uint8_t rhport, tusb_desc_interface_t const *itf, uint16_t maxLen) {
     uint16_t const len = hidd_open(rhport, itf, maxLen);
-    if (len == 0) return 0;
+    // Interface zero carries gameplay. Optional HID functions keep their own endpoints.
+    if (len == 0 || itf->bInterfaceNumber != 0) return len;
 
     // hidd_open validates the interface, HID descriptor, and interrupt endpoints.
     uint8_t const *desc = tu_desc_next(tu_desc_next(itf));
     for (uint8_t i = 0; i < itf->bNumEndpoints; ++i, desc = tu_desc_next(desc)) {
-        auto const *ep = reinterpret_cast<tusb_desc_endpoint_t const *>(desc);
+        tusb_desc_endpoint_t const *ep = reinterpret_cast<tusb_desc_endpoint_t const *>(desc);
         if (tu_edpt_dir(ep->bEndpointAddress) == TUSB_DIR_IN) {
             USBReportScheduler &scheduler = getInstance();
             scheduler.configure(ep->bEndpointAddress);
