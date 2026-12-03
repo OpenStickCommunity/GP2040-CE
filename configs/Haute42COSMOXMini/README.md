@@ -31,7 +31,6 @@ Configuration for the [Haute42 COSMOX Mini](https://haute42.com/haute-board-mini
 | GPIO_PIN_18| GpioAction::BUTTON_PRESS_L3   | L3     | LS     | LS     | L3     | 11     | LS     |
 | GPIO_PIN_19| GpioAction::BUTTON_PRESS_R3   | R3     | RS     | RS     | R3     | 12     | RS     |
 | GPIO_PIN_20| GpioAction::BUTTON_PRESS_A1   | A1     | Guide  | Home   | PS     | 13     | ~      |
-| GPIO_PIN_21| GpioAction::BUTTON_PRESS_A2   | A2     | ~      | Capture | ~      | 14     | ~      |
 
 ### Other pins
 
