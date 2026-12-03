@@ -33,7 +33,6 @@ private:
     uint8_t SOCDCombine(SOCDMode udMode, SOCDMode lrMode, uint8_t);
     uint8_t SOCDGamepadClean(uint8_t, bool udLastWin, bool lrLastWin);
     void OverrideGamepad(Gamepad *, DpadMode, uint8_t);
-    // Per-axis SOCD modes, so Advanced SOCD slots work here too
     void getSOCDModes(Gamepad *, SOCDMode& udMode, SOCDMode& lrMode);
     uint8_t dualState;          // Dual Directional State
     DpadDirection lastGPUD; // Gamepad Last Up-Down

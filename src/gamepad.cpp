@@ -329,7 +329,6 @@ void __not_in_flash_func(Gamepad::process)()
 	// clean up after yourself. nobody likes bad inputs.
 	state.dpad = runConfiguredSOCDCleaner(state.dpad);
 
-	// what the analog modes turn into a stick, so hotkeys can take their directions back out
 	analogDpad = (activeDpadMode == DpadMode::DPAD_MODE_DIGITAL) ? 0 : state.dpad;
 
 	// since analog modes only care about the dpad mode inputs, set the dpad state to digital only dpad values
@@ -351,8 +350,6 @@ void __not_in_flash_func(Gamepad::process)()
 			break;
 	}
 
-	// Hotkeys run after ProcessAddons. Keep what the gamepad held here so add-ons
-	// like turbo that clear buttons don't make a held hotkey drop and re-fire.
 	processedButtons = state.buttons;
 }
 
@@ -495,8 +492,6 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 		lastAction = HOTKEY_NONE;
 	}
 
-	// In the analog D-pad modes the directions are already on the stick, so
-	// clearing state.dpad isn't enough. Rebuild the stick without them.
 	const uint8_t stickDpad = analogDpad & ~invertDpadAxes(usedDpad & GAMEPAD_MASK_DPAD);
 	if (stickDpad != analogDpad) {
 		if (activeDpadMode == DpadMode::DPAD_MODE_LEFT_ANALOG) {

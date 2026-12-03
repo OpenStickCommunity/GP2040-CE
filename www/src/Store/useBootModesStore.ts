@@ -50,8 +50,6 @@ type APIResponseData = {
 	}[];
 };
 
-// Masks cover up to 48 GPIOs, so avoid JS bitwise ops (32-bit only).
-// 0 or -1 means no pins.
 function maskToSet(mask: number, maxPins: number) {
 	let s = new Set<number>();
 	if (!(mask > 0)) {
@@ -296,7 +294,6 @@ export const useBootModeStore = create<State & { actions: Actions }>()(
 						valid = mode.pins.size > 0;
 					}
 					if (!valid) {
-						// saveAttempted highlights the empty fields
 						set({ errorMessage: errorMessage, saveAttempted: true });
 						return false;
 					}

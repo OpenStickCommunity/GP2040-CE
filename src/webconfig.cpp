@@ -639,7 +639,6 @@ std::string setSplashImage()
 
     std::string decoded;
     std::string base64String = doc["splashImage"] | "";
-    // Keep the current splash if the upload is bad or too big, instead of erasing or truncating it
     if (!Base64::Decode(base64String, decoded) ||
             decoded.length() > sizeof(displayOptions.splashImage.bytes)) {
         return "{\"error\":\"invalid splash image\"}";
@@ -1843,7 +1842,6 @@ std::string setBootModeOptions() {
     JsonObject options = doc.as<JsonObject>();
 
 	bootModeOptions.enabled = options["enabled"].as<bool>();
-	// an empty pin set arrives as -1, store it as 0
 	const int64_t webConfigPinMask = options["webConfigPinMask"] | int64_t{0};
 	const int64_t usbModePinMask = options["usbModePinMask"] | int64_t{0};
 	bootModeOptions.webConfigPinMask = webConfigPinMask > 0 ? webConfigPinMask : 0;

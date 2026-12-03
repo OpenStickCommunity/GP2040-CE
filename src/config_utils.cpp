@@ -2268,8 +2268,6 @@ void heTriggerSelectPinsMigration(Config& config) {
     config.migrations.heTriggerSelectPinsMigrated = true;
 }
 
-// 0.7.x stored analog smoothing as factor 0-100 (alpha = factor / 1000). 0.8 stores a
-// strength of 0-10 (alpha = 10^(-strength / 2)), so convert configs last saved by 0.7 or older.
 static bool savedBeforeV080(const Config& config) {
     if (!config.has_boardVersion)
         return true;
@@ -2287,11 +2285,9 @@ static float smoothingFactorToStrength(float factor) {
         return 0.0f;
     if (factor <= 0.01f)
         return 10.0f;
-    // alpha = factor / 1000 = 10^(-strength / 2)
     return std::min(10.0f, std::max(0.0f, roundf(6.0f - 2.0f * log10f(factor))));
 }
 
-// v0.8.0-Beta1 stored an empty boot-mode pin set as 0xFFFFFFFF. Masks are 64-bit now and 0 means empty.
 void normalizeBootModePinMasks(Config& config) {
     BootModeOptions& bootModeOptions = config.bootModeOptions;
     if (bootModeOptions.webConfigPinMask == 0xFFFFFFFFu)
@@ -2446,7 +2442,6 @@ static bool loadConfigInner(Config& config)
     }
 
         // Check if dataSize exceeds the reserved space
-    // Written this way so a corrupt dataSize near UINT32_MAX can't wrap the sum
     if (footer.dataSize > EEPROM_SIZE_BYTES - sizeof(ConfigFooter))
     {
         return false;

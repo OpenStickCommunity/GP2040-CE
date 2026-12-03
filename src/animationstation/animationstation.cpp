@@ -133,7 +133,7 @@ bool AnimationStation::IncreaseProfile() {
     // find next valid index
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
     int32_t nextIndex = options.baseProfileIndex;
-    if ( nextIndex < -1 || nextIndex >= MAX_ANIMATION_PROFILES ) // test profile, start from the top
+    if ( nextIndex < -1 || nextIndex >= MAX_ANIMATION_PROFILES )
         nextIndex = -1;
     while ( 1 ) { // find the next LED profile or disable profile
         if ( nextIndex >= MAX_ANIMATION_PROFILES-1 ) { // disable profile
@@ -158,7 +158,7 @@ bool AnimationStation::DecreaseProfile() {
     // find next valid index
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
     int32_t prevIndex = options.baseProfileIndex;
-    if ( prevIndex < 0 || prevIndex > MAX_ANIMATION_PROFILES ) { // Disabled or test profile, wraparound to the top
+    if ( prevIndex < 0 || prevIndex > MAX_ANIMATION_PROFILES ) { // Disabled, wraparound to the top
       prevIndex = MAX_ANIMATION_PROFILES;
     }
     while ( 1 ) {

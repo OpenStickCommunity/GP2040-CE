@@ -498,7 +498,6 @@ GP2040::BootAction GP2040::getGpioMappedBootAction() {
 			action.type = BootActionType::ENTER_USB_MODE;
 			break;
 		default: {
-			// An empty pin set (0) never matches, so holding nothing doesn't trigger it
 			const Mask_t gpio = Storage::getInstance().getPressedGpios() & buttonGpios;
 			if (gpio == 0) {
 				break;
@@ -512,7 +511,6 @@ GP2040::BootAction GP2040::getGpioMappedBootAction() {
 					if (m.pinMask <= 0 || gpio != static_cast<Mask_t>(m.pinMask))
 						continue;
 					action.inputMode = static_cast<InputMode>(m.inputMode);
-					// setProfile() skips profiles that are missing or disabled
 					if (m.profileNumber > 0 && Storage::getInstance().setProfile(m.profileNumber)) {
 						action.profileNumber = m.profileNumber;
 					}

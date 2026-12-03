@@ -65,7 +65,6 @@ void I2CAnalog1115Input::setup() {
 
   instance.invert = options.invert_enabled;
   instance.autoCalibrate = options.autoCalibrate;
-  // channels index pins[4], fall back to the default order if one is out of range
   instance.lxChannel = options.lxChannel < ADS1115_CHANNEL_COUNT ? options.lxChannel : ANALOG1115_LX_CHANNEL;
   instance.lyChannel = options.lyChannel < ADS1115_CHANNEL_COUNT ? options.lyChannel : ANALOG1115_LY_CHANNEL;
   instance.rxChannel = options.rxChannel < ADS1115_CHANNEL_COUNT ? options.rxChannel : ANALOG1115_RX_CHANNEL;
@@ -106,7 +105,7 @@ void I2CAnalog1115Input::process() {
     instance.pins[channelHop] = (uint16_t)result;
 
     channelHop = (channelHop + 1) % 4; // Loop 0-3
-    // Skip disabled channels, centring each one we skip
+    // Skip if disabled
     for (int skipped = 0; skipped < 3 &&
          !((ADS1115_CHANNEL_FLAG_START >> channelHop) & instance.channel_enable); skipped++) {
       instance.pins[channelHop] = (uint16_t)GAMEPAD_JOYSTICK_MID;

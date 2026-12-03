@@ -926,7 +926,6 @@ public:
     void configModeProcess();
     // Number of multiplexers scanned (HETRIGGER_COUNT / muxChannels, at most HETRIGGER_MUX_COUNT)
     static int getMuxCount(int32_t muxChannels);
-    // Only 1, 4, 8 and 16 channel muxes are supported
     static bool isValidMuxChannels(int32_t muxChannels);
     // True if the trigger is on a scanned multiplexer with an ADC pin
     static bool isTriggerScanned(const HETriggerOptions & options, uint32_t index);
