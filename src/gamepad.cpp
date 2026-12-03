@@ -470,7 +470,7 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 	if (options.lockHotkeys)
 		return;
 
-	const uint32_t hotkeyButtons = state.buttons | processedButtons;
+	uint32_t hotkeyButtons = state.buttons | processedButtons;
 	if ((hotkeyButtons & commonHotkeyButtons) != commonHotkeyButtons) {
 		lastAction = HOTKEY_NONE;
 		return;
@@ -484,6 +484,7 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 		if (hotkey.action != 0 && (hotkeyButtons & hotkey.buttonsMask) == hotkey.buttonsMask &&
 				pressedDpadPhysical(hotkey.dpadMask) && pressedAux(hotkey.auxMask)) {
 			usedDpad |= hotkey.dpadMask;
+			hotkeyButtons &= ~hotkey.buttonsMask;
 			processHotkeyAction(selectHotkey(hotkey));
 			hasHotkey = true;
 		}
