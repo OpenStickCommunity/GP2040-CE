@@ -143,10 +143,6 @@ void XInputDriver::initialize() {
         .buttons2 = 0,
         .lt = 0,
         .rt = 0,
-        .lx = GAMEPAD_JOYSTICK_MID,
-        .ly = GAMEPAD_JOYSTICK_MID,
-        .rx = GAMEPAD_JOYSTICK_MID,
-        .ry = GAMEPAD_JOYSTICK_MID,
         ._reserved = { },
     };
 
@@ -274,9 +270,6 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
     USBReportScheduler &scheduler = USBReportScheduler::getInstance();
     scheduler.beginInputProcessing();
 
-    Gamepad * processedGamepad = Storage::getInstance().GetProcessedGamepad();
-    Mask_t values = Storage::getInstance().GetGamepad()->debouncedGpio;
-
     xinputReport.buttons1 = 0
         | (gamepad->pressedUp()    ? XBOX_MASK_UP    : 0)
         | (gamepad->pressedDown()  ? XBOX_MASK_DOWN  : 0)
@@ -298,9 +291,9 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
         | (gamepad->pressedB4() ? XBOX_MASK_Y    : 0)
     ;
 
-    xinputReport.lx = static_cast<int16_t>(gamepad->state.lx) + INT16_MIN;
+    xinputReport.lx = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? 0 : gamepad->state.lx + INT16_MIN;
     xinputReport.ly = static_cast<int16_t>(~gamepad->state.ly) + INT16_MIN;
-    xinputReport.rx = static_cast<int16_t>(gamepad->state.rx) + INT16_MIN;
+    xinputReport.rx = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? 0 : gamepad->state.rx + INT16_MIN;
     xinputReport.ry = static_cast<int16_t>(~gamepad->state.ry) + INT16_MIN;
 
     if (gamepad->hasAnalogTriggers)
@@ -316,12 +309,14 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
 
     // map to Xinput for special buttons
     if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
+        const Mask_t values = gamepad->debouncedGpio;
         // wheel
-        if (values & buttonSteerLeft->pinMask)      { xinputReport.lx = GAMEPAD_JOYSTICK_MIN; }
-        if (values & buttonSteerRight->pinMask)     { xinputReport.lx = GAMEPAD_JOYSTICK_MAX; }
+        if (values & buttonSteerLeft->pinMask)      { xinputReport.lx = INT16_MIN; }
+        if (values & buttonSteerRight->pinMask)     { xinputReport.lx = INT16_MAX; }
         if (values & buttonBrake->pinMask)          { xinputReport.lt = GAMEPAD_TRIGGER_MAX ; }
         if (values & buttonGas->pinMask)            { xinputReport.rt = GAMEPAD_TRIGGER_MAX ; }
     } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GUITAR) {
+        const Mask_t values = gamepad->debouncedGpio;
         // guitar
         if (values & buttonFretGreen->pinMask)      { xinputReport.buttons2 |= XBOX_MASK_A; }
         if (values & buttonFretRed->pinMask)        { xinputReport.buttons2 |= XBOX_MASK_B; }
@@ -335,9 +330,10 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
         if (values & buttonFretSoloBlue->pinMask)   { xinputReport.buttons1 |= XBOX_MASK_LS; xinputReport.buttons2 |= XBOX_MASK_X; }
         if (values & buttonFretSoloOrange->pinMask) { xinputReport.buttons1 |= XBOX_MASK_LS; xinputReport.buttons2 |= XBOX_MASK_LB; }
         
-        if (values & buttonWhammy->pinMask)         { xinputReport.rx = GAMEPAD_JOYSTICK_MAX; }
-        if (values & buttonTilt->pinMask)           { xinputReport.ry = GAMEPAD_JOYSTICK_MAX; }
+        if (values & buttonWhammy->pinMask)         { xinputReport.rx = INT16_MAX; }
+        if (values & buttonTilt->pinMask)           { xinputReport.ry = INT16_MAX; }
     } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_DRUM) {
+        const Mask_t values = gamepad->debouncedGpio;
         // drum
         if (values & buttonDrumPadRed->pinMask)     { xinputReport.buttons1 |= XBOX_MASK_RS; xinputReport.buttons2 |= XBOX_MASK_B; }
         if (values & buttonDrumPadBlue->pinMask)    { xinputReport.buttons1 |= XBOX_MASK_RS; xinputReport.buttons2 |= XBOX_MASK_X; }
@@ -385,6 +381,7 @@ bool __not_in_flash_func(XInputDriver::process)(Gamepad * gamepad) {
 
     //---------------
     if (memcmp(xinput_out_buffer, featureBuffer, XINPUT_OUT_SIZE) != 0) { // check if new write to xinput_out_buffer from xinput_xfer_callback
+        Gamepad * processedGamepad = Storage::getInstance().GetProcessedGamepad();
         memcpy(featureBuffer, xinput_out_buffer, XINPUT_OUT_SIZE);
         switch (featureBuffer[0]) {
             case 0x00:
@@ -513,6 +510,9 @@ bool XInputDriver::vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_co
             tud_control_xfer(rhport, request, tud_buffer, len);
         }
     } else if (request->bmRequestType_bit.direction == TUSB_DIR_OUT) {
+        if (request->bRequest == XSM360_AUTH_KEEPALIVE && request->wLength == 0) {
+            return stage != CONTROL_STAGE_SETUP || tud_control_status(rhport, request);
+        }
         if ((request->bRequest != XSM360_INIT_AUTH || request->wLength != X360_AUTHLEN_CONSOLE_INIT) &&
             (request->bRequest != XSM360_VERIFY_AUTH || request->wLength != X360_AUTHLEN_CHALLENGE)) {
             return false;

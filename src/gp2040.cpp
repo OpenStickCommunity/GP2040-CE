@@ -18,6 +18,7 @@
 #include "usbhostmanager.h"
 
 // Inputs for Core0
+#include "addons/absolute_analog.h"
 #include "addons/analog.h"
 #include "addons/bootsel_button.h"
 #include "addons/focus_mode.h"
@@ -134,9 +135,15 @@ void GP2040::setup() {
 	addons.LoadAddon(new TG16padInput());
 
 	// Input override addons
+	addons.LoadAddon(new AbsoluteAnalogAddon()); // Overrides analog stick input
 	addons.LoadAddon(new ReverseInput());
 	addons.LoadAddon(new TurboInput()); // Turbo overrides button states and should be close to the end
 	addons.LoadAddon(new InputMacro());
+
+	KeyboardHostAddon* keyboardHost = (KeyboardHostAddon*)addons.GetAddon(KeyboardHostName);
+	if (keyboardHost) {
+		keyboardHost->waitForBootInput();
+	}
 
 	// Use the old method of selecting input mode via mapped button, i.e. AFTER initializing GPIO
 	// pins with the currently active profile. Calling this even if the GPIO-mapped selection is
@@ -169,7 +176,7 @@ void GP2040::setup() {
 		if (inputModeChanged) gamepad->setInputMode(inputMode);
 
 		// save to match user expectations on choosing mode at boot, and this is
-		// before USB host will be used so we can force it to ignore the check
+		// before USB host auth starts so we can force it to ignore the check
 		if (inputModeChanged || profileChanged) Storage::getInstance().save(true);
 	}
 
@@ -234,7 +241,7 @@ void GP2040::deinitializeStandardGpio() {
  * and to simplify this method, non-button GPIO IS NOT PRESENT in this result. Use gpio_get_all directly
  * instead, if you don't want debounced data.
  */
-void GP2040::debounceGpioGetAll() {
+void __not_in_flash_func(GP2040::debounceGpioGetAll)() {
 	Mask_t rawGpios = Storage::getInstance().getPressedGpios();
 	Mask_t pressedGpios = rawGpios & buttonGpios;
 	Gamepad* gamepad = Storage::getInstance().GetGamepad();
@@ -617,7 +624,7 @@ void GP2040::RebootHotkeys::process(Gamepad* gamepad, bool configMode) {
 	}
 }
 
-void GP2040::checkRawState(const GamepadState& prevState, const GamepadState& currState) {
+void __not_in_flash_func(GP2040::checkRawState)(const GamepadState& prevState, const GamepadState& currState) {
     // buttons pressed
     if ((
         ((currState.aux & ~prevState.aux) != 0) ||
@@ -637,7 +644,7 @@ void GP2040::checkRawState(const GamepadState& prevState, const GamepadState& cu
     }
 }
 
-void GP2040::checkProcessedState(const GamepadState& prevState, const GamepadState& currState) {
+void __not_in_flash_func(GP2040::checkProcessedState)(const GamepadState& prevState, const GamepadState& currState) {
     // buttons pressed
     if ((
         ((currState.aux & ~prevState.aux) != 0) ||

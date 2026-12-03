@@ -16,12 +16,14 @@
 #include "storagemanager.h"
 #include "system.h"
 
+#include "addons/absolute_analog.h"
+
 // MUST BE DEFINED for mpgs
 uint32_t getMillis() {
 	return to_ms_since_boot(get_absolute_time());
 }
 
-uint64_t getMicro() {
+uint64_t __not_in_flash_func(getMicro)() {
 	return to_us_since_boot(get_absolute_time());
 }
 
@@ -205,6 +207,12 @@ void Gamepad::setup()
 	hotkeys[13] = hotkeyOptions.hotkey14;
 	hotkeys[14] = hotkeyOptions.hotkey15;
 	hotkeys[15] = hotkeyOptions.hotkey16;
+
+	commonHotkeyButtons = UINT32_MAX;
+	for (const HotkeyEntry &hotkey : hotkeys) {
+		if (hotkey.action != HOTKEY_NONE)
+			commonHotkeyButtons &= hotkey.buttonsMask;
+	}
 }
 
 /**
@@ -267,7 +275,7 @@ void Gamepad::reinit()
 	this->setup();
 }
 
-void Gamepad::process()
+void __not_in_flash_func(Gamepad::process)()
 {
 	// NOTE: Inverted X/Y-axis must run before SOCD and Dpad processing
 	if (options.invertXAxis) {
@@ -335,9 +343,12 @@ void Gamepad::process()
 	}
 }
 
-void Gamepad::read()
+void __not_in_flash_func(Gamepad::read)()
 {
-	Mask_t values = Storage::getInstance().GetGamepad()->debouncedGpio;
+	Mask_t values = debouncedGpio;
+	// Only Bank 0 pins participate in debouncing.
+	if constexpr (NUM_BANK0_GPIOS <= 32)
+		values = static_cast<uint32_t>(values);
 
 	// Get the midpoint value for the current mode
 	uint16_t joystickMid = GAMEPAD_JOYSTICK_MID;
@@ -345,11 +356,10 @@ void Gamepad::read()
 		joystickMid = DriverManager::getInstance().getDriver()->GetJoystickMidValue();
 	}
 
-	state.aux = 0
-		| (values & mapButtonFn->pinMask)   ? mapButtonFn->buttonMask : 0;
+	state.aux = (values != 0 && (values & mapButtonFn->pinMask)) ? mapButtonFn->buttonMask : 0;
 
-	state.dpad = 0
-		| ((values & mapDpadUp->pinMask)       ? mapDpadUp->buttonMask              : 0)
+	state.dpad = values == 0 ? 0 :
+		  ((values & mapDpadUp->pinMask)       ? mapDpadUp->buttonMask              : 0)
 		| ((values & mapDpadDown->pinMask)     ? mapDpadDown->buttonMask            : 0)
 		| ((values & mapDpadLeft->pinMask)     ? mapDpadLeft->buttonMask            : 0)
 		| ((values & mapDpadRight->pinMask)    ? mapDpadRight->buttonMask           : 0)
@@ -359,8 +369,8 @@ void Gamepad::read()
 		| ((values & mapDigitalRight->pinMask) ? (mapDigitalRight->buttonMask << 4) : 0)
 	;
 
-	state.buttons = 0
-		| ((values & mapButtonB1->pinMask)  ? mapButtonB1->buttonMask  : 0)
+	state.buttons = values == 0 ? 0 :
+		  ((values & mapButtonB1->pinMask)  ? mapButtonB1->buttonMask  : 0)
 		| ((values & mapButtonB2->pinMask)  ? mapButtonB2->buttonMask  : 0)
 		| ((values & mapButtonB3->pinMask)  ? mapButtonB3->buttonMask  : 0)
 		| ((values & mapButtonB4->pinMask)  ? mapButtonB4->buttonMask  : 0)
@@ -446,9 +456,14 @@ void Gamepad::read()
 	state.rt = 0;
 }
 
-void Gamepad::hotkey() {
+void __not_in_flash_func(Gamepad::hotkey)() {
 	if (options.lockHotkeys)
 		return;
+
+	if (!pressedButton(commonHotkeyButtons)) {
+		lastAction = HOTKEY_NONE;
+		return;
+	}
 
 	// Look for a hot-key
 	bool hasHotkey = false;
@@ -888,7 +903,34 @@ void Gamepad::processHotkeyAction(GamepadHotkey action) {
 		case HOTKEY_RS_RIGHT:
 			state.rx = GAMEPAD_JOYSTICK_MAX;
 			break;
-       
+		case HOTKEY_ABSOLUTE_ANALOG_1:
+			applyAbsoluteAnalogValue(state, 0);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_2:
+			applyAbsoluteAnalogValue(state, 1);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_3:
+			applyAbsoluteAnalogValue(state, 2);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_4:
+			applyAbsoluteAnalogValue(state, 3);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_5:
+			applyAbsoluteAnalogValue(state, 4);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_6:
+			applyAbsoluteAnalogValue(state, 5);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_7:
+			applyAbsoluteAnalogValue(state, 6);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_8:
+			applyAbsoluteAnalogValue(state, 7);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_9:
+			applyAbsoluteAnalogValue(state, 8);
+			break;
+
 		default: // Unknown action
 			break;
 	}

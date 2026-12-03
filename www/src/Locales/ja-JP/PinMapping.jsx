@@ -19,6 +19,10 @@ export default {
 		'プロファイルの変更ホットキーに設定しているボタンや方向キーの設定変更は、現在のプロファイル選択状況がわからなくなる原因となるため非推奨です。',
 	'profile-copy-base': 'Baseプロファイルをコピー',
 	'pin-inversion-label': '端子入力反転',
+	'profile-socd-mode-label': 'SOCDクリーナモード',
+	'profile-socd-mode-global': 'グローバル設定を利用',
+	'profile-socd-mode-description':
+		'このプロファイルが有効な間利用。ただしSOCDスライダーの設定値が優先されます。',
 	'pin-inversion-tooltip':
 		'端子横にチェックボックスを表示します。チェックをつけた端子はアクティブハイ判定となり、端子入力が＋状態で押下判定となります。',
 	'pin-invert-label': 'GP{{pin}}反転',
@@ -88,5 +92,14 @@ export default {
 		MENU_NAVIGATION_SELECT: 'メニューセレクト',
 		MENU_NAVIGATION_BACK: 'メニュー戻る',
 		MENU_NAVIGATION_TOGGLE: 'メニュートグル',
+		ABSOLUTE_ANALOG_1: 'アナログ絶対値 1',
+		ABSOLUTE_ANALOG_2: 'アナログ絶対値 2',
+		ABSOLUTE_ANALOG_3: 'アナログ絶対値 3',
+		ABSOLUTE_ANALOG_4: 'アナログ絶対値 4',
+		ABSOLUTE_ANALOG_5: 'アナログ絶対値 5',
+		ABSOLUTE_ANALOG_6: 'アナログ絶対値 6',
+		ABSOLUTE_ANALOG_7: 'アナログ絶対値 7',
+		ABSOLUTE_ANALOG_8: 'アナログ絶対値 8',
+		ABSOLUTE_ANALOG_9: 'アナログ絶対値 9',
 	},
 };
