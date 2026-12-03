@@ -106,6 +106,7 @@
      {GP_ELEMENT_PIN_BUTTON, {32,  27, 6, 6, 1, 1, 3,    GP_SHAPE_ELLIPSE}},\
      {GP_ELEMENT_PIN_BUTTON, {44,  34, 6, 6, 1, 1, 4,    GP_SHAPE_ELLIPSE}},\
      {GP_ELEMENT_PIN_BUTTON, {50,  55, 7, 7, 1, 1, 2,    GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {13,  16, 2, 2, 1, 1, 14,   GP_SHAPE_ELLIPSE}},\
      {GP_ELEMENT_PIN_BUTTON, {65,  13, 2, 2, 1, 1, 18,   GP_SHAPE_ELLIPSE}},\
      {GP_ELEMENT_PIN_BUTTON, {72,  13, 2, 2, 1, 1, 19,   GP_SHAPE_ELLIPSE}},\
      {GP_ELEMENT_PIN_BUTTON, {79,  13, 2, 2, 1, 1, 21,   GP_SHAPE_ELLIPSE}},\
@@ -133,7 +134,7 @@
        0,   1,   0,   2,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
        1,   1,   2,   2,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
        2,   1,   4,   3,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
-       3,   1,   5,   7,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       3,   1,   5,   6,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
        4,   1,   6,   2,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
        5,   1,   8,   1,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
        6,   1,  10,   1,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \

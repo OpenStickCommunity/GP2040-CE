@@ -110,6 +110,7 @@
     {GP_ELEMENT_PIN_BUTTON, {61, 17, 4, 4, 1, 1, 18, GP_SHAPE_ELLIPSE}},\
     {GP_ELEMENT_PIN_BUTTON, {53, 49, 5, 5, 1, 1, 2, GP_SHAPE_ELLIPSE}},\
     {GP_ELEMENT_PIN_BUTTON, {66, 45, 4, 4, 1, 1, 19, GP_SHAPE_ELLIPSE}},\
+    {GP_ELEMENT_PIN_BUTTON, {29, 17, 2, 2, 1, 1, 14, GP_SHAPE_ELLIPSE}},\
     {GP_ELEMENT_PIN_BUTTON, {77, 15, 2, 2, 1, 1, 21, GP_SHAPE_ELLIPSE}},\
     {GP_ELEMENT_PIN_BUTTON, {84, 15, 2, 2, 1, 1, 20, GP_SHAPE_ELLIPSE}},\
     {GP_ELEMENT_PIN_BUTTON, {91, 15, 2, 2, 1, 1, 16, GP_SHAPE_ELLIPSE}},\
@@ -135,7 +136,7 @@
        0,   1,   0,   2,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
        1,   1,   2,   2,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
        2,   1,   4,   3,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
-       3,   1,   5,   7,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       3,   1,   5,   6,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
        4,   1,   6,   2,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
        5,   1,   8,   1,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
        6,   1,  10,   1,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
@@ -147,7 +148,7 @@
       12,   1,   3,   0,   27, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
       13,   1,   6,   0,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* LS    */ \
       14,   1,   8,   5,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* RS    */ \
-      15,   1,   3,   6,   26, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* LS    */
+      15,   1,   3,   5,   26, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* LS    */
 
 #define DEFAULT_SPLASH \
  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
