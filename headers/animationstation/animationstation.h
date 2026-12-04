@@ -16,7 +16,7 @@
 
 #define MAX_ANIMATION_PROFILES 4
 #define MAX_ANIMATION_PROFILES_INCLUDING_TEST (MAX_ANIMATION_PROFILES+1)
-#define MAX_NON_BUTTON_LIGHT_COLOR_INDEXES _u(32)          //Total of color indexs in animation.h + Max custom colours (then increased to be a multiple of 4)
+#define MAX_NON_BUTTON_LIGHT_COLOR_INDEXES _u(36)          //Total of color indexs in animation.h + Max custom colours (then increased to be a multiple of 4)
 
 #define CYCLE_STEPS 10
 
