@@ -92,7 +92,7 @@
  #define I2C0_PIN_SCL 1
  #define SPLASH_MODE SPLASH_MODE_STATIC
  #define SPLASH_DURATION 3000
- #define SPLASH_TEXT_ENABLED 1 // Haute42 logo first, then this text
+ #define SPLASH_TEXT_ENABLED 1
  #define SPLASH_TEXT_LINE_COUNT 2
  #define SPLASH_TEXT_LINE1 "Haute42|COSMOX"
  #define SPLASH_TEXT_LINE2 "E16"
