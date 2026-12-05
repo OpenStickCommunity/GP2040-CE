@@ -18,6 +18,8 @@
 #include "hostlighting.h"
 #include "animation.h"
 
+#define LEGACY_PLED_COLOR_INDEX 31 // slot legacy RGB player LEDs have always used
+
 const std::string BUTTON_LABEL_UP = "Up";
 const std::string BUTTON_LABEL_DOWN = "Down";
 const std::string BUTTON_LABEL_LEFT = "Left";
@@ -696,11 +698,11 @@ void NeoPicoLEDAddon::createLEDLayout(ButtonLayout layout, uint8_t ledsPerPixel,
 	{
 		if(PLED1_PIN != -1 && PLED2_PIN != -1 && PLED3_PIN != -1 && PLED4_PIN != -1)
 		{
-			// config utils defaults to setting the last entry in the non button array to be the pled colour
-			generateLegacyIndividualLight(PLED1_PIN, 0, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player1Light);
-			generateLegacyIndividualLight(PLED2_PIN, 1, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player2Light);
-			generateLegacyIndividualLight(PLED3_PIN, 2, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player3Light);
-			generateLegacyIndividualLight(PLED4_PIN, 3, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player4Light);		
+			// legacy player LEDs keep the colour slot they had when there were 32 slots, so saved colours survive the bump to 36
+			generateLegacyIndividualLight(PLED1_PIN, 0, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player1Light);
+			generateLegacyIndividualLight(PLED2_PIN, 1, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player2Light);
+			generateLegacyIndividualLight(PLED3_PIN, 2, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player3Light);
+			generateLegacyIndividualLight(PLED4_PIN, 3, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player4Light);		
 		}
 	}
 }

@@ -37,6 +37,7 @@ on:
           - Haute42COSMOXC16
           - Haute42COSMOXC16S
           - Haute42COSMOXCAS
+          - Haute42COSMOXCASAnalog
           - Haute42COSMOXCASLite
           - Haute42COSMOXCAT
           - Haute42COSMOXE16
@@ -60,6 +61,7 @@ on:
           - Haute42COSMOXT16
           - Haute42COSMOXU12
           - Haute42COSMOXU16
+          - Haute42COSMOXV16
           - Haute42COSMOXX
           - Haute42COSMOXXAnalog
           - Haute42COSMOXXMove

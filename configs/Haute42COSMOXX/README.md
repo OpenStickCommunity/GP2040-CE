@@ -18,6 +18,9 @@ Alternate layouts, selectable in the web configurator:
 - `Haute42|COSMOX X Series Standard - Bottom`
 - `Haute42|COSMOX X Series Standard + WASD - Bottom`
 - `Haute42|COSMOX X Series Standard + Joystick - Bottom`
+- `Haute42|COSMOX X Series Analog`
+- `Haute42|COSMOX X Series Analog + WASD`
+- `Haute42|COSMOX X Series Analog + Joystick`
 
 ## RGB light profiles
 
@@ -55,8 +58,6 @@ Alternate layouts, selectable in the web configurator:
 | GPIO_PIN_01 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_23 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_24 | GpioAction::ASSIGNED_TO_ADDON |  |
-| GPIO_PIN_26 | GpioAction::ASSIGNED_TO_ADDON |  |
-| GPIO_PIN_27 | GpioAction::ASSIGNED_TO_ADDON |  |
-| GPIO_PIN_28 | GpioAction::ASSIGNED_TO_ADDON |  |
-| GPIO_PIN_29 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_14 | GpioAction::BUTTON_PRESS_TURBO |  |
+| GPIO_PIN_27 | GpioAction::BUTTON_PRESS_UP |  |
+| GPIO_PIN_26 | GpioAction::BUTTON_PRESS_L3 |  |
