@@ -409,8 +409,6 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
 {
     LWIP_UNUSED_ARG(connection);
 
-    struct pbuf *head = p;
-
     // Cache the received data to http_post_payload
     while (p != NULL)
     {
@@ -428,8 +426,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
         p = p->next;
     }
 
-    // Need to release memory here or will leak (free the chain head, p is NULL after the loop)
-    pbuf_free(head);
+    // Need to release memory here or will leak
+    pbuf_free(p);
 
     // If the buffer overflows, error out
     if (http_post_payload_len == 0xffff) {
@@ -2152,8 +2150,9 @@ static bool calibrationSeparateSelectPins = false;
 static Pin_t calibrationADCPins[4];
 static bool calibrationSmoothing = false;
 static uint32_t calibrationSmoothingFactor = 0;
-static float ema_smoothing;
-static uint32_t smoothingRead = 0;
+static uint32_t ema_smoothing_alpha_q8 = 256; // smoothing factor / 100 as a fixed-point fraction (x256)
+static uint32_t smoothingRead = 0;            // filtered value with 8 fractional bits
+static int32_t smoothingTarget = -1;          // trigger the filter state belongs to (-1 = not seeded yet)
 
 // Get the HE Trigger Options using our manual GPIO input and everything
 std::string setHETriggerOptions()
@@ -2183,7 +2182,13 @@ std::string setHETriggerOptions()
 
     calibrationSmoothing = doc["heTriggerSmoothing"];
     calibrationSmoothingFactor = doc["heTriggerSmoothingFactor"];
-    ema_smoothing = (float)calibrationSmoothingFactor / 100.f; // 99 = max smoothing factor
+    // alpha = factor / 100 (a larger factor means LESS smoothing), clamped to a usable range
+    uint32_t smoothingFactor = calibrationSmoothingFactor;
+    if ( smoothingFactor < 1 ) smoothingFactor = 1;
+    if ( smoothingFactor > 99 ) smoothingFactor = 99;
+    ema_smoothing_alpha_q8 = (smoothingFactor * 256u) / 100u;
+    if ( ema_smoothing_alpha_q8 < 1 ) ema_smoothing_alpha_q8 = 1;
+    smoothingTarget = -1; // seed the filter again on the next reading
 
     uint8_t pinStart, pinEnd;
 #if NUM_BANK0_GPIOS <= 32
@@ -2215,10 +2220,17 @@ std::string setHETriggerOptions()
 }
 
 #define ADC_MAX ((1 << 12) - 1) // 4095
-uint16_t emaCalculation(uint16_t value, uint16_t previous) {
-    float ema_value = (float)value / ADC_MAX;
-    float ema_previous = (float)previous / ADC_MAX;
-    return ((ema_smoothing*ema_value) + ((1.0f-ema_smoothing) * ema_previous)) * ADC_MAX;
+// Integer EMA, the same filter the HE Trigger add-on uses: y += alpha * (x - y). The state keeps 8 fractional
+// bits and rounding is symmetric, so it converges exactly to the input in both directions (a truncating
+// filter stalls up to 1/alpha counts below a rising input).
+uint16_t emaCalculation(uint16_t value, uint32_t & state) {
+    const int32_t delta = ((int32_t)value << 8) - (int32_t)state;
+    const int32_t scaled = delta * (int32_t)ema_smoothing_alpha_q8;
+    const int32_t step = scaled >= 0
+        ? (scaled + 128) / 256
+        : (scaled - 128) / 256;
+    state = (uint32_t)((int32_t)state + step);
+    return (uint16_t)((state + 128) >> 8);
 }
 
 // Get the HE Trigger Calibration using our manual GPIO input and everything
@@ -2282,11 +2294,16 @@ std::string getHETriggerVoltage()
     adc_select_input(adcSelectPin - ADC_BASE_PIN);
     // Web-Config triggers getHECalibration every 50ms, game controller triggers <1ms
     if ( calibrationSmoothing ) {
-        uint16_t read;
+        // The first conversion after switching the multiplexer channel or the ADC input can be off: drop it
+        (void)adc_read();
+        if ( (int32_t)id != smoothingTarget ) {
+            // A different trigger was selected: start the filter from its own reading, not the previous channel's
+            smoothingRead = (uint32_t)adc_read() << 8;
+            smoothingTarget = (int32_t)id;
+        }
+        uint16_t read = 0;
         for(int i = 0; i < 50; i++) {
-            read = adc_read();
-            read = emaCalculation(read, smoothingRead);
-            smoothingRead = read;
+            read = emaCalculation(adc_read(), smoothingRead);
         }
         doc["voltage"] = read;
     } else {
@@ -2333,9 +2350,11 @@ std::string getHETriggerVoltages()
         adc_read();
         uint16_t read = adc_read();
         if (calibrationSmoothing) {
+            // Every trigger starts from its own reading, so nothing carries over from the previous channel
+            uint32_t smoothedState = (uint32_t)read << 8;
             uint16_t smoothed = read;
             for (int i = 0; i < 50; i++) {
-                smoothed = emaCalculation(adc_read(), smoothed);
+                smoothed = emaCalculation(adc_read(), smoothedState);
             }
             read = smoothed;
         }
