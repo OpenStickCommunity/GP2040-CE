@@ -74,12 +74,13 @@
 
 // HID analog sticks only report 8 bits
 #define PS3_JOYSTICK_MIN 0x00
-#define PS3_JOYSTICK_MID 0x7F
+#define PS3_JOYSTICK_MID 0x80
 #define PS3_JOYSTICK_MAX 0xFF
 
-#define PS3_WHEEL_MIN 0x00
-#define PS3_WHEEL_MID 0x7F
-#define PS3_WHEEL_MAX 0xFF
+#define PS3_WHEEL_MIN 0x000
+#define PS3_WHEEL_MID 0x200
+#define PS3_WHEEL_MAX 0x3FF
+#define PS3_WHEEL_PEDALS_MID 0x7F
 
 #define PS3_CENTER_SIXAXIS 0xFF01
 
@@ -224,18 +225,17 @@ typedef struct __attribute((packed, aligned(1)))
     // 32
     uint8_t reserved3[9];
 
-    // 40
+    // 41
     uint16_t accelerometerX;
-    // 42
+    // 43
     uint16_t accelerometerY;
-    // 44
+    // 45
     uint16_t accelerometerZ;
-    // 46
+    // 47
     uint16_t gyroscopeZ;
+} PS3Report;
 
-    // 48
-    uint16_t reserved4;
-} PS3Report; // 49 length
+static_assert(sizeof(PS3Report) == 49);
 
 typedef struct __attribute((packed, aligned(1)))
 {
@@ -324,21 +324,20 @@ typedef struct __attribute((packed, aligned(1)))
 
             uint8_t kickPedalLeft : 1;
             uint8_t kickPedalRight : 1;
-            uint8_t pad : 1;
-            uint8_t cymbal : 1;
+            uint8_t : 2;
 
             uint8_t buttonSelect : 1;
             uint8_t buttonStart : 1;
-            uint8_t : 2;
+            uint8_t pad : 1;
+            uint8_t cymbal : 1;
 
             uint8_t buttonPS : 1;
             uint8_t : 3;
 
             uint8_t dpadDirection;
 
-            uint8_t padding0[2];
-            uint8_t midi0;
-            uint8_t padding1[5];
+            uint8_t padding0[4];
+            uint8_t padding1[4];
 
             uint8_t velocityYellow;
             uint8_t velocityRed;
@@ -387,6 +386,41 @@ typedef struct __attribute((packed, aligned(1)))
         } wheel;
     };
 } PS3ReportAlt;
+
+static_assert(sizeof(PS3ReportAlt) == 27);
+
+// Logitech Driving Force 046D:C294 compatibility mode.
+struct __attribute__((packed)) PS3WheelReport {
+    uint8_t steeringLow;
+
+    uint8_t steeringHigh : 2;
+    uint8_t buttonSouth : 1;
+    uint8_t buttonWest : 1;
+    uint8_t buttonEast : 1;
+    uint8_t buttonNorth : 1;
+    uint8_t buttonR1 : 1;
+    uint8_t buttonL1 : 1;
+
+    uint8_t buttonL3 : 1;
+    uint8_t buttonR3 : 1;
+    uint8_t buttonStart : 1;
+    uint8_t buttonSelect : 1;
+    uint8_t buttonL2 : 1;
+    uint8_t buttonR2 : 1;
+    uint8_t : 1;
+    uint8_t reserved1 : 1;
+
+    uint8_t combinedPedals;
+
+    uint8_t dpadDirection : 4;
+    uint8_t : 3;
+    uint8_t reserved2 : 1;
+
+    uint8_t gasPedal;
+    uint8_t brakePedal;
+};
+
+static_assert(sizeof(PS3WheelReport) == 7);
 
 typedef struct __attribute((packed, aligned(1)))
 {
@@ -612,6 +646,43 @@ static const uint8_t ps3_alt_report_descriptor[] =
     0x91, 0x02,        //     Output (Data,Var,Abs,No Wrap,Linear,Preferred State,No Null Position,Non-volatile)
     0xC0,              //   End Collection
     0xC0,              // End Collection
+};
+
+// Report descriptor captured on PS3 in Logitech 046D:C294 compatibility mode.
+static const uint8_t ps3_wheel_report_descriptor[] = {
+    0x05, 0x01, 0x09, 0x04, 0xA1, 0x01, 0xA1, 0x02,
+    0x95, 0x01, 0x75, 0x0A, 0x15, 0x00, 0x26, 0xFF,
+    0x03, 0x35, 0x00, 0x46, 0xFF, 0x03, 0x09, 0x30,
+    0x81, 0x02, 0x95, 0x0C, 0x75, 0x01, 0x25, 0x01,
+    0x45, 0x01, 0x05, 0x09, 0x19, 0x01, 0x29, 0x0C,
+    0x81, 0x02, 0x95, 0x02, 0x06, 0x00, 0xFF, 0x09,
+    0x01, 0x81, 0x02, 0x05, 0x01, 0x09, 0x31, 0x26,
+    0xFF, 0x00, 0x46, 0xFF, 0x00, 0x95, 0x01, 0x75,
+    0x08, 0x81, 0x02, 0x25, 0x07, 0x46, 0x3B, 0x01,
+    0x75, 0x04, 0x65, 0x14, 0x09, 0x39, 0x81, 0x42,
+    0x75, 0x01, 0x95, 0x04, 0x65, 0x00, 0x06, 0x00,
+    0xFF, 0x09, 0x01, 0x25, 0x01, 0x45, 0x01, 0x81,
+    0x02, 0x95, 0x02, 0x75, 0x08, 0x26, 0xFF, 0x00,
+    0x46, 0xFF, 0x00, 0x09, 0x02, 0x81, 0x02, 0xC0,
+    0xA1, 0x02, 0x26, 0xFF, 0x00, 0x46, 0xFF, 0x00,
+    0x95, 0x07, 0x75, 0x08, 0x09, 0x03, 0x91, 0x02,
+    0xC0, 0xC0,
+};
+
+static_assert(sizeof(ps3_wheel_report_descriptor) == 130);
+
+static const uint8_t ps3_wheel_configuration_descriptor[] = {
+    // Configuration and HID interface
+    0x09, 0x02, 0x29, 0x00, 0x01, 0x01, 0x00, 0x80, 0xFA,
+    0x09, 0x04, 0x00, 0x00, 0x02, 0x03, 0x00, 0x00, 0x00,
+
+    // HID 1.00 and the wheel report descriptor
+    0x09, 0x21, 0x00, 0x01, 0x21, 0x01, 0x22,
+    LSB(sizeof(ps3_wheel_report_descriptor)), MSB(sizeof(ps3_wheel_report_descriptor)),
+
+    // Interrupt IN and OUT, 8-byte packets, 1 ms interval
+    0x07, 0x05, 0x81, 0x03, 0x08, 0x00, 0x01,
+    0x07, 0x05, 0x01, 0x03, 0x08, 0x00, 0x01,
 };
 
 static const uint8_t ps3_hid_descriptor[] =

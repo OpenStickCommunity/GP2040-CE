@@ -10,7 +10,11 @@
 
 #include "BoardConfig.h"
 #include "GamepadConfig.h"
+#include "hostlighting.h"
+#include "lightingreport.h"
 #include "version.h"
+#include "advanced_socd.h"
+#include "addons/absolute_analog.h"
 #include "addons/analog.h"
 #include "addons/board_led.h"
 #include "addons/bootsel_button.h"
@@ -26,7 +30,6 @@
 #include "addons/pleds.h"
 #include "addons/reactiveleds.h"
 #include "addons/reverse.h"
-#include "addons/slider_socd.h"
 #include "addons/slider_profile.h"
 #include "addons/spi_analog_ads1256.h"
 #include "addons/turbo.h"
@@ -51,6 +54,7 @@
 #include <memory>
 
 #include "pico/platform.h"
+#include "pico/rand.h"
 
 // -----------------------------------------------------
 // Default values
@@ -278,6 +282,21 @@
    #define MINI_MENU_GAMEPAD_INPUT 0
 #endif
 
+#ifndef DEFAULT_KEYBOARD_INTERFACE_ENABLED
+   #define DEFAULT_KEYBOARD_INTERFACE_ENABLED 0
+#endif
+
+#ifndef DEFAULT_KEYBOARD_INTERFACE_XINPUT_MODE
+   #define DEFAULT_KEYBOARD_INTERFACE_XINPUT_MODE KEYBOARD_INTERFACE_XINPUT_MODE_AUTO
+#endif
+
+// Buttons the keyboard interface sends as keys, E1-E12 by default
+#ifndef DEFAULT_KEYBOARD_BUTTON_MASK
+   #define DEFAULT_KEYBOARD_BUTTON_MASK (GAMEPAD_MASK_E1 | GAMEPAD_MASK_E2 | GAMEPAD_MASK_E3 | GAMEPAD_MASK_E4 | \
+       GAMEPAD_MASK_E5 | GAMEPAD_MASK_E6 | GAMEPAD_MASK_E7 | GAMEPAD_MASK_E8 | GAMEPAD_MASK_E9 | GAMEPAD_MASK_E10 | \
+       GAMEPAD_MASK_E11 | GAMEPAD_MASK_E12)
+#endif
+
 #ifndef GPIO_INVERTED_PIN_MASK
     #define GPIO_INVERTED_PIN_MASK 0
 #endif
@@ -447,10 +466,34 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY_STR(config, boardVersion, GP2040VERSION);
     INIT_UNSET_PROPERTY_STR(config, boardConfig, GP2040_BOARDCONFIG);
 
+    if (!config.has_switchIdentitySeed) {
+        for (size_t i = 0; i < sizeof(config.switchIdentitySeed.bytes); i++)
+            config.switchIdentitySeed.bytes[i] = get_rand_32() & 0xFF;
+        config.switchIdentitySeed.size = sizeof(config.switchIdentitySeed.bytes);
+        config.has_switchIdentitySeed = true;
+    }
+
     // gamepadOptions
     INIT_UNSET_PROPERTY(config.gamepadOptions, inputMode, DEFAULT_INPUT_MODE);
     INIT_UNSET_PROPERTY(config.gamepadOptions, dpadMode, DEFAULT_DPAD_MODE);
     INIT_UNSET_PROPERTY(config.gamepadOptions, socdMode, DEFAULT_SOCD_MODE);
+    INIT_UNSET_PROPERTY(config.gamepadOptions, advancedSOCDEnabled, !!ADVANCED_SOCD_ENABLED);
+    const bool socdSlotEnabled[ADVANCED_SOCD_SLOT_COUNT] = {
+        !!ADVANCED_SOCD_1_ENABLED, !!ADVANCED_SOCD_2_ENABLED, !!ADVANCED_SOCD_3_ENABLED, !!ADVANCED_SOCD_4_ENABLED };
+    const SOCDAxisMode socdSlotUpDown[ADVANCED_SOCD_SLOT_COUNT] = {
+        ADVANCED_SOCD_1_UP_DOWN, ADVANCED_SOCD_2_UP_DOWN, ADVANCED_SOCD_3_UP_DOWN, ADVANCED_SOCD_4_UP_DOWN };
+    const SOCDAxisMode socdSlotLeftRight[ADVANCED_SOCD_SLOT_COUNT] = {
+        ADVANCED_SOCD_1_LEFT_RIGHT, ADVANCED_SOCD_2_LEFT_RIGHT, ADVANCED_SOCD_3_LEFT_RIGHT, ADVANCED_SOCD_4_LEFT_RIGHT };
+    const char* socdSlotName[ADVANCED_SOCD_SLOT_COUNT] = {
+        ADVANCED_SOCD_1_NAME, ADVANCED_SOCD_2_NAME, ADVANCED_SOCD_3_NAME, ADVANCED_SOCD_4_NAME };
+    for (uint8_t socdSlotIndex = 0; socdSlotIndex < ADVANCED_SOCD_SLOT_COUNT; socdSlotIndex++) {
+        AdvancedSOCDSlot& socdSlot = config.gamepadOptions.advancedSOCDSlots[socdSlotIndex];
+        INIT_UNSET_PROPERTY(socdSlot, enabled, socdSlotEnabled[socdSlotIndex]);
+        INIT_UNSET_PROPERTY(socdSlot, upDownMode, socdSlotUpDown[socdSlotIndex]);
+        INIT_UNSET_PROPERTY(socdSlot, leftRightMode, socdSlotLeftRight[socdSlotIndex]);
+        INIT_UNSET_PROPERTY_STR(socdSlot, name, socdSlotName[socdSlotIndex]);
+    }
+    config.gamepadOptions.advancedSOCDSlots_count = ADVANCED_SOCD_SLOT_COUNT;
     INIT_UNSET_PROPERTY(config.gamepadOptions, invertXAxis, false);
     INIT_UNSET_PROPERTY(config.gamepadOptions, switchTpShareForDs4, false);
     INIT_UNSET_PROPERTY(config.gamepadOptions, lockHotkeys, DEFAULT_LOCK_HOTKEYS);
@@ -510,6 +553,8 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.gamepadOptions, usbVendorID, DEFAULT_USB_VENDOR_ID);
     INIT_UNSET_PROPERTY(config.gamepadOptions, usbProductID, DEFAULT_USB_PRODUCT_ID);
     INIT_UNSET_PROPERTY(config.gamepadOptions, miniMenuGamepadInput, MINI_MENU_GAMEPAD_INPUT);
+    INIT_UNSET_PROPERTY(config.gamepadOptions, keyboardInterfaceEnabled, !!DEFAULT_KEYBOARD_INTERFACE_ENABLED);
+    INIT_UNSET_PROPERTY(config.gamepadOptions, keyboardInterfaceXInputMode, DEFAULT_KEYBOARD_INTERFACE_XINPUT_MODE);
 
     // hotkeyOptions
     HotkeyOptions& hotkeyOptions = config.hotkeyOptions;
@@ -607,20 +652,29 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
         const uint64_t invertedPinMask = GPIO_INVERTED_PIN_MASK;
         mappings.pinInversionEnabled = invertedPinMask != 0;
         mappings.has_pinInversionEnabled = true;
-        mappings.invertedPins_count = 0;
+        ConfigUtils::clearInvertedPins(mappings);
         for (uint32_t pin = 0; pin < NUM_BANK0_GPIOS; pin++) {
             if (invertedPinMask & (uint64_t{1} << pin))
-                mappings.invertedPins[mappings.invertedPins_count++] = pin;
+                ConfigUtils::setPinInverted(mappings, pin, true);
         }
     };
     initPinInversion(config.gpioMappings);
+    INIT_UNSET_PROPERTY(config.gpioMappings, socdModeOverride, false);
+    INIT_UNSET_PROPERTY(config.gpioMappings, socdMode, DEFAULT_SOCD_MODE);
+    INIT_UNSET_PROPERTY(config.gpioMappings, keyboardButtonMask, DEFAULT_KEYBOARD_BUTTON_MASK);
 
     for (GpioMappings& profile : config.profileOptions.gpioMappingsSets) {
         if (!profile.has_keyboardMapping) {
             profile.keyboardMapping = config.keyboardMapping;
             profile.has_keyboardMapping = true;
         }
+        if (!profile.has_keyboardButtonMask) {
+            profile.keyboardButtonMask = config.gpioMappings.keyboardButtonMask;
+            profile.has_keyboardButtonMask = true;
+        }
         initPinInversion(profile);
+        INIT_UNSET_PROPERTY(profile, socdModeOverride, false);
+        INIT_UNSET_PROPERTY(profile, socdMode, DEFAULT_SOCD_MODE);
     }
 
     // displayOptions
@@ -951,6 +1005,20 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.turboOptions, shmupBtnMask4, SHMUP_BUTTON4);
     INIT_UNSET_PROPERTY(config.addonOptions.turboOptions, shmupMixMode, SHMUP_MIX_MODE);
     INIT_UNSET_PROPERTY(config.addonOptions.turboOptions, turboLedType, TURBO_LED_TYPE);
+    INIT_UNSET_PROPERTY(config.addonOptions.turboOptions, holdToClear, !!TURBO_HOLD_TO_CLEAR);
+    INIT_UNSET_PROPERTY(config.addonOptions.turboOptions, holdToClearTime, TURBO_HOLD_CLEAR_TIME);
+    const Pin_t turboTogglePins[TURBO_TOGGLE_SLOT_COUNT] = {
+        TURBO_TOGGLE_1_PIN, TURBO_TOGGLE_2_PIN, TURBO_TOGGLE_3_PIN, TURBO_TOGGLE_4_PIN,
+        TURBO_TOGGLE_5_PIN, TURBO_TOGGLE_6_PIN, TURBO_TOGGLE_7_PIN, TURBO_TOGGLE_8_PIN };
+    const uint32_t turboToggleButtons[TURBO_TOGGLE_SLOT_COUNT] = {
+        TURBO_TOGGLE_1_BUTTON, TURBO_TOGGLE_2_BUTTON, TURBO_TOGGLE_3_BUTTON, TURBO_TOGGLE_4_BUTTON,
+        TURBO_TOGGLE_5_BUTTON, TURBO_TOGGLE_6_BUTTON, TURBO_TOGGLE_7_BUTTON, TURBO_TOGGLE_8_BUTTON };
+    for (uint8_t toggleIndex = 0; toggleIndex < TURBO_TOGGLE_SLOT_COUNT; toggleIndex++) {
+        TurboToggleSlot& toggleSlot = config.addonOptions.turboOptions.toggleSlots[toggleIndex];
+        INIT_UNSET_PROPERTY(toggleSlot, pin, turboTogglePins[toggleIndex]);
+        INIT_UNSET_PROPERTY(toggleSlot, buttonMask, turboToggleButtons[toggleIndex]);
+    }
+    config.addonOptions.turboOptions.toggleSlots_count = TURBO_TOGGLE_SLOT_COUNT;
 
     // addonOptions.reverseOptions
     INIT_UNSET_PROPERTY(config.addonOptions.reverseOptions, enabled, !!REVERSE_ENABLED);
@@ -960,14 +1028,6 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.reverseOptions, actionDown, REVERSE_DOWN_DEFAULT);
     INIT_UNSET_PROPERTY(config.addonOptions.reverseOptions, actionLeft, REVERSE_LEFT_DEFAULT);
     INIT_UNSET_PROPERTY(config.addonOptions.reverseOptions, actionRight, REVERSE_RIGHT_DEFAULT);
-
-    // addonOptions.socdSliderOptions
-    INIT_UNSET_PROPERTY(config.addonOptions.socdSliderOptions, enabled, !!SLIDER_SOCD_ENABLED);
-    INIT_UNSET_PROPERTY(config.addonOptions.socdSliderOptions, deprecatedPinOne, (Pin_t)-1);
-    INIT_UNSET_PROPERTY(config.addonOptions.socdSliderOptions, deprecatedPinTwo, (Pin_t)-1);
-    INIT_UNSET_PROPERTY(config.addonOptions.socdSliderOptions, modeDefault, SLIDER_SOCD_SLOT_DEFAULT);
-    INIT_UNSET_PROPERTY(config.addonOptions.socdSliderOptions, deprecatedModeOne, SLIDER_SOCD_SLOT_ONE);
-    INIT_UNSET_PROPERTY(config.addonOptions.socdSliderOptions, deprecatedModeTwo, SLIDER_SOCD_SLOT_TWO);
 
     // addonOptions.profileSliderOptions
     INIT_UNSET_PROPERTY(config.addonOptions.profileSliderOptions, enabled, !!SLIDER_PROFILE_ENABLED);
@@ -1446,6 +1506,17 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     // reminder that this must be set or else nanopb won't retain anything
     config.addonOptions.heTriggerOptions.triggers_count = HETRIGGER_COUNT;
 
+    // addonOptions.absoluteAnalogOptions
+    INIT_UNSET_PROPERTY(config.addonOptions.absoluteAnalogOptions, enabled, !!ABSOLUTE_ANALOG_ENABLED);
+    for (uint8_t absoluteAnalogIndex = 0; absoluteAnalogIndex < ABSOLUTE_ANALOG_COUNT; absoluteAnalogIndex++) {
+        AbsoluteAnalogEntry& absoluteAnalogEntry = config.addonOptions.absoluteAnalogOptions.entries[absoluteAnalogIndex];
+        INIT_UNSET_PROPERTY(absoluteAnalogEntry, enabled, false);
+        INIT_UNSET_PROPERTY(absoluteAnalogEntry, stick, ABSOLUTE_ANALOG_STICK_LEFT);
+        INIT_UNSET_PROPERTY(absoluteAnalogEntry, x, 0);
+        INIT_UNSET_PROPERTY(absoluteAnalogEntry, y, 0);
+    }
+    config.addonOptions.absoluteAnalogOptions.entries_count = ABSOLUTE_ANALOG_COUNT;
+
     // keyboardMapping
     INIT_UNSET_PROPERTY(config.addonOptions.keyboardHostOptions, enabled, KEYBOARD_HOST_ENABLED);
     INIT_UNSET_PROPERTY(config.addonOptions.keyboardHostOptions, deprecatedPinDplus, KEYBOARD_HOST_PIN_DPLUS);
@@ -1472,6 +1543,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.keyboardHostOptions, mouseMiddle, 0);
     INIT_UNSET_PROPERTY(config.addonOptions.keyboardHostOptions, mouseRight, 0);
     INIT_UNSET_PROPERTY(config.addonOptions.keyboardHostOptions, mouseSensitivity, KEYBOARD_HOST_MOUSE_SENSITIVITY);
+    INIT_UNSET_PROPERTY(config.addonOptions.keyboardHostOptions, bootDelayMs, 1000);
 
     // addonOptions.focusModeOptions
     INIT_UNSET_PROPERTY(config.addonOptions.focusModeOptions, enabled, !!FOCUS_MODE_ENABLED);
@@ -1480,6 +1552,18 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.focusModeOptions, buttonLockEnabled, !!FOCUS_MODE_BUTTON_LOCK_ENABLED);
     INIT_UNSET_PROPERTY(config.addonOptions.focusModeOptions, macroLockEnabled, !!FOCUS_MODE_MACRO_LOCK_ENABLED);
 
+
+    // addonOptions.hostLightingOptions
+    INIT_UNSET_PROPERTY(config.addonOptions.hostLightingOptions, enabled, !!HOST_LIGHTING_ENABLED);
+    INIT_UNSET_PROPERTY(config.addonOptions.hostLightingOptions, xinputMode,
+        HOST_LIGHTING_XINPUT ? HOST_LIGHTING_XINPUT_MODE_AUTO : HOST_LIGHTING_XINPUT_MODE_OFF);
+    INIT_UNSET_PROPERTY(config.addonOptions.hostLightingOptions, allowKeyboardMappingChanges,
+        !!HOST_LIGHTING_ALLOW_KEYBOARD_MAPPING_CHANGES);
+
+    // addonOptions.lightingReportOptions
+    INIT_UNSET_PROPERTY(config.addonOptions.lightingReportOptions, enabled, !!LIGHTING_REPORT_ENABLED);
+    INIT_UNSET_PROPERTY(config.addonOptions.lightingReportOptions, xinputMode,
+        LIGHTING_REPORT_XINPUT ? LIGHTING_REPORT_XINPUT_MODE_AUTO : LIGHTING_REPORT_XINPUT_MODE_OFF);
 
     // addonOptions.gamepadUSBHostOptions
     INIT_UNSET_PROPERTY(config.addonOptions.gamepadUSBHostOptions, enabled, GAMEPAD_USB_HOST_ENABLED)
@@ -1529,7 +1613,7 @@ void gpioMappingsMigrationCore(Config& config)
     ExtraButtonOptions& extraButtonOptions = config.addonOptions.deprecatedExtraButtonOptions;
     DualDirectionalOptions& ddiOptions = config.addonOptions.dualDirectionalOptions;
     SliderOptions& jsSliderOptions = config.addonOptions.deprecatedSliderOptions;
-    SOCDSliderOptions& socdSliderOptions = config.addonOptions.socdSliderOptions;
+    SOCDSliderOptions& socdSliderOptions = config.addonOptions.deprecatedSocdSliderOptions;
     PeripheralOptions& peripheralOptions = config.peripheralOptions;
     KeyboardHostOptions& keyboardHostOptions = config.addonOptions.keyboardHostOptions;
     PSPassthroughOptions& psPassthroughOptions = config.addonOptions.psPassthroughOptions;
@@ -2020,6 +2104,14 @@ void migrateJSliderToCore(Config& config)
     }
 }
 
+void migrateSOCDSliderToCore(Config& config)
+{
+    if (config.addonOptions.deprecatedSocdSliderOptions.enabled) {
+        config.gamepadOptions.socdMode = config.addonOptions.deprecatedSocdSliderOptions.deprecatedModeDefault;
+        config.addonOptions.deprecatedSocdSliderOptions.enabled = false;
+    }
+}
+
 // populate the alternative gpio mapping sets, aka profiles, with
 // the old values or whatever is in the core mappings
 // NOTE: this also handles initializations for a blank config! if/when the deprecated
@@ -2292,6 +2384,8 @@ static const uint32_t FOOTER_MAGIC = 0xd2f1e365;
     #error "Maximum size of Config cannot be determined statically, make sure that you do not use any dynamically sized arrays or strings"
 #endif
 
+static_assert(std::size(GpioMappings{}.pins) >= NUM_BANK0_GPIOS, "GpioMappings.pins max_count is smaller than NUM_BANK0_GPIOS for this platform");
+
 static bool loadConfigInner(Config& config)
 {
     config = Config Config_init_zero;
@@ -2367,6 +2461,7 @@ void ConfigUtils::load(Config& config)
     migrateMacroPinsToGpio(config);
     // Migrate old JS slider add-on to core
     migrateJSliderToCore(config);
+    migrateSOCDSliderToCore(config);
 
     // Update boardVersion, in case we migrated from an older version
     strncpy(config.boardVersion, GP2040VERSION, sizeof(config.boardVersion));
@@ -2529,7 +2624,7 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint32_t 
 #define TO_JSON_DOUBLE(fieldname, submessageType) appendAsString(str, static_cast<double>(s.fieldname));
 #define TO_JSON_FLOAT(fieldname, submessageType) appendAsString(str, static_cast<float>(s.fieldname));
 #define TO_JSON_INT32(fieldname, submessageType) appendAsString(str, s.fieldname);
-#define TO_JSON_UINT32(fieldname, submessageType) appendAsString(str, s.fieldname);
+#define TO_JSON_UINT32(fieldname, submessageType) appendAsString(str, static_cast<uint32_t>(s.fieldname));
 #define TO_JSON_BOOL(fieldname, submessageType) str.append((s.fieldname) ? "true" : "false");
 #define TO_JSON_STRING(fieldname, submessageType) str.push_back('"'); str.append(s.fieldname); str.push_back('"');
 #define TO_JSON_BYTES(fieldname, submessageType) str.push_back('"'); str.append(Base64::Encode(reinterpret_cast<const char*>(s.fieldname.bytes), s.fieldname.size)); str.push_back('"');
@@ -2743,14 +2838,15 @@ static bool fromJsonInt32(JsonObjectConst jsonObject, const char* fieldname, int
 
 #define FROM_JSON_INT32(fieldname, submessageType) if (!fromJsonInt32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
 
-static bool fromJsonUint32(JsonObjectConst jsonObject, const char* fieldname, uint32_t& value, bool& flag)
+template <typename T>
+static bool fromJsonUint32(JsonObjectConst jsonObject, const char* fieldname, T& value, bool& flag)
 {
     if (jsonObject.containsKey(fieldname))
     {
         JsonVariantConst jsonVariant = jsonObject[fieldname];
-        if (jsonVariant.is<unsigned int>())
+        if (jsonVariant.is<T>())
         {
-            value = jsonVariant.as<unsigned int>();
+            value = jsonVariant.as<T>();
             flag = true;
             return true;
         }
@@ -2803,7 +2899,7 @@ static bool fromJsonBool(JsonObjectConst jsonObject, const char* fieldname, bool
         } \
     }
 
-static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uint8_t* bytes, uint16_t& size, size_t maxSize)
+static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uint8_t* bytes, uint16_t& size, size_t maxSize, bool& flag)
 {
     if (jsonObject.containsKey(fieldname))
     {
@@ -2836,12 +2932,13 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
         }
         memcpy(bytes, decoded.data(), decoded.length());
         size = decoded.length();
+        flag = true;
     }
 
     return true;
 }
 
-#define FROM_JSON_BYTES(fieldname, submessageType) if (!fromJsonBytes(jsonObject, #fieldname, configStruct.fieldname.bytes, configStruct.fieldname.size, sizeof(configStruct.fieldname.bytes))) return false;
+#define FROM_JSON_BYTES(fieldname, submessageType) if (!fromJsonBytes(jsonObject, #fieldname, configStruct.fieldname.bytes, configStruct.fieldname.size, sizeof(configStruct.fieldname.bytes), configStruct.PREPROCESSOR_JOIN(has_, fieldname))) return false;
 
 #define FROM_JSON_MESSAGE(fieldname, submessageType) \
     if (jsonObject.containsKey(#fieldname)) \
@@ -3014,4 +3111,39 @@ bool ConfigUtils::fromJSON(Config& config, const char* data, size_t dataLen)
     migrateMacroPinsToGpio(config);
 
     return true;
+}
+
+bool ConfigUtils::isPinInverted(const GpioMappings& mappings, uint32_t pin)
+{
+    const uint32_t byteIndex = pin / 8;
+    if (!mappings.has_invertedPins || byteIndex >= mappings.invertedPins.size)
+        return false;
+    return (mappings.invertedPins.bytes[byteIndex] >> (pin % 8)) & 1;
+}
+
+void ConfigUtils::setPinInverted(GpioMappings& mappings, uint32_t pin, bool inverted)
+{
+    const uint32_t byteIndex = pin / 8;
+    if (byteIndex >= sizeof(mappings.invertedPins.bytes))
+        return;
+    if (!mappings.has_invertedPins)
+        ConfigUtils::clearInvertedPins(mappings);
+
+    while (mappings.invertedPins.size <= byteIndex)
+        mappings.invertedPins.bytes[mappings.invertedPins.size++] = 0;
+
+    if (inverted)
+        mappings.invertedPins.bytes[byteIndex] |= (1u << (pin % 8));
+    else
+        mappings.invertedPins.bytes[byteIndex] &= ~(1u << (pin % 8));
+
+    while (mappings.invertedPins.size > 0 && mappings.invertedPins.bytes[mappings.invertedPins.size - 1] == 0)
+        mappings.invertedPins.size--;
+}
+
+void ConfigUtils::clearInvertedPins(GpioMappings& mappings)
+{
+    memset(mappings.invertedPins.bytes, 0, sizeof(mappings.invertedPins.bytes));
+    mappings.invertedPins.size = 0;
+    mappings.has_invertedPins = true;
 }

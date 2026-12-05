@@ -6,6 +6,10 @@
 #include "drivers/ps3/PS3Driver.h"
 #include "drivers/ps3/PS3Descriptors.h"
 #include "drivers/shared/driverhelper.h"
+#include "drivers/shared/InputReportPolicy.h"
+#include "drivers/shared/USBReportScheduler.h"
+#include "device/usbd_pvt.h"
+#include "drivermanager.h"
 #include "storagemanager.h"
 #include "pico/rand.h"
 
@@ -25,6 +29,17 @@ void PS3Driver::initialize() {
         deviceDescriptor[9] = MSB(PS3_WHEEL_VENDOR_ID);
         deviceDescriptor[10] = LSB(PS3_WHEEL_PRODUCT_ID);
         deviceDescriptor[11] = MSB(PS3_WHEEL_PRODUCT_ID);
+
+        ps3WheelReport = {
+            .steeringLow = LSB(PS3_WHEEL_MID),
+            .steeringHigh = MSB(PS3_WHEEL_MID),
+            .reserved1 = 1,
+            .combinedPedals = PS3_WHEEL_PEDALS_MID,
+            .dpadDirection = PS3_HAT_NOTHING,
+            .reserved2 = 1,
+            .gasPedal = PS3_JOYSTICK_MAX,
+            .brakePedal = PS3_JOYSTICK_MAX
+        };
 
         buttonShiftUp = new GamepadButtonMapping(0);
         buttonShiftDown = new GamepadButtonMapping(0);
@@ -58,6 +73,10 @@ void PS3Driver::initialize() {
         deviceDescriptor[9] = MSB(PS3_DRUM_VENDOR_ID);
         deviceDescriptor[10] = LSB(PS3_DRUM_PRODUCT_ID);
         deviceDescriptor[11] = MSB(PS3_DRUM_PRODUCT_ID);
+
+        ps3ReportAlt = {};
+        ps3ReportAlt.drums.dpadDirection = PS3_HAT_NOTHING;
+        memset(ps3ReportAlt.drums.padding0, PS3_JOYSTICK_MID, sizeof(ps3ReportAlt.drums.padding0));
 
         buttonDrumPadRed = new GamepadButtonMapping(0);
         buttonDrumPadBlue = new GamepadButtonMapping(0);
@@ -101,8 +120,7 @@ void PS3Driver::initialize() {
         .rumbleStatus = PS3WiredState::PS3_WIRED_RUMBLE,
         .reserved3 = {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00},
         .accelerometerX = PS3_CENTER_SIXAXIS, .accelerometerY = PS3_CENTER_SIXAXIS, .accelerometerZ = PS3_CENTER_SIXAXIS,
-        .gyroscopeZ = PS3_CENTER_SIXAXIS,
-        .reserved4 = PS3_CENTER_SIXAXIS
+        .gyroscopeZ = PS3_CENTER_SIXAXIS
     };
 
     // generate addresses
@@ -168,20 +186,29 @@ void PS3Driver::initialize() {
         .name = "PS3",
     #endif
         .init = hidd_init,
-        .reset = hidd_reset,
-        .open = hidd_open,
-        .control_xfer_cb = hidd_control_xfer_cb,
-        .xfer_cb = hidd_xfer_cb,
-        .sof = NULL
+        .reset = USBReportScheduler::resetHid,
+        .open = USBReportScheduler::openHid,
+        .control_xfer_cb = deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD ?
+            ds3ControlTransfer : hidd_control_xfer_cb,
+        .xfer_cb = USBReportScheduler::onHidTransfer,
+        .sof = USBReportScheduler::onSof
     };
 }
 
 // Generate PS3 report from gamepad and send to TUSB Device
 bool PS3Driver::process(Gamepad * gamepad) {
-    Mask_t values = Storage::getInstance().GetGamepad()->debouncedGpio;
+    USBReportScheduler &scheduler = USBReportScheduler::getInstance();
+    if (analogSchedulingProfile != gamepad->lastReinitProfileNumber) {
+        analogSchedulingProfile = gamepad->lastReinitProfileNumber;
+        analogSchedulingAllowed = deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD &&
+            !hasDigitalAxisMappings();
+        scheduler.resetInputTiming();
+    }
+    scheduler.beginInputProcessing();
+    const Mask_t values = gamepad->debouncedGpio;
 
-    uint8_t * report;
-    uint16_t report_size = 0;
+    const uint8_t *report = reinterpret_cast<const uint8_t *>(&ps3ReportAlt);
+    uint16_t report_size = sizeof(ps3ReportAlt);
 
     if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
         // reset button states to false 
@@ -220,10 +247,10 @@ bool PS3Driver::process(Gamepad * gamepad) {
         ps3Report.buttonPS       = gamepad->pressedA1();
         ps3Report.buttonTP       = gamepad->pressedA2();
 
-        ps3Report.leftStickX = static_cast<uint8_t>(gamepad->state.lx >> 8);
-        ps3Report.leftStickY = static_cast<uint8_t>(gamepad->state.ly >> 8);
-        ps3Report.rightStickX = static_cast<uint8_t>(gamepad->state.rx >> 8);
-        ps3Report.rightStickY = static_cast<uint8_t>(gamepad->state.ry >> 8);
+        ps3Report.leftStickX = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.lx >> 8;
+        ps3Report.leftStickY = gamepad->state.ly == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ly >> 8;
+        ps3Report.rightStickX = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.rx >> 8;
+        ps3Report.rightStickY = gamepad->state.ry == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ry >> 8;
 
         if (gamepad->hasAnalogTriggers)
         {
@@ -257,13 +284,11 @@ bool PS3Driver::process(Gamepad * gamepad) {
 
         if (gamepad->auxState.sensors.gyroscope.enabled) {
             ps3Report.gyroscopeZ = ((gamepad->auxState.sensors.gyroscope.z & 0xFF) << 8) | ((gamepad->auxState.sensors.gyroscope.z & 0xFF00) >> 8);
-            ps3Report.reserved4 = PS3_CENTER_SIXAXIS;
         } else {
             ps3Report.gyroscopeZ = PS3_CENTER_SIXAXIS;
-            ps3Report.reserved4 = PS3_CENTER_SIXAXIS;
         }
 
-        report = (uint8_t*)&ps3Report;
+        report = reinterpret_cast<const uint8_t *>(&ps3Report);
         report_size = sizeof(ps3Report);
     } else if (deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
         if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GUITAR) {
@@ -311,8 +336,6 @@ bool PS3Driver::process(Gamepad * gamepad) {
             if (values & buttonPickup->pinMask) ps3ReportAlt.guitar.pickup = PS3_JOYSTICK_MAX;
             if (values & buttonWhammy->pinMask) ps3ReportAlt.guitar.whammy = PS3_JOYSTICK_MAX;
         } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_DRUM) {
-            ps3ReportAlt.drums.padding0[0] = PS3_JOYSTICK_MID;
-            ps3ReportAlt.drums.padding0[1] = PS3_JOYSTICK_MID;
             ps3ReportAlt.drums.blue = false;
             ps3ReportAlt.drums.green = false;
             ps3ReportAlt.drums.red = false;
@@ -377,10 +400,10 @@ bool PS3Driver::process(Gamepad * gamepad) {
             ps3ReportAlt.gamepad.buttonPS     = gamepad->pressedA1();
             ps3ReportAlt.gamepad.buttonTP     = gamepad->pressedA2();
 
-            ps3ReportAlt.gamepad.leftStickX = static_cast<uint8_t>(gamepad->state.lx >> 8);
-            ps3ReportAlt.gamepad.leftStickY = static_cast<uint8_t>(gamepad->state.ly >> 8);
-            ps3ReportAlt.gamepad.rightStickX = static_cast<uint8_t>(gamepad->state.rx >> 8);
-            ps3ReportAlt.gamepad.rightStickY = static_cast<uint8_t>(gamepad->state.ry >> 8);
+            ps3ReportAlt.gamepad.leftStickX = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.lx >> 8;
+            ps3ReportAlt.gamepad.leftStickY = gamepad->state.ly == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ly >> 8;
+            ps3ReportAlt.gamepad.rightStickX = gamepad->state.rx == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.rx >> 8;
+            ps3ReportAlt.gamepad.rightStickY = gamepad->state.ry == GAMEPAD_JOYSTICK_MID ? PS3_JOYSTICK_MID : gamepad->state.ry >> 8;
 
             if (gamepad->hasAnalogTriggers)
             {
@@ -418,47 +441,55 @@ bool PS3Driver::process(Gamepad * gamepad) {
                 ps3ReportAlt.gamepad.gyroscopeZ = PS3_CENTER_SIXAXIS;
             }
         } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
-            ps3ReportAlt.wheel.steeringWheel = PS3_WHEEL_MID;
-            ps3ReportAlt.wheel.gasPedal      = PS3_JOYSTICK_MID;
-            ps3ReportAlt.wheel.brakePedal    = PS3_JOYSTICK_MID;
+            uint16_t steering = gamepad->state.lx == GAMEPAD_JOYSTICK_MID ?
+                PS3_WHEEL_MID : gamepad->state.lx >> 6;
+            if (values & buttonSteerLeft->pinMask) {
+                steering = PS3_WHEEL_MIN;
+            }
+            if (values & buttonSteerRight->pinMask) {
+                steering = PS3_WHEEL_MAX;
+            }
+            ps3WheelReport.steeringLow = LSB(steering);
+            ps3WheelReport.steeringHigh = MSB(steering);
 
             switch (gamepad->state.dpad & GAMEPAD_MASK_DPAD)
             {
-                case GAMEPAD_MASK_UP:                        ps3ReportAlt.wheel.dpadDirection = PS3_HAT_UP; break;
-                case GAMEPAD_MASK_UP | GAMEPAD_MASK_RIGHT:   ps3ReportAlt.wheel.dpadDirection = PS3_HAT_UPRIGHT; break;
-                case GAMEPAD_MASK_RIGHT:                     ps3ReportAlt.wheel.dpadDirection = PS3_HAT_RIGHT; break;
-                case GAMEPAD_MASK_DOWN | GAMEPAD_MASK_RIGHT: ps3ReportAlt.wheel.dpadDirection = PS3_HAT_DOWNRIGHT; break;
-                case GAMEPAD_MASK_DOWN:                      ps3ReportAlt.wheel.dpadDirection = PS3_HAT_DOWN; break;
-                case GAMEPAD_MASK_DOWN | GAMEPAD_MASK_LEFT:  ps3ReportAlt.wheel.dpadDirection = PS3_HAT_DOWNLEFT; break;
-                case GAMEPAD_MASK_LEFT:                      ps3ReportAlt.wheel.dpadDirection = PS3_HAT_LEFT; break;
-                case GAMEPAD_MASK_UP | GAMEPAD_MASK_LEFT:    ps3ReportAlt.wheel.dpadDirection = PS3_HAT_UPLEFT; break;
-                default:                                     ps3ReportAlt.wheel.dpadDirection = PS3_HAT_NOTHING; break;
+                case GAMEPAD_MASK_UP:                        ps3WheelReport.dpadDirection = PS3_HAT_UP; break;
+                case GAMEPAD_MASK_UP | GAMEPAD_MASK_RIGHT:   ps3WheelReport.dpadDirection = PS3_HAT_UPRIGHT; break;
+                case GAMEPAD_MASK_RIGHT:                     ps3WheelReport.dpadDirection = PS3_HAT_RIGHT; break;
+                case GAMEPAD_MASK_DOWN | GAMEPAD_MASK_RIGHT: ps3WheelReport.dpadDirection = PS3_HAT_DOWNRIGHT; break;
+                case GAMEPAD_MASK_DOWN:                      ps3WheelReport.dpadDirection = PS3_HAT_DOWN; break;
+                case GAMEPAD_MASK_DOWN | GAMEPAD_MASK_LEFT:  ps3WheelReport.dpadDirection = PS3_HAT_DOWNLEFT; break;
+                case GAMEPAD_MASK_LEFT:                      ps3WheelReport.dpadDirection = PS3_HAT_LEFT; break;
+                case GAMEPAD_MASK_UP | GAMEPAD_MASK_LEFT:    ps3WheelReport.dpadDirection = PS3_HAT_UPLEFT; break;
+                default:                                     ps3WheelReport.dpadDirection = PS3_HAT_NOTHING; break;
             }
 
-            ps3ReportAlt.wheel.buttonSouth  = gamepad->pressedB1();
-            ps3ReportAlt.wheel.buttonEast   = gamepad->pressedB2();
-            ps3ReportAlt.wheel.buttonWest   = gamepad->pressedB3();
-            ps3ReportAlt.wheel.buttonNorth  = gamepad->pressedB4();
-            ps3ReportAlt.wheel.buttonL1     = gamepad->pressedL1();
-            ps3ReportAlt.wheel.buttonR1     = gamepad->pressedR1();
-            ps3ReportAlt.wheel.buttonL2     = gamepad->pressedL2();
-            ps3ReportAlt.wheel.buttonR2     = gamepad->pressedR2();
-            ps3ReportAlt.wheel.buttonSelect = gamepad->pressedS1();
-            ps3ReportAlt.wheel.buttonStart  = gamepad->pressedS2();
-            ps3ReportAlt.wheel.buttonL3     = gamepad->pressedL3();
-            ps3ReportAlt.wheel.buttonR3     = gamepad->pressedR3();
-            ps3ReportAlt.wheel.buttonPS     = gamepad->pressedA1();
+            ps3WheelReport.buttonSouth  = gamepad->pressedB1();
+            ps3WheelReport.buttonEast   = gamepad->pressedB2();
+            ps3WheelReport.buttonWest   = gamepad->pressedB3();
+            ps3WheelReport.buttonNorth  = gamepad->pressedB4();
+            ps3WheelReport.buttonL1     = gamepad->pressedL1();
+            ps3WheelReport.buttonR1     = gamepad->pressedR1();
+            ps3WheelReport.buttonL2     = gamepad->pressedL2();
+            ps3WheelReport.buttonR2     = gamepad->pressedR2();
+            ps3WheelReport.buttonSelect = gamepad->pressedS1();
+            ps3WheelReport.buttonStart  = gamepad->pressedS2();
+            ps3WheelReport.buttonL3     = gamepad->pressedL3();
+            ps3WheelReport.buttonR3     = gamepad->pressedR3();
 
-            if (values & buttonSteerLeft->pinMask)  { ps3ReportAlt.wheel.steeringWheel   = PS3_WHEEL_MIN; }
-            if (values & buttonSteerRight->pinMask) { ps3ReportAlt.wheel.steeringWheel   = PS3_WHEEL_MAX; }
-            if (values & buttonGas->pinMask)        { ps3ReportAlt.wheel.gasPedal        = PS3_JOYSTICK_MIN; }
-            if (values & buttonBrake->pinMask)      { ps3ReportAlt.wheel.brakePedal      = PS3_JOYSTICK_MIN; }
+            uint8_t const gas = gamepad->hasAnalogTriggers ? gamepad->state.rt : 0;
+            uint8_t const brake = gamepad->hasAnalogTriggers ? gamepad->state.lt : 0;
+            ps3WheelReport.gasPedal = (values & buttonGas->pinMask) ? 0 : PS3_JOYSTICK_MAX - gas;
+            ps3WheelReport.brakePedal = (values & buttonBrake->pinMask) ? 0 : PS3_JOYSTICK_MAX - brake;
+            ps3WheelReport.combinedPedals =
+                (PS3_JOYSTICK_MAX + ps3WheelReport.gasPedal - ps3WheelReport.brakePedal) / 2;
+
+            report = reinterpret_cast<const uint8_t *>(&ps3WheelReport);
+            report_size = sizeof(ps3WheelReport);
         } else if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_HOTAS) {
 
         }
-
-        report = (uint8_t*)&ps3ReportAlt;
-        report_size = sizeof(ps3ReportAlt);
     }
 
     // Wake up TinyUSB device
@@ -467,10 +498,18 @@ bool PS3Driver::process(Gamepad * gamepad) {
 
     bool reportSent = false;
 
-    if (memcmp(last_report, report, report_size) != 0)
-    {
-        // HID ready + report sent, copy previous report
-        if (tud_hid_ready() && tud_hid_report(0, report, report_size) == true ) {
+    if (scheduler.needsReport() || memcmp(last_report, report, report_size) != 0) {
+        USBReportPriority priority{};
+        if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
+            // The standard report packs D-pad, buttons and PS/TP into bytes 2 through 4.
+            priority.digital = uint32_t{report[2]} | (uint32_t{report[3]} << 8) |
+                (static_cast<uint32_t>(report[4] & 0x03) << 16);
+            priority.triggers = uint32_t{ps3Report.buttonL2Analog} |
+                (uint32_t{ps3Report.buttonR2Analog} << 8);
+        }
+        bool const allowAnalogScheduling =
+            analogSchedulingAllowed && gamepad->getActiveDpadMode() == DPAD_MODE_DIGITAL;
+        if (scheduler.sendDirectReport(report, report_size, priority, allowAnalogScheduling)) {
             memcpy(last_report, report, report_size);
             reportSent = true;
         }
@@ -496,10 +535,11 @@ bool PS3Driver::process(Gamepad * gamepad) {
         gamepad->auxState.playerID.value = (ps3Features.playerLED & 0x0F);
     }
 
+    scheduler.endInputProcessing();
     return reportSent;
 }
 
-// unknown
+// PS3 controller identification. The console requests 64 bytes including the report ID.
 static constexpr uint8_t output_ps3_0x01[] = {
     0x01, 0x04, 0x00, 0x0b, 0x0c, 0x01, 0x02, 0x18, 
     0x18, 0x18, 0x18, 0x09, 0x0a, 0x10, 0x11, 0x12,
@@ -509,11 +549,6 @@ static constexpr uint8_t output_ps3_0x01[] = {
     0x07, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-};
-
-// same idea as above, but for non DS3 controllers
-static constexpr uint8_t output_ps3_alt_0x01[] = {
-    0x21, 0x26, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
 
 // calibration data
@@ -562,25 +597,95 @@ static constexpr uint8_t output_ps3_0xf8[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
+static constexpr uint16_t PS3_FEATURE_REPLY_SIZE = 64;
+static_assert(PS3_FEATURE_REPLY_SIZE <= CFG_TUD_ENDPOINT0_BUFSIZE);
+
+bool PS3Driver::writeDs3FeatureReply(uint8_t reportId, uint8_t *reply) const {
+    memset(reply, 0, PS3_FEATURE_REPLY_SIZE);
+    switch (reportId) {
+        case PS3ReportTypes::PS3_FEATURE_01:
+            memcpy(reply + 1, output_ps3_0x01, sizeof(output_ps3_0x01));
+            reply[3] = 0x01;
+            reply[4] = 0x03;
+            break;
+        case PS3ReportTypes::PS3_GET_PAIRING_INFO:
+            reply[0] = PS3ReportTypes::PS3_GET_PAIRING_INFO;
+            memcpy(reply + 1, &ps3BTInfo, sizeof(ps3BTInfo));
+            break;
+        case PS3ReportTypes::PS3_FEATURE_F5:
+            // The generated address includes a leading zero in the F2 layout.
+            memcpy(reply + 2, ps3BTInfo.hostAddress + 1, sizeof(ps3BTInfo.hostAddress) - 1);
+            break;
+        case PS3ReportTypes::PS3_FEATURE_EF:
+        case PS3ReportTypes::PS3_FEATURE_F8:
+            // F8 echoes the selected calibration page with a different header.
+            memcpy(reply + 1, output_ps3_0xef, sizeof(output_ps3_0xef));
+            reply[3] = 0x01;
+            reply[4] = 0x03;
+            reply[7] = efByte;
+            if (reportId == PS3ReportTypes::PS3_FEATURE_F8) {
+                reply[1] = 0x02;
+                reply[2] = 0x00;
+                reply[3] = 0x00;
+            }
+            break;
+        case PS3ReportTypes::PS3_FEATURE_F7:
+            reply[0] = 0x01;
+            memcpy(reply + 2, output_ps3_0xf7, MIN(sizeof(output_ps3_0xf7), PS3_FEATURE_REPLY_SIZE - 2));
+            break;
+        default:
+            return false;
+    }
+    return true;
+}
+
+bool PS3Driver::ds3ControlTransfer(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
+    if (stage == CONTROL_STAGE_SETUP &&
+        request->bmRequestType_bit.direction == TUSB_DIR_IN &&
+        request->bmRequestType_bit.type == TUSB_REQ_TYPE_CLASS &&
+        request->bmRequestType_bit.recipient == TUSB_REQ_RCPT_INTERFACE &&
+        request->wIndex == 0 && request->bRequest == HID_REQ_CONTROL_GET_REPORT) {
+        PS3Driver *driver = static_cast<PS3Driver *>(DriverManager::getInstance().getDriver());
+        uint8_t const reportType = tu_u16_high(request->wValue);
+        uint8_t const reportId = tu_u16_low(request->wValue);
+        if (reportType == HID_REPORT_TYPE_FEATURE) {
+            // Send the complete DS3 frame so the generic HID handler cannot prepend an ID.
+            uint8_t *reply = usbd_get_ctrl_buf();
+            if (driver->writeDs3FeatureReply(reportId, reply)) {
+                return tud_control_xfer(rhport, request, reply, PS3_FEATURE_REPLY_SIZE);
+            }
+        } else if (reportType == HID_REPORT_TYPE_INPUT && reportId == driver->ps3Report.reportID) {
+            return tud_control_xfer(rhport, request, &driver->ps3Report, sizeof(PS3Report));
+        }
+    }
+    return hidd_control_xfer_cb(rhport, stage, request);
+}
+
 // tud_hid_get_report_cb
 uint16_t PS3Driver::get_report(uint8_t report_id, hid_report_type_t report_type, uint8_t *buffer, uint16_t reqlen) {
     //printf("[PS3Driver::get_report] (%02x, %02x, %d)\n", report_id, report_type, reqlen);
 
     if ( report_type == HID_REPORT_TYPE_INPUT ) {
-        memcpy(buffer, &ps3Report, sizeof(PS3Report));
-        return sizeof(PS3Report);
-    } else if ( report_type == HID_REPORT_TYPE_FEATURE ) {
+        const void *input = &ps3Report;
+        uint16_t reportSize = sizeof(ps3Report);
+        if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
+            input = &ps3WheelReport;
+            reportSize = sizeof(ps3WheelReport);
+        } else if (deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
+            input = &ps3ReportAlt;
+            reportSize = sizeof(ps3ReportAlt);
+        }
+        uint16_t const responseLen = MIN(reqlen, reportSize);
+        memcpy(buffer, input, responseLen);
+        return responseLen;
+    } else if (report_type == HID_REPORT_TYPE_FEATURE &&
+               deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
         uint16_t responseLen = 0;
         uint8_t ctr = 0;
         switch(report_id) {
             case PS3ReportTypes::PS3_FEATURE_01:
-                if (deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
-                    responseLen = MIN(reqlen, sizeof(output_ps3_0x01));
-                    memcpy(buffer, output_ps3_0x01, responseLen);
-                } else {
-                    responseLen = MIN(reqlen, sizeof(output_ps3_alt_0x01));
-                    memcpy(buffer, output_ps3_alt_0x01, responseLen);
-                }
+                responseLen = MIN(reqlen, sizeof(output_ps3_0x01));
+                memcpy(buffer, output_ps3_0x01, responseLen);
                 return responseLen;
             case PS3ReportTypes::PS3_FEATURE_EF:
                 responseLen = MIN(reqlen, sizeof(output_ps3_0xef));
@@ -615,6 +720,10 @@ uint16_t PS3Driver::get_report(uint8_t report_id, hid_report_type_t report_type,
 }
 
 void PS3Driver::set_report(uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer, uint16_t bufsize) {
+    if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
+        return;
+    }
+
     //printf("[PS3Driver::set_report] (%02x, %02x, %d)\n", report_id, report_type, bufsize);
     //for(uint16_t i = 0; i < bufsize; i++) {
     //    printf("%02x ", buffer[i]);
@@ -672,6 +781,9 @@ const uint8_t * PS3Driver::get_descriptor_device_cb() {
 }
 
 const uint8_t * PS3Driver::get_hid_descriptor_report_cb(uint8_t itf) {
+    if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
+        return ps3_wheel_report_descriptor;
+    }
     if (deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
         return ps3_alt_report_descriptor;
     } else {
@@ -680,6 +792,9 @@ const uint8_t * PS3Driver::get_hid_descriptor_report_cb(uint8_t itf) {
 }
 
 const uint8_t * PS3Driver::get_descriptor_configuration_cb(uint8_t index) {
+    if (deviceType == InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_WHEEL) {
+        return ps3_wheel_configuration_descriptor;
+    }
     if (deviceType != InputModeDeviceType::INPUT_MODE_DEVICE_TYPE_GAMEPAD) {
         return ps3_alt_configuration_descriptor;
     } else {

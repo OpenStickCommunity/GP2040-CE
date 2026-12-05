@@ -10,8 +10,12 @@ export default {
 		'layout-header': 'レイアウト設定',
 		'mode-header': 'モード設定',
 		'button-layout-header': 'ボタンレイアウト',
+		'custom-layout-header': 'カスタムレイアウト (上級者向け)',
 		'status-layout-header': 'ステータスバーレイアウト',
 		'history-layout-header': '入力履歴レイアウト',
+		'splash-image-header': 'スプラッシュイメージ',
+		'splash-text-header': 'スプラッシュ文',
+		'display-saver-header': 'スクリーンセイバー',
 	},
 	table: {
 		header:
@@ -30,9 +34,28 @@ export default {
 		'button-layout-label': 'ボタンレイアウト（左）',
 		'button-layout-right-label': 'ボタンレイアウト（右）',
 		'button-layout-orientation': 'ボタンレイアウト',
+		'custom-layout-description':
+			'カスタムレイアウトをJSON配列要素として入力してください。フォーマットの詳細仕様についてはドキュメントを確認してください。',
+		'custom-layout-preview-tip':
+			'コントローラの {{button}} 押下でライブプレビューを切り替えてください',
+		'custom-layout-left-label': 'カスタムレイアウトコード（左）',
+		'custom-layout-right-label': 'カスタムレイアウトコード（右）',
+		'custom-layout-element-count': '{{count}} 個の要素処理完了',
+		'custom-layout-empty': 'カスタムレイアウトは設定されていません',
+		'custom-layout-format-button': 'フォーマット',
 		'splash-mode-label': 'スプラッシュモード',
 		'splash-duration-label': 'スプラッシュ表示時間 (秒, 0=常時)',
+		'splash-text-lines-label': 'スプラッシュ文章',
+		'splash-text-duration-label':
+			'スプラッシュ文表示時間（秒, 0で常時表示）',
+		'splash-text-line-label': '{{line}}行目',
+		'splash-text-help':
+			'1行あたり最大 {{max}} 文字で中央寄せ表示します。',
+		'splash-text-preview-help':
+			'Web Configモード中{{button}}押下でプレビューできます。',
 		'display-saver-timeout-label':
+			'スクリーンセーバータイムアウト時間 (分, 0=無効)',
+		'display-saver-timeout-short-label':
 			'スクリーンセーバータイムアウト時間 (分, 0=無効)',
 		'screen-saver-mode-label': 'スクリーンセーバーモード',
 		'inverted-label': '白黒反転',
@@ -52,6 +75,10 @@ export default {
 		},
 		'splash-modes': {
 			enabled: '有効 (カスタムスプラッシュ)',
+			'image-only': '有効 (スプラッシュイメージのみ)',
+			'text-only': '有効 (スプラッシュ文のみ)',
+			'image-then-text': '有効 (スプラッシュイメージ → 文)',
+			'text-then-image': '有効 (スプラッシュ文 → イメージ)',
 			'close-in': 'ロゴズームイン',
 			'close-in-custom': 'ロゴズームインカスタム',
 			disabled: '無効',

@@ -19,12 +19,19 @@ import JoyConController from '../Icons/JoyConController';
 import JoyConPairController from '../Icons/JoyConPairController';
 import Section from '../Components/Section';
 import WebApi, { baseButtonMappings } from '../Services/WebApi';
+import AdvancedSOCD, {
+	ADVANCED_SOCD_SLOTS,
+	advancedSOCDScheme,
+	getAdvancedSOCDLabel,
+	getEnabledAdvancedSOCDSlots,
+} from '../Components/AdvancedSOCD';
 import { BUTTON_MASKS_OPTIONS, getButtonLabels } from '../Data/Buttons';
 
 import { hexToInt, rgbIntToHex } from '../Services/Utilities';
 
 import {
 	InputModeDeviceType,
+	KeyboardInterfaceXInputMode,
 	PS4ControllerType,
 	Switch2ProColorPreset,
 	Switch2ProJoyCon2ColorPreset,
@@ -151,44 +158,37 @@ const INPUT_BOOT_MODES = [
 	{
 		labelKey: 'input-mode-options.xbone',
 		value: 5,
-		group: 'primary',
+		group: 'microsoft',
 		required: ['usb'],
 	},
-	{ labelKey: 'input-mode-options.xboxoriginal', value: 12, group: 'primary' },
-	{ labelKey: 'input-mode-options.ps3', value: 2, group: 'primary' },
+	{ labelKey: 'input-mode-options.xboxoriginal', value: 12, group: 'microsoft' },
+	{ labelKey: 'input-mode-options.ps3', value: 2, group: 'sony' },
 	{
 		labelKey: 'input-mode-options.ps4',
 		value: 4,
-		group: 'primary',
+		group: 'sony',
 		optional: ['usb'],
 	},
 	{
 		labelKey: 'input-mode-options.ps5',
 		value: 13,
-		group: 'primary',
+		group: 'sony',
 		optional: ['usb'],
-	},
-	{
-		labelKey: 'input-mode-options.p5general',
-		value: 16,
-		group: 'primary',
-		optional: ['usb'],
-		authentication: ['usb'],
 	},
 	{
 		labelKey: 'input-mode-options.nintendo-switch',
 		value: 1,
-		group: 'primary',
+		group: 'nintendo',
 	},
 	{
 		labelKey: 'input-mode-options.nintendo-switch-pro',
 		value: 15,
-		group: 'primary',
+		group: 'nintendo',
 	},
 	{
 		labelKey: 'input-mode-options.nintendo-switch2-pro',
 		value: 19,
-		group: 'primary',
+		group: 'nintendo',
 	},
 	{ labelKey: 'input-mode-options.keyboard', value: 3, group: 'primary' },
 	{ labelKey: 'input-mode-options.generic', value: 14, group: 'primary' },
@@ -203,7 +203,10 @@ const INPUT_BOOT_MODES = [
 
 const INPUT_MODE_GROUPS = [
 	{ labelKey: 'input-mode-group.primary', value: 0, group: 'primary' },
-	{ labelKey: 'input-mode-group.mini', value: 1, group: 'mini' },
+	{ labelKey: 'input-mode-group.sony', value: 1, group: 'sony' },
+	{ labelKey: 'input-mode-group.nintendo', value: 2, group: 'nintendo' },
+	{ labelKey: 'input-mode-group.microsoft', value: 3, group: 'microsoft' },
+	{ labelKey: 'input-mode-group.mini', value: 4, group: 'mini' },
 ];
 
 const DPAD_MODES = [
@@ -211,6 +214,10 @@ const DPAD_MODES = [
 	{ labelKey: 'd-pad-mode-options.left-analog', value: 1 },
 	{ labelKey: 'd-pad-mode-options.right-analog', value: 2 },
 ];
+
+const HOTKEY_SOCD_ADVANCED_1 = 88;
+const getAdvancedSOCDHotkeySlot = (action) =>
+	ADVANCED_SOCD_SLOTS[Number(action) - HOTKEY_SOCD_ADVANCED_1];
 
 const SOCD_MODES = [
 	{ labelKey: 'socd-cleaning-mode-options.up-priority', value: 0 },
@@ -303,6 +310,36 @@ const SWITCH_PRO_COLOR_PRESETS = [
 		},
 	},
 	{
+		labelKey: 'splat',
+		value: SwitchProColorPreset.SWITCH_PRO_COLOR_SPLAT,
+		colors: {
+			switchProBodyColor: 0x313232,
+			switchProButtonsColor: 0xffffff,
+			switchProLeftGripColor: 0x1edc00,
+			switchProRightGripColor: 0xff3278,
+		},
+	},
+	{
+		labelKey: 'xblade',
+		value: SwitchProColorPreset.SWITCH_PRO_COLOR_XBLADE,
+		colors: {
+			switchProBodyColor: 0x323132,
+			switchProButtonsColor: 0xffffff,
+			switchProLeftGripColor: 0xdd3b64,
+			switchProRightGripColor: 0xdd3b64,
+		},
+	},
+	{
+		labelKey: 'legendary-tears',
+		value: SwitchProColorPreset.SWITCH_PRO_COLOR_LEGENDARY_TEARS,
+		colors: {
+			switchProBodyColor: 0x2d2d2d,
+			switchProButtonsColor: 0xe6e6e6,
+			switchProLeftGripColor: 0x464646,
+			switchProRightGripColor: 0xffffff,
+		},
+	},
+	{
 		labelKey: 'gp2040',
 		value: SwitchProColorPreset.SWITCH_PRO_COLOR_GP2040,
 		colors: {
@@ -339,16 +376,147 @@ const JOYCON_COLOR_PRESETS = [
 		labelKey: 'neon',
 		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_NEON,
 		colors: {
-			left: { body: 0x0ab9e6, buttons: 0x0f0f0f },
-			right: { body: 0xff3c28, buttons: 0x0f0f0f },
+			left: { body: 0x0ab9e6, buttons: 0x001e1e },
+			right: { body: 0xff3c28, buttons: 0x1e0a0a },
 		},
 	},
 	{
 		labelKey: 'white',
 		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_WHITE,
 		colors: {
-			left: { body: 0xe6e6e6, buttons: 0x0f0f0f },
-			right: { body: 0xe6e6e6, buttons: 0x0f0f0f },
+			left: { body: 0xe6e6e6, buttons: 0x323232 },
+			right: { body: 0xe6e6e6, buttons: 0x323232 },
+		},
+	},
+	{
+		labelKey: 'black',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_BLACK,
+		colors: {
+			left: { body: 0x313131, buttons: 0x0f0f0f },
+			right: { body: 0x313131, buttons: 0x0f0f0f },
+		},
+	},
+	{
+		labelKey: 'blue',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_BLUE,
+		colors: {
+			left: { body: 0x4655f5, buttons: 0x00000a },
+			right: { body: 0x4655f5, buttons: 0x00000a },
+		},
+	},
+	{
+		labelKey: 'neon-yellow',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_NEON_YELLOW,
+		colors: {
+			left: { body: 0xe6ff00, buttons: 0x142800 },
+			right: { body: 0xe6ff00, buttons: 0x142800 },
+		},
+	},
+	{
+		labelKey: 'neon-green-pink',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_NEON_GREEN_PINK,
+		colors: {
+			left: { body: 0x1edc00, buttons: 0x002800 },
+			right: { body: 0xff3278, buttons: 0x28001e },
+		},
+	},
+	{
+		labelKey: 'neon-purple-orange',
+		value:
+			SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_NEON_PURPLE_ORANGE,
+		colors: {
+			left: { body: 0xb400e6, buttons: 0x140014 },
+			right: { body: 0xfaa005, buttons: 0x0f0a00 },
+		},
+	},
+	{
+		labelKey: 'pastel-pink-yellow',
+		value:
+			SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_PASTEL_PINK_YELLOW,
+		colors: {
+			left: { body: 0xffafaf, buttons: 0x372d2d },
+			right: { body: 0xf5ff82, buttons: 0x32332d },
+		},
+	},
+	{
+		labelKey: 'pastel-purple-green',
+		value:
+			SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_PASTEL_PURPLE_GREEN,
+		colors: {
+			left: { body: 0xf0cbeb, buttons: 0x373037 },
+			right: { body: 0xbcffc8, buttons: 0x2d322d },
+		},
+	},
+	{
+		labelKey: 'animal-x',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_ANIMAL_X,
+		colors: {
+			left: { body: 0x82ff96, buttons: 0x0a1e0a },
+			right: { body: 0x96f5f5, buttons: 0x0a1e28 },
+		},
+	},
+	{
+		labelKey: 'monster',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_MONSTER,
+		colors: {
+			left: { body: 0x818282, buttons: 0x0e0f0f },
+			right: { body: 0x818282, buttons: 0x0e0f0f },
+		},
+	},
+	{
+		labelKey: 'plumber-red',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_PLUMBER_RED,
+		colors: {
+			left: { body: 0xe10f00, buttons: 0x280a0a },
+			right: { body: 0xe10f00, buttons: 0x280a0a },
+		},
+	},
+	{
+		labelKey: 'plumber-red-blue',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_PLUMBER_RED_BLUE,
+		colors: {
+			left: { body: 0xf04614, buttons: 0x1e1914 },
+			right: { body: 0xf04614, buttons: 0x1e1914 },
+		},
+	},
+	{
+		labelKey: 'fort',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_FORT,
+		colors: {
+			left: { body: 0x0084ff, buttons: 0x000f1e },
+			right: { body: 0xffcc00, buttons: 0x1a1100 },
+		},
+	},
+	{
+		labelKey: 'legendary-sword',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_LEGENDARY_SWORD,
+		colors: {
+			left: { body: 0x2d50f0, buttons: 0x1e0f46 },
+			right: { body: 0x500fc8, buttons: 0x00051e },
+		},
+	},
+	{
+		labelKey: 'legendary-tears',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_LEGENDARY_TEARS,
+		colors: {
+			left: { body: 0xd2be69, buttons: 0x32322d },
+			right: { body: 0xd2be69, buttons: 0x32322d },
+		},
+	},
+	{
+		labelKey: 'splat',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_SPLAT,
+		colors: {
+			left: { body: 0x6455f5, buttons: 0x28282d },
+			right: { body: 0xc3fa05, buttons: 0x1e1e28 },
+		},
+	},
+	{
+		labelKey: 'pocket',
+		value: SwitchProJoyConColorPreset.SWITCH_PRO_JOYCON_COLOR_POCKET,
+		colors: {
+			left: { body: 0xf07341, buttons: 0x322d1e },
+			right: { body: 0x9650aa, buttons: 0x32322d },
 		},
 	},
 	{
@@ -374,6 +542,21 @@ const GENERIC_DPAD_MODES = [
 	{ labelKey: 'generic-dpad-mode-options.hat-and-buttons', value: 0 },
 	{ labelKey: 'generic-dpad-mode-options.hat-only', value: 1 },
 	{ labelKey: 'generic-dpad-mode-options.buttons-only', value: 2 },
+];
+
+const KEYBOARD_INTERFACE_XINPUT_MODES = [
+	{
+		labelKey: 'keyboard-interface-xinput-mode-options.off',
+		value: KeyboardInterfaceXInputMode.KEYBOARD_INTERFACE_XINPUT_MODE_OFF,
+	},
+	{
+		labelKey: 'keyboard-interface-xinput-mode-options.on',
+		value: KeyboardInterfaceXInputMode.KEYBOARD_INTERFACE_XINPUT_MODE_ON,
+	},
+	{
+		labelKey: 'keyboard-interface-xinput-mode-options.auto',
+		value: KeyboardInterfaceXInputMode.KEYBOARD_INTERFACE_XINPUT_MODE_AUTO,
+	},
 ];
 
 const SWITCH2_PRO_IDENTITIES = [
@@ -629,6 +812,19 @@ const HOTKEY_ACTIONS = [
 	{ labelKey: 'hotkey-actions.rs-down', value: 83 },
 	{ labelKey: 'hotkey-actions.rs-left', value: 84 },
 	{ labelKey: 'hotkey-actions.rs-right', value: 85 },
+	{ labelKey: 'hotkey-actions.socd-advanced-1', value: 88 },
+	{ labelKey: 'hotkey-actions.socd-advanced-2', value: 89 },
+	{ labelKey: 'hotkey-actions.socd-advanced-3', value: 90 },
+	{ labelKey: 'hotkey-actions.socd-advanced-4', value: 91 },
+	{ labelKey: 'hotkey-actions.absolute-analog-1', value: 92 },
+	{ labelKey: 'hotkey-actions.absolute-analog-2', value: 93 },
+	{ labelKey: 'hotkey-actions.absolute-analog-3', value: 94 },
+	{ labelKey: 'hotkey-actions.absolute-analog-4', value: 95 },
+	{ labelKey: 'hotkey-actions.absolute-analog-5', value: 96 },
+	{ labelKey: 'hotkey-actions.absolute-analog-6', value: 97 },
+	{ labelKey: 'hotkey-actions.absolute-analog-7', value: 98 },
+	{ labelKey: 'hotkey-actions.absolute-analog-8', value: 99 },
+	{ labelKey: 'hotkey-actions.absolute-analog-9', value: 100 },
 ];
 
 const FORCED_SETUP_MODES = [
@@ -716,8 +912,12 @@ const schema = yup.object().shape({
 	socdMode: yup
 		.number()
 		.required()
-		.oneOf(SOCD_MODES.map((o) => o.value))
+		.oneOf([
+			...SOCD_MODES.map((o) => o.value),
+			...ADVANCED_SOCD_SLOTS.map((o) => o.value),
+		])
 		.label('SOCD Cleaning Mode'),
+	...advancedSOCDScheme,
 	switchTpShareForDs4: yup
 		.number()
 		.required()
@@ -830,6 +1030,12 @@ const schema = yup.object().shape({
 		.label('X-Input Authentication Type'),
 	debounceDelay: yup.number().required().label('Debounce Delay'),
 	miniMenuGamepadInput: yup.number().required().label('Mini Menu'),
+	keyboardInterfaceEnabled: yup.number().required().label('Keyboard Interface'),
+	keyboardInterfaceXInputMode: yup
+		.number()
+		.required()
+		.oneOf(KEYBOARD_INTERFACE_XINPUT_MODES.map((o) => o.value))
+		.label('XInput Keyboard'),
 	inputModeB1: yup
 		.number()
 		.required()
@@ -901,6 +1107,13 @@ const FormContext = ({ setButtonLabels, setKeyMappings }) => {
 		if (!!values.dpadMode) values.dpadMode = parseInt(values.dpadMode);
 		if (!!values.inputMode) values.inputMode = parseInt(values.inputMode);
 		if (!!values.socdMode) values.socdMode = parseInt(values.socdMode);
+		if (values.advancedSOCDEnabled !== undefined)
+			values.advancedSOCDEnabled = parseInt(values.advancedSOCDEnabled);
+		ADVANCED_SOCD_SLOTS.forEach(({ enabledKey, upDownKey, leftRightKey }) => {
+			[enabledKey, upDownKey, leftRightKey].forEach((key) => {
+				if (values[key] !== undefined) values[key] = parseInt(values[key]);
+			});
+		});
 		if (!!values.switchTpShareForDs4)
 			values.switchTpShareForDs4 = parseInt(values.switchTpShareForDs4);
 		if (!!values.forcedSetupMode)
@@ -935,6 +1148,14 @@ const FormContext = ({ setButtonLabels, setKeyMappings }) => {
 			values.switch2ProColorPreset = parseInt(values.switch2ProColorPreset);
 		if (!!values.genericDpadMode)
 			values.genericDpadMode = parseInt(values.genericDpadMode);
+		if (!!values.keyboardInterfaceEnabled)
+			values.keyboardInterfaceEnabled = parseInt(
+				values.keyboardInterfaceEnabled,
+			);
+		if (!!values.keyboardInterfaceXInputMode)
+			values.keyboardInterfaceXInputMode = parseInt(
+				values.keyboardInterfaceXInputMode,
+			);
 
 		setButtonLabels({
 			swapTpShareLabels:
@@ -1141,6 +1362,15 @@ export default function SettingsPage() {
 			),
 		);
 
+	const handleMaskChange = (masked, button) =>
+		setKeyMappings((mappings) =>
+			mappings.map((mapping, index) =>
+				index === keyboardProfile
+					? { ...mapping, [button]: { ...mapping[button], masked } }
+					: mapping,
+			),
+		);
+
 	const generateDeviceTypeSelection = (
 		values,
 		errors,
@@ -1238,12 +1468,9 @@ export default function SettingsPage() {
 		);
 	};
 
-	const keyboardModeSpecifics = (
-		values,
-		errors,
-		setFieldValue,
-		handleChange,
-	) => {
+	// The keyboard mapping table. The send column sets the keyboard interface's
+	// button mask.
+	const keyboardMapping = (sendColumn) => {
 		return (
 			<div>
 				<Row className="mb-3">
@@ -1288,7 +1515,85 @@ export default function SettingsPage() {
 					buttonLabels={buttonLabels}
 					handleKeyChange={handleKeyChange}
 					getKeyMappingForButton={getKeyMappingForButton}
+					handleMaskChange={sendColumn ? handleMaskChange : undefined}
 				/>
+			</div>
+		);
+	};
+
+	const keyboardModeSpecifics = () => keyboardMapping(false);
+
+	const keyboardInterfaceSpecifics = (
+		values,
+		errors,
+		setFieldValue,
+		handleChange,
+		isXInput,
+	) => {
+		return (
+			<div>
+				<Row className="mb-3">
+					<Col sm={10}>
+						<Form.Check
+							label={t('SettingsPage:keyboard-interface-label')}
+							type="switch"
+							name="keyboardInterfaceEnabled"
+							isInvalid={false}
+							checked={Boolean(values.keyboardInterfaceEnabled)}
+							onChange={(e) => {
+								setFieldValue(
+									'keyboardInterfaceEnabled',
+									e.target.checked ? 1 : 0,
+								);
+							}}
+						/>
+						<div className="small text-muted">
+							{t('SettingsPage:keyboard-interface-text')}
+						</div>
+					</Col>
+				</Row>
+				{Boolean(values.keyboardInterfaceEnabled) && (
+					<>
+						{isXInput && (
+							<>
+								<Row className="mb-3">
+									<Col sm={6}>
+										<Form.Label>
+											{t('SettingsPage:keyboard-interface-xinput-mode-label')}
+										</Form.Label>
+										<Form.Select
+											name="keyboardInterfaceXInputMode"
+											className="form-select-sm"
+											value={values.keyboardInterfaceXInputMode}
+											onChange={handleChange}
+											isInvalid={errors.keyboardInterfaceXInputMode}
+										>
+											{KEYBOARD_INTERFACE_XINPUT_MODES.map((o) => (
+												<option
+													key={`keyboard-interface-xinput-mode-option-${o.value}`}
+													value={o.value}
+												>
+													{t(`SettingsPage:${o.labelKey}`)}
+												</option>
+											))}
+										</Form.Select>
+									</Col>
+								</Row>
+								<Row className="mb-3">
+									<Col sm={10} className="small text-muted">
+										{t('SettingsPage:keyboard-interface-xinput-mode-help')}
+									</Col>
+								</Row>
+							</>
+						)}
+						{keyboardMapping(true)}
+						<Row className="mb-3">
+							<Col sm={10} className="small text-muted">
+								{t('SettingsPage:keyboard-interface-send-key-text')}
+							</Col>
+						</Row>
+					</>
+				)}
 			</div>
 		);
 	};
@@ -1480,35 +1785,6 @@ export default function SettingsPage() {
 								setFieldValue('switchTpShareForDs4', e.target.checked ? 1 : 0);
 							}}
 						/>
-					</Col>
-				</Row>
-				<Row className="mb-3">
-					<Col sm={3}>
-						<Form.Label>
-							{t('SettingsPage:ps4-id-mode-label')}
-							<ContextualHelpOverlay
-								title={t('SettingsPage:ps4-id-mode-label')}
-								body={
-									<Trans
-										ns="SettingsPage"
-										i18nKey="ps4-id-mode-explanation-text"
-										components={{ ul: <ul />, li: <li /> }}
-									/>
-								}
-							/>
-						</Form.Label>
-						<Form.Select
-							name="ps4ControllerIDMode"
-							className="form-select-sm"
-							value={values.ps4ControllerIDMode}
-							onChange={handleChange}
-						>
-							{PS4_ID_MODES.map((o) => (
-								<option key={`ps4-id-option-${o.value}`} value={o.value}>
-									{`${t('SettingsPage:' + o.labelKey)}`}
-								</option>
-							))}
-						</Form.Select>
 					</Col>
 				</Row>
 				{generateAuthSelection(
@@ -1711,6 +1987,13 @@ export default function SettingsPage() {
 						/>
 					</Col>
 				</Row>
+				{keyboardInterfaceSpecifics(
+					values,
+					errors,
+					setFieldValue,
+					handleChange,
+					true,
+				)}
 				{usbOverride(values, errors, setFieldValue, handleChange)}
 			</div>
 		);
@@ -1779,6 +2062,13 @@ export default function SettingsPage() {
 						</Form.Select>
 					</Col>
 				</Row>
+				{keyboardInterfaceSpecifics(
+					values,
+					errors,
+					setFieldValue,
+					handleChange,
+					false,
+				)}
 				{usbOverride(values, errors, setFieldValue, handleChange)}
 			</div>
 		);
@@ -2465,6 +2755,14 @@ export default function SettingsPage() {
 				);
 			case 'input-mode-options.xbone':
 				return xboneModeSpecifics(values, errors, setFieldValue, handleChange);
+			case 'input-mode-options.sinput':
+				return keyboardInterfaceSpecifics(
+					values,
+					errors,
+					setFieldValue,
+					handleChange,
+					false,
+				);
 			case 'input-mode-options.nintendo-switch-pro':
 				return switchProModeSpecifics(values, setFieldValue);
 			case 'input-mode-options.nintendo-switch2-pro':
@@ -2504,6 +2802,9 @@ export default function SettingsPage() {
 
 	const onSubmit = async (values) => {
 		const isKeyboardMode = values.inputMode === 3;
+		const showsKeyboardInterface =
+			INPUT_MODES.find((o) => o.value == values.inputMode)?.keyboardInterface &&
+			Boolean(values.keyboardInterfaceEnabled);
 
 		const data = {
 			...values,
@@ -2514,7 +2815,7 @@ export default function SettingsPage() {
 		if (values.forcedSetupMode > 1) {
 			setWarning({ show: true, acceptText: '' });
 		} else {
-			if (isKeyboardMode) {
+			if (isKeyboardMode || showsKeyboardInterface) {
 				const [baseMappings, ...profileMappings] = keyMappings;
 				await WebApi.setKeyMappings(baseMappings);
 				if (profileMappings.length)
@@ -2753,13 +3054,52 @@ export default function SettingsPage() {
 																		{o.label}
 																	</option>
 																))}
+																{ADVANCED_SOCD_SLOTS.filter(
+																	(slot) =>
+																		getEnabledAdvancedSOCDSlots(
+																			values,
+																		).includes(slot) ||
+																		Number(values.socdMode) === slot.value,
+																).map((slot) => (
+																	<option
+																		key={`button-socdMode-advanced-${slot.index}`}
+																		value={slot.value}
+																	>
+																		{getAdvancedSOCDLabel(values, slot)}
+																	</option>
+																))}
 															</Form.Select>
 															<Form.Control.Feedback type="invalid">
 																{errors.socdMode}
 															</Form.Control.Feedback>
 														</Col>
+														<Col sm={3}>
+															<Form.Check
+																label={t(
+																	'SettingsPage:advanced-socd-enabled-label',
+																)}
+																type="switch"
+																id="advancedSOCDEnabled"
+																isInvalid={false}
+																checked={Boolean(values.advancedSOCDEnabled)}
+																onChange={(e) => {
+																	setFieldValue(
+																		'advancedSOCDEnabled',
+																		e.target.checked ? 1 : 0,
+																	);
+																}}
+															/>
+														</Col>
 													</Form.Group>
 													<p>{t('SettingsPage:socd-cleaning-mode-note')}</p>
+													{Boolean(values.advancedSOCDEnabled) && (
+														<AdvancedSOCD
+															values={values}
+															errors={errors}
+															handleChange={handleChange}
+															setFieldValue={setFieldValue}
+														/>
+													)}
 													<Form.Group className="row mb-3">
 														<Form.Label>
 															{t('SettingsPage:forced-setup-mode-label')}
@@ -3090,14 +3430,41 @@ export default function SettingsPage() {
 																			onChange={handleChange}
 																			isInvalid={errors[o] && errors[o]?.action}
 																		>
-																			{translatedHotkeyActions.map((o, i) => (
-																				<option
-																					key={`hotkey-action-${i}`}
-																					value={o.value}
-																				>
-																					{o.label}
-																				</option>
-																			))}
+																			{translatedHotkeyActions
+																				.filter(
+																					(action) =>
+																						!getAdvancedSOCDHotkeySlot(
+																							action.value,
+																						) ||
+																						Number(values[o]?.action) ===
+																							action.value ||
+																						getEnabledAdvancedSOCDSlots(
+																							values,
+																						).includes(
+																							getAdvancedSOCDHotkeySlot(
+																								action.value,
+																							),
+																						),
+																				)
+																				.map((action, i) => (
+																					<option
+																						key={`hotkey-action-${i}`}
+																						value={action.value}
+																					>
+																						{getAdvancedSOCDHotkeySlot(
+																							action.value,
+																						)
+																							? t('SettingsPage:advanced-socd-action-label', {
+																									name: getAdvancedSOCDLabel(
+																										values,
+																										getAdvancedSOCDHotkeySlot(
+																											action.value,
+																										),
+																									),
+																								})
+																							: action.label}
+																					</option>
+																				))}
 																		</Form.Select>
 																		<Form.Control.Feedback type="invalid">
 																			{errors[o] && errors[o]?.action}

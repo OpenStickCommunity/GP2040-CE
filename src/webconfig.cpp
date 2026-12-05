@@ -9,6 +9,7 @@
 #include "eventmanager.h"
 #include "layoutmanager.h"
 #include "peripheralmanager.h"
+#include "rebootmodes.h"
 #include "system.h"
 #include "config_utils.h"
 #include "types.h"
@@ -37,8 +38,11 @@
 #include "lwip/apps/httpd.h"
 #include "lwip/def.h"
 #include "lwip/mem.h"
+#include "advanced_socd.h"
+#include "addons/absolute_analog.h"
 #include "addons/input_macro.h"
 #include "addons/he_trigger.h"
+#include "addons/turbo.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -112,6 +116,50 @@ static void __attribute__((noinline)) docToValue(T& value, const DynamicJsonDocu
     }
 }
 
+static const struct {
+    const char* enabled;
+    const char* upDown;
+    const char* leftRight;
+    const char* name;
+} ADVANCED_SOCD_KEYS[ADVANCED_SOCD_SLOT_COUNT] = {
+    { "advancedSOCD1Enabled", "advancedSOCD1UpDown", "advancedSOCD1LeftRight", "advancedSOCD1Name" },
+    { "advancedSOCD2Enabled", "advancedSOCD2UpDown", "advancedSOCD2LeftRight", "advancedSOCD2Name" },
+    { "advancedSOCD3Enabled", "advancedSOCD3UpDown", "advancedSOCD3LeftRight", "advancedSOCD3Name" },
+    { "advancedSOCD4Enabled", "advancedSOCD4UpDown", "advancedSOCD4LeftRight", "advancedSOCD4Name" },
+};
+
+static const struct {
+    const char* pin;
+    const char* buttonMask;
+} TURBO_TOGGLE_KEYS[TURBO_TOGGLE_SLOT_COUNT] = {
+    { "turboToggle1Pin", "turboToggle1ButtonMask" },
+    { "turboToggle2Pin", "turboToggle2ButtonMask" },
+    { "turboToggle3Pin", "turboToggle3ButtonMask" },
+    { "turboToggle4Pin", "turboToggle4ButtonMask" },
+    { "turboToggle5Pin", "turboToggle5ButtonMask" },
+    { "turboToggle6Pin", "turboToggle6ButtonMask" },
+    { "turboToggle7Pin", "turboToggle7ButtonMask" },
+    { "turboToggle8Pin", "turboToggle8ButtonMask" },
+};
+
+// ArduinoJson stores const char* keys by pointer, so these must be literals, not a stack buffer.
+static const struct {
+    const char* enabled;
+    const char* stick;
+    const char* x;
+    const char* y;
+} ABSOLUTE_ANALOG_KEYS[ABSOLUTE_ANALOG_COUNT] = {
+    { "absoluteAnalog1Enabled", "absoluteAnalog1Stick", "absoluteAnalog1X", "absoluteAnalog1Y" },
+    { "absoluteAnalog2Enabled", "absoluteAnalog2Stick", "absoluteAnalog2X", "absoluteAnalog2Y" },
+    { "absoluteAnalog3Enabled", "absoluteAnalog3Stick", "absoluteAnalog3X", "absoluteAnalog3Y" },
+    { "absoluteAnalog4Enabled", "absoluteAnalog4Stick", "absoluteAnalog4X", "absoluteAnalog4Y" },
+    { "absoluteAnalog5Enabled", "absoluteAnalog5Stick", "absoluteAnalog5X", "absoluteAnalog5Y" },
+    { "absoluteAnalog6Enabled", "absoluteAnalog6Stick", "absoluteAnalog6X", "absoluteAnalog6Y" },
+    { "absoluteAnalog7Enabled", "absoluteAnalog7Stick", "absoluteAnalog7X", "absoluteAnalog7Y" },
+    { "absoluteAnalog8Enabled", "absoluteAnalog8Stick", "absoluteAnalog8X", "absoluteAnalog8Y" },
+    { "absoluteAnalog9Enabled", "absoluteAnalog9Stick", "absoluteAnalog9X", "absoluteAnalog9Y" },
+};
+
 // Don't inline this function, we do not want to consume stack space in the calling function
 static void __attribute__((noinline)) cleanAddonGpioMappings(Pin_t& addonPin, Pin_t oldAddonPin)
 {
@@ -122,9 +170,9 @@ static void __attribute__((noinline)) cleanAddonGpioMappings(Pin_t& addonPin, Pi
     if (isValidPin(addonPin))
     {
         gpioMappings[addonPin].action = GpioAction::ASSIGNED_TO_ADDON;
-        profiles.gpioMappingsSets[0].pins[addonPin].action = GpioAction::ASSIGNED_TO_ADDON;
-        profiles.gpioMappingsSets[1].pins[addonPin].action = GpioAction::ASSIGNED_TO_ADDON;
-        profiles.gpioMappingsSets[2].pins[addonPin].action = GpioAction::ASSIGNED_TO_ADDON;
+        for (GpioMappings& profile : profiles.gpioMappingsSets) {
+            profile.pins[addonPin].action = GpioAction::ASSIGNED_TO_ADDON;
+        }
     } else {
         // -1 is our de facto value for "not assigned" in addons
         addonPin = -1;
@@ -135,9 +183,9 @@ static void __attribute__((noinline)) cleanAddonGpioMappings(Pin_t& addonPin, Pi
     if (isValidPin(oldAddonPin) && oldAddonPin != addonPin)
     {
         gpioMappings[oldAddonPin].action = GpioAction::NONE;
-        profiles.gpioMappingsSets[0].pins[oldAddonPin].action = GpioAction::NONE;
-        profiles.gpioMappingsSets[1].pins[oldAddonPin].action = GpioAction::NONE;
-        profiles.gpioMappingsSets[2].pins[oldAddonPin].action = GpioAction::NONE;
+        for (GpioMappings& profile : profiles.gpioMappingsSets) {
+            profile.pins[oldAddonPin].action = GpioAction::NONE;
+        }
     }
 }
 
@@ -361,6 +409,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
 {
     LWIP_UNUSED_ARG(connection);
 
+    struct pbuf *head = p;
+
     // Cache the received data to http_post_payload
     while (p != NULL)
     {
@@ -378,8 +428,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
         p = p->next;
     }
 
-    // Need to release memory here or will leak
-    pbuf_free(p);
+    // Need to release memory here or will leak (free the chain head, p is NULL after the loop)
+    pbuf_free(head);
 
     // If the buffer overflows, error out
     if (http_post_payload_len == 0xffff) {
@@ -605,10 +655,10 @@ std::string setSplashImage()
 static void readInvertedPins(GpioMappings& mappings, JsonVariantConst json)
 {
     mappings.pinInversionEnabled = json["pinInversionEnabled"];
-    mappings.invertedPins_count = 0;
+    ConfigUtils::clearInvertedPins(mappings);
     for (int pin : json["invertedPins"].as<JsonArrayConst>()) {
-        if (pin >= 0 && pin < (int)NUM_BANK0_GPIOS && mappings.invertedPins_count < std::size(mappings.invertedPins))
-            mappings.invertedPins[mappings.invertedPins_count++] = pin;
+        if (pin >= 0 && pin < (int)NUM_BANK0_GPIOS)
+            ConfigUtils::setPinInverted(mappings, pin, true);
     }
 }
 
@@ -616,8 +666,27 @@ static void writeInvertedPins(JsonVariant json, const GpioMappings& mappings)
 {
     json["pinInversionEnabled"] = mappings.pinInversionEnabled;
     JsonArray pins = json.createNestedArray("invertedPins");
-    for (pb_size_t i = 0; i < mappings.invertedPins_count; i++)
-        pins.add(mappings.invertedPins[i]);
+    for (uint32_t pin = 0; pin < NUM_BANK0_GPIOS; pin++) {
+        if (ConfigUtils::isPinInverted(mappings, pin))
+            pins.add(pin);
+    }
+}
+
+static void readProfileSOCD(GpioMappings& mappings, JsonVariantConst json)
+{
+    if (!json["socdModeOverride"].isNull())
+        mappings.socdModeOverride = json["socdModeOverride"];
+    if (!json["socdMode"].isNull()) {
+        const int socdMode = json["socdMode"];
+        if (socdMode >= SOCD_MODE_UP_PRIORITY && socdMode <= SOCD_MODE_ADVANCED_4)
+            mappings.socdMode = (SOCDMode)socdMode;
+    }
+}
+
+static void writeProfileSOCD(JsonVariant json, const GpioMappings& mappings)
+{
+    json["socdModeOverride"] = mappings.socdModeOverride;
+    json["socdMode"] = (int)mappings.socdMode;
 }
 
 std::string setProfileOptions()
@@ -642,7 +711,7 @@ std::string setProfileOptions()
                     (GpioAction)alt[pinName]["action"] != GpioAction::ASSIGNED_TO_ADDON) {
                 profileOptions.gpioMappingsSets[altsIndex].pins[pin].action = (GpioAction)alt[pinName]["action"];
                 profileOptions.gpioMappingsSets[altsIndex].pins[pin].customButtonMask = (uint32_t)alt[pinName]["customButtonMask"];
-                profileOptions.gpioMappingsSets[altsIndex].pins[pin].customDpadMask = (uint32_t)alt[pinName]["customDpadMask"];
+                profileOptions.gpioMappingsSets[altsIndex].pins[pin].customDpadMask = (uint8_t)alt[pinName]["customDpadMask"];
             } else if ((coreMappings.pins[pin].action == GpioAction::RESERVED &&
                         (GpioAction)alt[pinName]["action"] == GpioAction::RESERVED) ||
                     (coreMappings.pins[pin].action == GpioAction::ASSIGNED_TO_ADDON &&
@@ -657,8 +726,11 @@ std::string setProfileOptions()
         profileOptions.gpioMappingsSets[altsIndex].profileLabel[profileLabelSize - 1] = '\0';
         profileOptions.gpioMappingsSets[altsIndex].enabled = alt["enabled"];
         readInvertedPins(profileOptions.gpioMappingsSets[altsIndex], alt);
-        if (altsIndex >= previousCount)
+        readProfileSOCD(profileOptions.gpioMappingsSets[altsIndex], alt);
+        if (altsIndex >= previousCount) {
             profileOptions.gpioMappingsSets[altsIndex].keyboardMapping = Storage::getInstance().getKeyboardMapping();
+            profileOptions.gpioMappingsSets[altsIndex].keyboardButtonMask = coreMappings.keyboardButtonMask;
+        }
 
         profileOptions.gpioMappingsSets_count = ++altsIndex;
         if (altsIndex > 4) break;
@@ -673,7 +745,7 @@ std::string getProfileOptions()
     ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
     // Make capacity slots dynamic, max for 5 profiles * 48 pins is 976 slots
     const size_t capacity = JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(profileOptions.gpioMappingsSets_count)
-        + (profileOptions.gpioMappingsSets_count * (JSON_OBJECT_SIZE(4 * NUM_BANK0_GPIOS + 4) + JSON_ARRAY_SIZE(NUM_BANK0_GPIOS)));
+        + (profileOptions.gpioMappingsSets_count * (JSON_OBJECT_SIZE(4 * NUM_BANK0_GPIOS + 6) + JSON_ARRAY_SIZE(NUM_BANK0_GPIOS)));
     DynamicJsonDocument doc(capacity);
 
     const auto writePinDoc = [&](const int item, const char* key, const GpioMappingInfo& value) -> void
@@ -745,6 +817,7 @@ std::string getProfileOptions()
         writeDoc(doc, "alternativePinMappings", i, "profileLabel", profileOptions.gpioMappingsSets[i].profileLabel);
         doc["alternativePinMappings"][i]["enabled"] = profileOptions.gpioMappingsSets[i].enabled;
         writeInvertedPins(doc["alternativePinMappings"][i], profileOptions.gpioMappingsSets[i]);
+        writeProfileSOCD(doc["alternativePinMappings"][i], profileOptions.gpioMappingsSets[i]);
     }
 
     return serialize_json(doc);
@@ -760,6 +833,26 @@ std::string setGamepadOptions()
     readDoc(gamepadOptions.inputMode, doc, "inputMode");
     readDoc(gamepadOptions.inputDeviceType, doc, "inputDeviceType");
     readDoc(gamepadOptions.socdMode, doc, "socdMode");
+    readDoc(gamepadOptions.advancedSOCDEnabled, doc, "advancedSOCDEnabled");
+
+    for (int index = 0; index < ADVANCED_SOCD_SLOT_COUNT; index++) {
+        AdvancedSOCDSlot& socdSlot = gamepadOptions.advancedSOCDSlots[index];
+        docToValue(socdSlot.enabled, doc, ADVANCED_SOCD_KEYS[index].enabled);
+        docToValue(socdSlot.upDownMode, doc, ADVANCED_SOCD_KEYS[index].upDown);
+        docToValue(socdSlot.leftRightMode, doc, ADVANCED_SOCD_KEYS[index].leftRight);
+        if (doc[ADVANCED_SOCD_KEYS[index].name].is<const char*>()) {
+            const char* value = doc[ADVANCED_SOCD_KEYS[index].name];
+            size_t length = 0;
+            for (; *value != '\0' && length < sizeof(socdSlot.name) - 1; value++) {
+                if (*value >= ' ' && *value <= '~') {
+                    socdSlot.name[length++] = *value;
+                }
+            }
+            socdSlot.name[length] = '\0';
+            socdSlot.has_name = true;
+        }
+    }
+    gamepadOptions.advancedSOCDSlots_count = ADVANCED_SOCD_SLOT_COUNT;
     readDoc(gamepadOptions.switchTpShareForDs4, doc, "switchTpShareForDs4");
     readDoc(gamepadOptions.lockHotkeys, doc, "lockHotkeys");
     readDoc(gamepadOptions.fourWayMode, doc, "fourWayMode");
@@ -809,6 +902,8 @@ std::string setGamepadOptions()
     readDoc(gamepadOptions.switch2ProJoyCon2RightAccentColor, doc, "switch2ProJoyCon2RightAccentColor");
     readDoc(gamepadOptions.switch2ProJoyCon2RightStickColor, doc, "switch2ProJoyCon2RightStickColor");
     readDoc(gamepadOptions.genericDpadMode, doc, "genericDpadMode");
+    readDoc(gamepadOptions.keyboardInterfaceEnabled, doc, "keyboardInterfaceEnabled");
+    readDoc(gamepadOptions.keyboardInterfaceXInputMode, doc, "keyboardInterfaceXInputMode");
     readDoc(gamepadOptions.usbDescOverride, doc, "usbDescOverride");
     readDoc(gamepadOptions.miniMenuGamepadInput, doc, "miniMenuGamepadInput");
     // Copy USB descriptor strings
@@ -862,6 +957,13 @@ std::string getGamepadOptions()
     writeDoc(doc, "inputMode", gamepadOptions.inputMode);
     writeDoc(doc, "inputDeviceType", gamepadOptions.inputDeviceType);
     writeDoc(doc, "socdMode", gamepadOptions.socdMode);
+    writeDoc(doc, "advancedSOCDEnabled", gamepadOptions.advancedSOCDEnabled);
+    for (int index = 0; index < ADVANCED_SOCD_SLOT_COUNT; index++) {
+        writeDoc(doc, ADVANCED_SOCD_KEYS[index].enabled, gamepadOptions.advancedSOCDSlots[index].enabled);
+        writeDoc(doc, ADVANCED_SOCD_KEYS[index].upDown, gamepadOptions.advancedSOCDSlots[index].upDownMode);
+        writeDoc(doc, ADVANCED_SOCD_KEYS[index].leftRight, gamepadOptions.advancedSOCDSlots[index].leftRightMode);
+        writeDoc(doc, ADVANCED_SOCD_KEYS[index].name, gamepadOptions.advancedSOCDSlots[index].name);
+    }
     writeDoc(doc, "switchTpShareForDs4", gamepadOptions.switchTpShareForDs4 ? 1 : 0);
     writeDoc(doc, "lockHotkeys", gamepadOptions.lockHotkeys ? 1 : 0);
     writeDoc(doc, "fourWayMode", gamepadOptions.fourWayMode ? 1 : 0);
@@ -911,6 +1013,8 @@ std::string getGamepadOptions()
     writeDoc(doc, "switch2ProJoyCon2RightAccentColor", gamepadOptions.switch2ProJoyCon2RightAccentColor);
     writeDoc(doc, "switch2ProJoyCon2RightStickColor", gamepadOptions.switch2ProJoyCon2RightStickColor);
     writeDoc(doc, "genericDpadMode", gamepadOptions.genericDpadMode);
+    writeDoc(doc, "keyboardInterfaceEnabled", gamepadOptions.keyboardInterfaceEnabled);
+    writeDoc(doc, "keyboardInterfaceXInputMode", gamepadOptions.keyboardInterfaceXInputMode);
     writeDoc(doc, "usbDescOverride", gamepadOptions.usbDescOverride);
     writeDoc(doc, "usbDescManufacturer", gamepadOptions.usbDescManufacturer);
     writeDoc(doc, "usbDescProduct", gamepadOptions.usbDescProduct);
@@ -1243,8 +1347,26 @@ std::string getLightsPresets7() { return getLightsPresetsByIndex(7); }
 
 std::string getLightsDataPresets()
 {
-    //DynamicJsonDocument outDoc(LWIP_HTTPD_POST_MAX_PAYLOAD_LEN);
-    DynamicJsonDocument outDoc((1024 * 32)); //Set a bigger value here as the preset data is quite large but it should be fine for a get call
+    // A preset is an object of name and lightData, lightData holds the Lights array,
+    // and each light is an object of seven values
+    auto presetCapacity = [](const char* name, int32_t dataSize) -> size_t
+    {
+        if (strcmp(name, "") == 0)
+            return 0;
+        return JSON_OBJECT_SIZE(2) + JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(dataSize) + dataSize * JSON_OBJECT_SIZE(7);
+    };
+    // One slot per preset in the outer array, for the default preset and presets 1 to 7
+    const size_t capacity = JSON_ARRAY_SIZE(8)
+        + presetCapacity(LIGHT_DATA_NAME_DEFAULT, LIGHT_DATA_SIZE_DEFAULT)
+        + presetCapacity(LIGHT_DATA_NAME_1, LIGHT_DATA_SIZE_1)
+        + presetCapacity(LIGHT_DATA_NAME_2, LIGHT_DATA_SIZE_2)
+        + presetCapacity(LIGHT_DATA_NAME_3, LIGHT_DATA_SIZE_3)
+        + presetCapacity(LIGHT_DATA_NAME_4, LIGHT_DATA_SIZE_4)
+        + presetCapacity(LIGHT_DATA_NAME_5, LIGHT_DATA_SIZE_5)
+        + presetCapacity(LIGHT_DATA_NAME_6, LIGHT_DATA_SIZE_6)
+        + presetCapacity(LIGHT_DATA_NAME_7, LIGHT_DATA_SIZE_7);
+    // At most the 32 KB this reply used before, so larger presets are cut short as they were
+    DynamicJsonDocument outDoc(std::min(capacity, (size_t)(1024 * 32)));
     JsonArray presetsArray = outDoc.to<JsonArray>();
 
     auto addPreset = [&](const char* name, const unsigned char* data, int32_t dataSize)
@@ -1602,7 +1724,7 @@ std::string setPinMappings()
                 (GpioAction)doc[pinName]["action"] != GpioAction::ASSIGNED_TO_ADDON) {
             gpioMappings.pins[pin].action = (GpioAction)doc[pinName]["action"];
             gpioMappings.pins[pin].customButtonMask = (uint32_t)doc[pinName]["customButtonMask"];
-            gpioMappings.pins[pin].customDpadMask = (uint32_t)doc[pinName]["customDpadMask"];
+            gpioMappings.pins[pin].customDpadMask = (uint8_t)doc[pinName]["customDpadMask"];
         }
     }
     size_t profileLabelSize = sizeof(gpioMappings.profileLabel);
@@ -1610,6 +1732,7 @@ std::string setPinMappings()
     gpioMappings.profileLabel[profileLabelSize - 1] = '\0';
     gpioMappings.enabled = doc["enabled"];
     readInvertedPins(gpioMappings, doc.as<JsonVariantConst>());
+    readProfileSOCD(gpioMappings, doc.as<JsonVariantConst>());
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
@@ -1684,6 +1807,7 @@ std::string getPinMappings()
     writeDoc(doc, "profileLabel", gpioMappings.profileLabel);
     doc["enabled"] = gpioMappings.enabled;
     writeInvertedPins(doc.as<JsonVariant>(), gpioMappings);
+    writeProfileSOCD(doc.as<JsonVariant>(), gpioMappings);
 
     return serialize_json(doc);
 }
@@ -1738,7 +1862,7 @@ std::string setBootModeOptions() {
 	return serialize_json(doc);
 }
 
-static const std::pair<const char*, uint32_t KeyboardMapping::*> keyboardMappingFields[] = {
+static const std::pair<const char*, uint8_t KeyboardMapping::*> keyboardMappingFields[] = {
     { "Up", &KeyboardMapping::keyDpadUp },
     { "Down", &KeyboardMapping::keyDpadDown },
     { "Left", &KeyboardMapping::keyDpadLeft },
@@ -1773,22 +1897,27 @@ static const std::pair<const char*, uint32_t KeyboardMapping::*> keyboardMapping
     { "E12", &KeyboardMapping::keyButtonE12 },
 };
 
-static void readKeyboardMapping(KeyboardMapping& mapping, JsonVariantConst json)
+// A mapping with no keyboardButtonMask, as in an older backup, leaves the mask as it is
+static void readKeyboardMapping(KeyboardMapping& mapping, uint32_t& buttonMask, JsonVariantConst json)
 {
     for (const auto& [key, field] : keyboardMappingFields)
         mapping.*field = json[key];
+    if (!json["keyboardButtonMask"].isNull())
+        buttonMask = json["keyboardButtonMask"];
 }
 
-static void writeKeyboardMapping(JsonObject json, const KeyboardMapping& mapping)
+static void writeKeyboardMapping(JsonObject json, const KeyboardMapping& mapping, uint32_t buttonMask)
 {
     for (const auto& [key, field] : keyboardMappingFields)
         json[key] = mapping.*field;
+    json["keyboardButtonMask"] = buttonMask;
 }
 
 std::string setKeyMappings()
 {
     DynamicJsonDocument doc = get_post_data();
-    readKeyboardMapping(Storage::getInstance().getKeyboardMapping(), doc.as<JsonVariantConst>());
+    readKeyboardMapping(Storage::getInstance().getKeyboardMapping(),
+        Storage::getInstance().getGpioMappings().keyboardButtonMask, doc.as<JsonVariantConst>());
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
@@ -1797,8 +1926,9 @@ std::string setKeyMappings()
 
 std::string getKeyMappings()
 {
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(std::size(keyboardMappingFields)));
-    writeKeyboardMapping(doc.to<JsonObject>(), Storage::getInstance().getKeyboardMapping());
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(std::size(keyboardMappingFields) + 1));
+    writeKeyboardMapping(doc.to<JsonObject>(), Storage::getInstance().getKeyboardMapping(),
+        Storage::getInstance().getGpioMappings().keyboardButtonMask);
 
     return serialize_json(doc);
 }
@@ -1811,7 +1941,8 @@ std::string setProfileKeyMappings()
     pb_size_t index = 0;
     for (JsonVariantConst mapping : doc["profiles"].as<JsonArrayConst>()) {
         if (index >= profileOptions.gpioMappingsSets_count) break;
-        readKeyboardMapping(profileOptions.gpioMappingsSets[index++].keyboardMapping, mapping);
+        GpioMappings& profile = profileOptions.gpioMappingsSets[index++];
+        readKeyboardMapping(profile.keyboardMapping, profile.keyboardButtonMask, mapping);
     }
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
@@ -1823,11 +1954,13 @@ std::string getProfileKeyMappings()
 {
     const ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
     DynamicJsonDocument doc(JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(profileOptions.gpioMappingsSets_count)
-        + profileOptions.gpioMappingsSets_count * JSON_OBJECT_SIZE(std::size(keyboardMappingFields)));
+        + profileOptions.gpioMappingsSets_count * JSON_OBJECT_SIZE(std::size(keyboardMappingFields) + 1));
 
     JsonArray profiles = doc.createNestedArray("profiles");
-    for (pb_size_t i = 0; i < profileOptions.gpioMappingsSets_count; i++)
-        writeKeyboardMapping(profiles.createNestedObject(), profileOptions.gpioMappingsSets[i].keyboardMapping);
+    for (pb_size_t i = 0; i < profileOptions.gpioMappingsSets_count; i++) {
+        const GpioMappings& profile = profileOptions.gpioMappingsSets[i];
+        writeKeyboardMapping(profiles.createNestedObject(), profile.keyboardMapping, profile.keyboardButtonMask);
+    }
 
     return serialize_json(doc);
 }
@@ -2409,6 +2542,15 @@ std::string setAddonOptions()
     docToValue(analogADS1115Options.leftStickDeadzone, doc, "leftStickDeadzone");
     docToValue(analogADS1115Options.rightStickDeadzone, doc, "rightStickDeadzone");
 
+    HostLightingOptions& hostLightingOptions = Storage::getInstance().getAddonOptions().hostLightingOptions;
+    docToValue(hostLightingOptions.enabled, doc, "HostLightingAddonEnabled");
+    docToValue(hostLightingOptions.xinputMode, doc, "hostLightingXInputMode");
+    docToValue(hostLightingOptions.allowKeyboardMappingChanges, doc, "hostLightingAllowKeyboardMappingChanges");
+
+    LightingReportOptions& lightingReportOptions = Storage::getInstance().getAddonOptions().lightingReportOptions;
+    docToValue(lightingReportOptions.enabled, doc, "LightingReportAddonEnabled");
+    docToValue(lightingReportOptions.xinputMode, doc, "lightingReportXInputMode");
+
     AnalogADS1219Options& analogADS1219Options = Storage::getInstance().getAddonOptions().analogADS1219Options;
     docToValue(analogADS1219Options.enabled, doc, "I2CAnalog1219InputEnabled");
 
@@ -2420,10 +2562,6 @@ std::string setAddonOptions()
     docToValue(reverseOptions.actionDown, doc, "reverseActionDown");
     docToValue(reverseOptions.actionLeft, doc, "reverseActionLeft");
     docToValue(reverseOptions.actionRight, doc, "reverseActionRight");
-
-    SOCDSliderOptions& socdSliderOptions = Storage::getInstance().getAddonOptions().socdSliderOptions;
-    docToValue(socdSliderOptions.enabled, doc, "SliderSOCDInputEnabled");
-    docToValue(socdSliderOptions.modeDefault, doc, "sliderSOCDModeDefault");
 
     ProfileSliderOptions& profileSliderOptions = Storage::getInstance().getAddonOptions().profileSliderOptions;
     docToValue(profileSliderOptions.enabled, doc, "SliderProfileInputEnabled");
@@ -2461,6 +2599,14 @@ std::string setAddonOptions()
     docToValue(turboOptions.shmupBtnMask4, doc, "shmupBtnMask4");
     docToPin(turboOptions.shmupDialPin, doc, "pinShmupDial");
     docToValue(turboOptions.turboLedType, doc, "turboLedType");
+    docToValue(turboOptions.holdToClear, doc, "turboHoldToClear");
+    docToValue(turboOptions.holdToClearTime, doc, "turboHoldToClearTime");
+    for (int index = 0; index < TURBO_TOGGLE_SLOT_COUNT; index++) {
+        TurboToggleSlot& toggleSlot = turboOptions.toggleSlots[index];
+        docToPin(toggleSlot.pin, doc, TURBO_TOGGLE_KEYS[index].pin);
+        docToValue(toggleSlot.buttonMask, doc, TURBO_TOGGLE_KEYS[index].buttonMask);
+    }
+    turboOptions.toggleSlots_count = TURBO_TOGGLE_SLOT_COUNT;
     docToValue(turboOptions.enabled, doc, "TurboInputEnabled");
 
     WiiOptions& wiiOptions = Storage::getInstance().getAddonOptions().wiiOptions;
@@ -2499,6 +2645,8 @@ std::string setAddonOptions()
     docToValue(keyboardHostOptions.mouseRight, doc, "keyboardHostMouseRight");
     docToValue(keyboardHostOptions.mouseSensitivity, doc, "keyboardHostMouseSensitivity");
     docToValue(keyboardHostOptions.movementMode, doc, "keyboardHostMouseMovement");
+    docToValue(keyboardHostOptions.bootDelayEnabled, doc, "keyboardHostBootDelayEnabled");
+    docToValue(keyboardHostOptions.bootDelayMs, doc, "keyboardHostBootDelayMs");
 
     GamepadUSBHostOptions& gamepadUSBHostOptions = Storage::getInstance().getAddonOptions().gamepadUSBHostOptions;
     docToValue(gamepadUSBHostOptions.enabled, doc, "GamepadUSBHostAddonEnabled");
@@ -2583,6 +2731,19 @@ std::string setAddonOptions()
         }
     }
     heTriggerOptions.muxes_count = 4;
+
+    AbsoluteAnalogOptions& absoluteAnalogOptions = Storage::getInstance().getAddonOptions().absoluteAnalogOptions;
+    docToValue(absoluteAnalogOptions.enabled, doc, "AbsoluteAnalogAddonEnabled");
+    for (int index = 0; index < ABSOLUTE_ANALOG_COUNT; index++) {
+        docToValue(absoluteAnalogOptions.entries[index].enabled, doc, ABSOLUTE_ANALOG_KEYS[index].enabled);
+        docToValue(absoluteAnalogOptions.entries[index].stick, doc, ABSOLUTE_ANALOG_KEYS[index].stick);
+        if (absoluteAnalogOptions.entries[index].stick != ABSOLUTE_ANALOG_STICK_RIGHT) {
+            absoluteAnalogOptions.entries[index].stick = ABSOLUTE_ANALOG_STICK_LEFT;
+        }
+        docToValue(absoluteAnalogOptions.entries[index].x, doc, ABSOLUTE_ANALOG_KEYS[index].x);
+        docToValue(absoluteAnalogOptions.entries[index].y, doc, ABSOLUTE_ANALOG_KEYS[index].y);
+    }
+    absoluteAnalogOptions.entries_count = ABSOLUTE_ANALOG_COUNT;
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
@@ -2928,10 +3089,6 @@ std::string getAddonOptions()
     writeDoc(doc, "reverseActionRight", reverseOptions.actionRight);
     writeDoc(doc, "ReverseInputEnabled", reverseOptions.enabled);
 
-    const SOCDSliderOptions& socdSliderOptions = Storage::getInstance().getAddonOptions().socdSliderOptions;
-    writeDoc(doc, "sliderSOCDModeDefault", socdSliderOptions.modeDefault);
-    writeDoc(doc, "SliderSOCDInputEnabled", socdSliderOptions.enabled);
-
     const ProfileSliderOptions& profileSliderOptions = Storage::getInstance().getAddonOptions().profileSliderOptions;
     writeDoc(doc, "SliderProfileInputEnabled", profileSliderOptions.enabled);
     writeDoc(doc, "sliderProfileNumPositions", profileSliderOptions.numPositions);
@@ -2964,6 +3121,12 @@ std::string getAddonOptions()
     writeDoc(doc, "shmupBtnMask4", turboOptions.shmupBtnMask4);
     writeDoc(doc, "pinShmupDial", cleanPin(turboOptions.shmupDialPin));
     writeDoc(doc, "turboLedType", turboOptions.turboLedType);
+    writeDoc(doc, "turboHoldToClear", turboOptions.holdToClear);
+    writeDoc(doc, "turboHoldToClearTime", turboOptions.holdToClearTime);
+    for (int index = 0; index < TURBO_TOGGLE_SLOT_COUNT; index++) {
+        writeDoc(doc, TURBO_TOGGLE_KEYS[index].pin, cleanPin(turboOptions.toggleSlots[index].pin));
+        writeDoc(doc, TURBO_TOGGLE_KEYS[index].buttonMask, turboOptions.toggleSlots[index].buttonMask);
+    }
     writeDoc(doc, "TurboInputEnabled", turboOptions.enabled);
 
     const WiiOptions& wiiOptions = Storage::getInstance().getAddonOptions().wiiOptions;
@@ -3002,6 +3165,8 @@ std::string getAddonOptions()
     writeDoc(doc, "keyboardHostMouseRight", keyboardHostOptions.mouseRight);
     writeDoc(doc, "keyboardHostMouseSensitivity", keyboardHostOptions.mouseSensitivity);
     writeDoc(doc, "keyboardHostMouseMovement", keyboardHostOptions.movementMode);
+    writeDoc(doc, "keyboardHostBootDelayEnabled", keyboardHostOptions.bootDelayEnabled);
+    writeDoc(doc, "keyboardHostBootDelayMs", keyboardHostOptions.bootDelayMs);
 
     const GamepadUSBHostOptions& gamepadUSBHostOptions = Storage::getInstance().getAddonOptions().gamepadUSBHostOptions;
     writeDoc(doc, "GamepadUSBHostAddonEnabled", gamepadUSBHostOptions.enabled);
@@ -3019,6 +3184,15 @@ std::string getAddonOptions()
     writeDoc(doc, "focusModeButtonLockEnabled", focusModeOptions.buttonLockEnabled);
     writeDoc(doc, "focusModeMacroLockEnabled", focusModeOptions.macroLockEnabled);
     writeDoc(doc, "FocusModeAddonEnabled", focusModeOptions.enabled);
+
+    const HostLightingOptions& hostLightingOptions = Storage::getInstance().getAddonOptions().hostLightingOptions;
+    writeDoc(doc, "HostLightingAddonEnabled", hostLightingOptions.enabled);
+    writeDoc(doc, "hostLightingXInputMode", hostLightingOptions.xinputMode);
+    writeDoc(doc, "hostLightingAllowKeyboardMappingChanges", hostLightingOptions.allowKeyboardMappingChanges);
+
+    const LightingReportOptions& lightingReportOptions = Storage::getInstance().getAddonOptions().lightingReportOptions;
+    writeDoc(doc, "LightingReportAddonEnabled", lightingReportOptions.enabled);
+    writeDoc(doc, "lightingReportXInputMode", lightingReportOptions.xinputMode);
 
     RotaryOptions& rotaryOptions = Storage::getInstance().getAddonOptions().rotaryOptions;
     writeDoc(doc, "RotaryAddonEnabled", rotaryOptions.enabled);
@@ -3081,6 +3255,15 @@ std::string getAddonOptions()
         writeDoc(doc, "muxes", i, "selectPin1", cleanPin(heTriggerOptions.muxes[i].selectPin1));
         writeDoc(doc, "muxes", i, "selectPin2", cleanPin(heTriggerOptions.muxes[i].selectPin2));
         writeDoc(doc, "muxes", i, "selectPin3", cleanPin(heTriggerOptions.muxes[i].selectPin3));
+    }
+
+    const AbsoluteAnalogOptions& absoluteAnalogOptions = Storage::getInstance().getAddonOptions().absoluteAnalogOptions;
+    writeDoc(doc, "AbsoluteAnalogAddonEnabled", absoluteAnalogOptions.enabled);
+    for (int index = 0; index < ABSOLUTE_ANALOG_COUNT; index++) {
+        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].enabled, absoluteAnalogOptions.entries[index].enabled);
+        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].stick, absoluteAnalogOptions.entries[index].stick);
+        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].x, absoluteAnalogOptions.entries[index].x);
+        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].y, absoluteAnalogOptions.entries[index].y);
     }
 
     return serialize_json(doc);
@@ -3262,7 +3445,11 @@ std::string abortGetHeldPins()
 
 std::string getConfig()
 {
-    return ConfigUtils::toJSON(Storage::getInstance().getConfig());
+    std::unique_ptr<Config> config(new Config);
+    *config.get() = Storage::getInstance().getConfig();
+    config->has_switchIdentitySeed = false;
+    config->switchIdentitySeed.size = 0;
+    return ConfigUtils::toJSON(*config.get());
 }
 
 DataAndStatusCode setConfig()
@@ -3272,6 +3459,9 @@ DataAndStatusCode setConfig()
     *config.get() = Config Config_init_default;
     if (ConfigUtils::fromJSON(*config.get(), http_post_payload, http_post_payload_len))
     {
+        const Config& currentConfig = Storage::getInstance().getConfig();
+        config->has_switchIdentitySeed = currentConfig.has_switchIdentitySeed;
+        config->switchIdentitySeed = currentConfig.switchIdentitySeed;
         Storage::getInstance().getConfig() = *config.get();
         config.reset();
         if (Storage::getInstance().save(true))
@@ -3307,24 +3497,11 @@ std::string echo()
 }
 #endif
 
-// MUST MATCH NAVIGATION.JSX
-enum BOOT_MODES {
-	GAMEPAD = 0,
-	WEBCONFIG = 1,
-	BOOTSEL = 2,
-};
-
 std::string reboot() {
     DynamicJsonDocument doc = get_post_data();
     uint32_t bootMode = doc["bootMode"];
     System::BootMode systemBootMode = System::BootMode::DEFAULT;
-    if ( bootMode == BOOT_MODES::GAMEPAD ) {
-        systemBootMode = System::BootMode::GAMEPAD;
-    } else if ( bootMode == BOOT_MODES::WEBCONFIG ) {
-        systemBootMode = System::BootMode::WEBCONFIG;
-    } else if (bootMode == BOOT_MODES::BOOTSEL ) {
-        systemBootMode = System::BootMode::USB;
-    }
+    rebootModeToBootMode(bootMode, systemBootMode);
     EventManager::getInstance().triggerEvent(new GPRestartEvent((System::BootMode)systemBootMode));
     doc["success"] = true;
     return serialize_json(doc);

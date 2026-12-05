@@ -48,10 +48,6 @@ export default {
 	'turbo-shmup-button-2-label': 'Broche GPIO du bouton de charge 2',
 	'turbo-shmup-button-3-label': 'Broche GPIO du bouton de charge 3',
 	'turbo-shmup-button-4-label': 'Broche GPIO du bouton de charge 4',
-	'turbo-shmup-button-mask-1-label': 'Affectation du bouton de charge 1',
-	'turbo-shmup-button-mask-2-label': 'Affectation du bouton de charge 2',
-	'turbo-shmup-button-mask-3-label': 'Affectation du bouton de charge 3',
-	'turbo-shmup-button-mask-4-label': 'Affectation du bouton de charge 4',
 	'turbo-shmup-mix-mode-label': 'Mode de priorité simultanée',
 	'turbo-led-type-label': 'Type de LED Turbo',
 	'turbo-led-type-label-off': 'Éteint',
@@ -91,12 +87,6 @@ export default {
 	'player-number-sub-header-text':
 		'Activez cette option uniquement si vous connectez plusieurs appareils GP2040-CE avec le numéro du joueur activé',
 	'player-number-label': 'Numéro du joueur',
-	'socd-cleaning-mode-selection-slider-header-text':
-		'Sélecteur de mode de nettoyage SOCD',
-	'socd-cleaning-mode-selection-slider-sub-header-text':
-		'Remarque : Les modes PS4, PS3 et Nintendo Switch ne prennent pas en charge la désactivation du nettoyage SOCD et utiliseront par défaut le mode de nettoyage SOCD neutre.',
-	'socd-cleaning-mode-selection-slider-mode-default-label':
-		'Mode par défaut du sélecteur SOCD',
 	'ps4-mode-sub-header': 'AVERTISSEMENT !',
 	'ps4-mode-sub-header-text': 'GP2040-CE NE FOURNIRA JAMAIS CES FICHIERS !!!',
 	'ps4-mode-private-key-label': 'Clé privée (PEM)',
@@ -139,11 +129,6 @@ export default {
 	'dual-directional-input-combine-mode-1': 'Priorité à la manette de jeu',
 	'dual-directional-input-combine-mode-2': 'Priorité au DDI',
 	'dual-directional-input-combine-mode-3': 'Aucun',
-	'socd-slider-mode-0': 'Priorité Haut',
-	'socd-slider-mode-1': 'Neutre',
-	'socd-slider-mode-2': 'Dernier gagne',
-	'socd-slider-mode-3': 'Premier gagne',
-	'socd-slider-mode-4': 'Désactivation du nettoyage SOCD',
 	'profile-slider-header-text': 'Sélecteur de Profil',
 	'profile-slider-sub-header-text':
 		'Remarque : les broches GPIO pour les positions du sélecteur de profil sont configurées sur la page de mappage des broches GPIO.',

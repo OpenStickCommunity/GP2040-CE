@@ -63,24 +63,31 @@ export default {
 	'turbo-header-text': '連射機能',
 	'turbo-led-pin-label': '連射LED端子',
 	'turbo-available-pins-text': '利用可能ADC端子: {{pins}}',
-	'turbo-shmup-dial-pin-label': '連射ダイアル (ADCのみ)',
+	'turbo-shmup-dial-pin-label': 'ADC連射ダイアル端子',
+	'turbo-dial-label': 'ADC連射ダイアル',
 	'turbo-shot-count-label': '連射速度',
+	'turbo-hold-to-clear-label': '長押しでクリア',
+	'turbo-hold-to-clear-time-label': '長押し時間 (秒)',
 	'turbo-shmup-mode-label': 'SHMUP モード',
-	'turbo-shmup-always-on-1-label': '連射常に有効 1',
-	'turbo-shmup-always-on-2-label': '連射常に有効 2',
-	'turbo-shmup-always-on-3-label': '連射常に有効 3',
-	'turbo-shmup-always-on-4-label': '連射常に有効 4',
-	'turbo-shmup-button-1-label': 'チャージボタン 1 端子',
-	'turbo-shmup-button-2-label': 'チャージボタン 2 端子',
-	'turbo-shmup-button-3-label': 'チャージボタン 3 端子',
-	'turbo-shmup-button-4-label': 'チャージボタン 4 端子',
-	'turbo-shmup-button-mask-1-label': 'チャージボタン 1 割り当て',
-	'turbo-shmup-button-mask-2-label': 'チャージボタン 2 割り当て',
-	'turbo-shmup-button-mask-3-label': 'チャージボタン 3 割り当て',
-	'turbo-shmup-button-mask-4-label': 'チャージボタン 4 割り当て',
+	'turbo-shmup-description':
+		'SHMUP モードは常時連射ボタンを設定可能にし、必要に応じて特定のGPIO端子をチャージ用ボタンとして割り当てる事が可能です。',
+	'turbo-shmup-always-on-1-label': '常時連射 #1',
+	'turbo-shmup-always-on-2-label': '常時連射 #2',
+	'turbo-shmup-always-on-3-label': '常時連射 #3',
+	'turbo-shmup-always-on-4-label': '常時連射 #4',
+	'turbo-shmup-button-1-label': '常時連射 #1\nチャージ用GPIO端子',
+	'turbo-shmup-button-2-label': '常時連射 #2\nチャージ用GPIO端子',
+	'turbo-shmup-button-3-label': '常時連射 #3\nチャージ用GPIO端子',
+	'turbo-shmup-button-4-label': '常時連射 #4\nチャージ用GPIO端子',
 	'turbo-shmup-mix-mode-label': '同時優先モード',
+	'turbo-led-label': '連射 LED',
 	'turbo-led-type-label': '連射LEDタイプ',
 	'turbo-led-type-label-off': 'オフ',
+	'turbo-toggle-header': '連射切り替えGPIO',
+	'turbo-toggle-description':
+		'連射切り替え用GPIOを最大8個設定できます。切り替えがONの間は指定のボタンは連射状態になります。指定のGPIOをオフにすることで連射がオフにできます。',
+	'turbo-toggle-pin-label': '切り替え {{index}} GPIO端子',
+	'turbo-toggle-button-label': '切り替え {{index}} ボタン',
 	'input-reverse-header-text': '入力反転',
 	'input-reverse-led-pin-label': '入力キーLED端子反転',
 	'input-reverse-action-up-label': '上方向反転',
@@ -116,12 +123,6 @@ export default {
 	'player-number-sub-header-text':
 		'このオプションは同時にプレイヤー番号を有効化した複数のGP2040-CEデバイスを接続する場合のみ利用してください。',
 	'player-number-label': 'プレイヤー番号',
-	'socd-cleaning-mode-selection-slider-header-text':
-		'SOCD クリーナモード選択スライダー',
-	'socd-cleaning-mode-selection-slider-sub-header-text':
-		'注：PS4、PS3及び任天堂Switch モードではSOCDクリーナのモード無効化は非対応となり、SOCDニュートラル設定になります。',
-	'socd-cleaning-mode-selection-slider-mode-default-label':
-		'SOCDクリーナ標準モード',
 	'ps4-mode-sub-header': '免責事項',
 	'ps4-mode-sub-header-text':
 		'いかなる場合においてもGP2040-CEから以下のファイルは提供いたしません！！',
@@ -136,6 +137,28 @@ export default {
 	'snes-extension-data-pin-label': 'Data 端子',
 	'snes-extension-desc-header': 'スーパーファミコン拡張マッピング',
 	'focus-mode-header-text': 'フォーカスモード設定',
+	'host-lighting-header-text': 'ホスト照明制御設定',
+	'host-lighting-sub-header-text':
+		'照明制御機能をもつホスト側アプリ用。XInput、キーボード、汎用HIDおよびSInputモードのUSBインターフェースを利用しホストからRGB(W) LEDを制御します。オンボードの照明アニメーションはアプリからの制御が停止次第再開します。この機能を利用する場合、簡易照明アドオンは不要です。',
+	'host-lighting-xinput-mode-label': 'XInput 照明制御',
+	'host-lighting-xinput-mode-off': '無効 (標準設定, ゲームコンソール向け)',
+	'host-lighting-xinput-mode-on': '常時有効 (PC専用設定)',
+	'host-lighting-xinput-mode-auto': '自動 (ホスト自動判定)',
+	'host-lighting-xinput-mode-help':
+		'XInputがホスト照明制御機能サポート状態をどう応答するかの設定です。無効にすることで一般的なコンソール用コントローラーと同様の挙動になります。常時有効のばあい、ホスト照明制御機能有りを起動時から常にレポートするため、ＰＣ専用の設定となります。自動にすることで、ホストがＰＣであることを判別でき次第照明制御機能が有効であることを報告します。キーボード、汎用HIDおよびSInputモードでは常時有効となります。',
+	'host-lighting-allow-keyboard-mapping-changes-label':
+		'ホスト照明制御アプリにキーボードのキーマップ変更を許可する。',
+	'host-lighting-allow-keyboard-mapping-changes-help':
+		'変更は現在有効な入力プロファイルにのみ適用されます。',
+	'lighting-report-header-text': '簡易照明制御設定',
+	'lighting-report-sub-header-text':
+		'汎用HIDの出力でデバイスの照明を制御するソフトウェア向けの設定です。赤、緑、青それぞれの輝度値をXInput、キーボード、汎用HIDおよびSInputモードの各照明チャンネルに設定します。ボード側は指定された値をUSBのサスペンドやリセットまで保持しつづけます。この機能を利用する場合、ホスト照明制御アドオンは不要です。',
+	'lighting-report-xinput-mode-label': 'XInput 照明',
+	'lighting-report-xinput-mode-off': '無効 (標準設定, ゲームコンソール向け)',
+	'lighting-report-xinput-mode-on': '常時有効 (PC専用設定)',
+	'lighting-report-xinput-mode-auto': '自動 (ホスト自動判定)',
+	'lighting-report-xinput-mode-help':
+		'XInputがホスト照明制御機能サポート状態をどう応答するかの設定です。無効にすることで一般的なコンソール用コントローラーと同様の挙動になります。常時有効のばあい、ホスト照明制御機能有りを起動時から常にレポートするため、ＰＣ専用の設定となります。自動にすることで、ホストがＰＣであることを判別でき次第照明制御機能が有効であることを報告します。キーボード、汎用HIDおよびSInputモードでは常時有効となります。',
 	'keyboard-host-header-text': 'キーボードホスト設定',
 	'keyboard-host-sub-header-text':
 		'以下のフォームでボタンとキーの割り当てを設定してください',
@@ -148,6 +171,10 @@ export default {
 	'keyboard-host-mouse-movement-none': '無し',
 	'keyboard-host-mouse-movement-left-analog': '左アナログ',
 	'keyboard-host-mouse-movement-right-analog': '右アナログ',
+	'keyboard-host-boot-delay-label': '起動入力モードにキーボードを利用',
+	'keyboard-host-boot-delay-help':
+		'キーボードによる入力モード指定やWeb Config立ち上げをさせるためキーボードの立ち上げを電源投入後に待つ設定をします。キーボードが立ち上がり次第、または最大待ち時間後、起動処理が進みます。USB HUB経由接続のキーボード等は立ち上がりまで時間がかかる場合があります。',
+	'keyboard-host-boot-delay-ms-label': '最大待ち時間 (ms)',
 	'pin-config-moved-to-core-text':
 		'注：このAdd-onに関する端子設定は <0>端子割り当て設定ページ</0> に移動しました。',
 	'input-history-length-label': '履歴数（文字数）',
@@ -166,11 +193,6 @@ export default {
 	'dual-directional-input-combine-mode-1': 'ゲームパッド上書き',
 	'dual-directional-input-combine-mode-2': 'DDI 上書き',
 	'dual-directional-input-combine-mode-3': '無し',
-	'socd-slider-mode-0': '上優先',
-	'socd-slider-mode-1': 'ニュートラル',
-	'socd-slider-mode-2': '後入力優先',
-	'socd-slider-mode-3': '先入力優先',
-	'socd-slider-mode-4': 'SOCDクリーナ無効',
 	'profile-slider-header-text': 'プロフィール選択スライダー',
 	'profile-slider-sub-header-text':
 		'注：プロフィール選択スライダーのポジションGPIOピンはピンマッピングページで設定されます。',
