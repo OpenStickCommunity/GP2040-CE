@@ -409,6 +409,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
 {
     LWIP_UNUSED_ARG(connection);
 
+    struct pbuf *head = p;
+
     // Cache the received data to http_post_payload
     while (p != NULL)
     {
@@ -426,8 +428,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
         p = p->next;
     }
 
-    // Need to release memory here or will leak
-    pbuf_free(p);
+    // Need to release memory here or will leak (free the chain head, p is NULL after the loop)
+    pbuf_free(head);
 
     // If the buffer overflows, error out
     if (http_post_payload_len == 0xffff) {
