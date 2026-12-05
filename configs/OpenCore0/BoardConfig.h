@@ -103,7 +103,7 @@
       16,   2,  12,   4,   15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
       18,   2,  10,   4,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
       20,   2,   8,   5,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
-      22,   2,   6,   7,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+      22,   2,   7,   7,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
       24,   1,  10,   0,   31, LightType::LightType_Player1Light, LightInputSource::LightInputSource_GPIO, /* PLED1 */ \
       25,   1,  11,   0,   31, LightType::LightType_Player2Light, LightInputSource::LightInputSource_GPIO, /* PLED2 */ \
       26,   1,  12,   0,   31, LightType::LightType_Player3Light, LightInputSource::LightInputSource_GPIO, /* PLED3 */ \
@@ -134,10 +134,9 @@
 #define LEDS_PROFILE0_ENABLED 1
 #define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_SYNCED
 #define LEDS_PROFILE0_PRESSED_ANIMATION_INDEX AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR
-#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_SYNCED
 #define LEDS_PROFILE0_STATIC_COLOR_UNPRESSED ColorIndexRed
 #define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
-#define LEDS_PROFILE0_STATIC_COLOR_CASE ColorIndexGreen
 #define LEDS_PROFILE0_USE_CASE_IN_PRESSED true
 
 #define HAS_I2C_DISPLAY 1

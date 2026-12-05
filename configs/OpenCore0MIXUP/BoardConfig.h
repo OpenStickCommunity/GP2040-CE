@@ -135,10 +135,9 @@
 #define LEDS_PROFILE0_ENABLED 1
 #define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_SYNCED
 #define LEDS_PROFILE0_PRESSED_ANIMATION_INDEX AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR
-#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_SYNCED
 #define LEDS_PROFILE0_STATIC_COLOR_UNPRESSED ColorIndexRed // only drawn on the turbo light, base anim is rainbow
 #define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
-#define LEDS_PROFILE0_STATIC_COLOR_CASE ColorIndexGreen
 #define LEDS_PROFILE0_USE_CASE_IN_PRESSED true
 
 #define HAS_I2C_DISPLAY 1
