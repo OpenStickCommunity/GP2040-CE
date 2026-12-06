@@ -393,7 +393,7 @@ message AnimationProfile
     optional uint32 buttonPressFadeOutTimeInMs = 8;
     optional uint32 nonPressedSpecialColor = 9;
  	optional AnimationNonPressedEffects baseCaseEffect = 10;
-    optional bytes nonButtonStaticColors = 11 [(nanopb).max_size = 32]; //(MAX_NON_BUTTON_LIGHT_COLOR_INDEXES) from AnimationStation.hpp
+    optional bytes nonButtonStaticColors = 11 [(nanopb).max_size = 36]; //(MAX_NON_BUTTON_LIGHT_COLOR_INDEXES) from AnimationStation.hpp
     optional uint32 pressedSpecialColor = 12;
     optional bool bUseCaseLightsInSpecialMoves = 13;
     optional int32 basePressedCycleTime = 14; 

@@ -1127,15 +1127,25 @@ std::string getButtonLayoutDefs()
     DynamicJsonDocument doc(capacity);
     uint16_t layoutCtr = 0;
 
-    for (layoutCtr = _ButtonLayout_MIN; layoutCtr < _ButtonLayout_ARRAYSIZE; layoutCtr++) {
-        LayoutManager::LayoutList leftLayout = LayoutManager::getInstance().getLeftLayout((ButtonLayout)layoutCtr);
-        if ((leftLayout.size() > 0) || (layoutCtr == ButtonLayout::BUTTON_LAYOUT_BLANKA) || (layoutCtr == ButtonLayout::BUTTON_LAYOUT_CUSTOM_DEFINED_A)) writeDoc(doc, "buttonLayout", LayoutManager::getInstance().getButtonLayoutName((ButtonLayout)layoutCtr), layoutCtr);
-    }
+    auto addLeft = [&](uint16_t id) {
+        LayoutManager::LayoutList leftLayout = LayoutManager::getInstance().getLeftLayout((ButtonLayout)id);
+        if ((leftLayout.size() > 0) || (id == ButtonLayout::BUTTON_LAYOUT_BLANKA) || (id == ButtonLayout::BUTTON_LAYOUT_CUSTOM_DEFINED_A)) writeDoc(doc, "buttonLayout", LayoutManager::getInstance().getButtonLayoutName((ButtonLayout)id), id);
+    };
+    for (layoutCtr = _ButtonLayout_MIN; layoutCtr < ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_A; layoutCtr++) addLeft(layoutCtr);
+    for (layoutCtr = ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_A + 1; layoutCtr < ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_ALT0_A; layoutCtr++) addLeft(layoutCtr);
+    addLeft(ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_A);
+    for (layoutCtr = ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_ALT0_A; layoutCtr <= ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A; layoutCtr++) addLeft(layoutCtr);
+    for (layoutCtr = ButtonLayout::BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A + 1; layoutCtr < _ButtonLayout_ARRAYSIZE; layoutCtr++) addLeft(layoutCtr);
 
-    for (layoutCtr = _ButtonLayoutRight_MIN; layoutCtr < _ButtonLayoutRight_ARRAYSIZE; layoutCtr++) {
-        LayoutManager::LayoutList rightLayout = LayoutManager::getInstance().getRightLayout((ButtonLayoutRight)layoutCtr);
-        if ((rightLayout.size() > 0) || (layoutCtr == ButtonLayoutRight::BUTTON_LAYOUT_BLANKB) || (layoutCtr == ButtonLayoutRight::BUTTON_LAYOUT_CUSTOM_DEFINED_B)) writeDoc(doc, "buttonLayoutRight", LayoutManager::getInstance().getButtonLayoutRightName((ButtonLayoutRight)layoutCtr), layoutCtr);
-    }
+    auto addRight = [&](uint16_t id) {
+        LayoutManager::LayoutList rightLayout = LayoutManager::getInstance().getRightLayout((ButtonLayoutRight)id);
+        if ((rightLayout.size() > 0) || (id == ButtonLayoutRight::BUTTON_LAYOUT_BLANKB) || (id == ButtonLayoutRight::BUTTON_LAYOUT_CUSTOM_DEFINED_B)) writeDoc(doc, "buttonLayoutRight", LayoutManager::getInstance().getButtonLayoutRightName((ButtonLayoutRight)id), id);
+    };
+    for (layoutCtr = _ButtonLayoutRight_MIN; layoutCtr < ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_B; layoutCtr++) addRight(layoutCtr);
+    for (layoutCtr = ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_B + 1; layoutCtr < ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_ALT0_B; layoutCtr++) addRight(layoutCtr);
+    addRight(ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_B);
+    for (layoutCtr = ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_ALT0_B; layoutCtr <= ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B; layoutCtr++) addRight(layoutCtr);
+    for (layoutCtr = ButtonLayoutRight::BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B + 1; layoutCtr < _ButtonLayoutRight_ARRAYSIZE; layoutCtr++) addRight(layoutCtr);
 
     return serialize_json(doc);
 }

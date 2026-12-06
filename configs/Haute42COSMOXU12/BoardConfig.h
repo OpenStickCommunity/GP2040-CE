@@ -12,7 +12,7 @@
  #define BOARD_CONFIG_LABEL "Haute42|COSMOX U12"
  
  // Main pin mapping Configuration
- //                          // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
+ //                                                  // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
  #define GPIO_PIN_02 GpioAction::BUTTON_PRESS_UP     // UP     | UP     | UP      | UP       | UP     | UP     |
  #define GPIO_PIN_03 GpioAction::BUTTON_PRESS_DOWN   // DOWN   | DOWN   | DOWN    | DOWN     | DOWN   | DOWN   |
  #define GPIO_PIN_04 GpioAction::BUTTON_PRESS_RIGHT  // RIGHT  | RIGHT  | RIGHT   | RIGHT    | RIGHT  | RIGHT  |
@@ -31,8 +31,6 @@
  #define GPIO_PIN_19 GpioAction::BUTTON_PRESS_R3     // R3     | RS     | RS      | R3       | 12     | RS     |
  #define GPIO_PIN_20 GpioAction::BUTTON_PRESS_A1     // A1     | Guide  | Home    | PS       | 13     | ~      |
  #define GPIO_PIN_21 GpioAction::BUTTON_PRESS_A2     // A2     | ~      | Capture | ~        | 14     | ~      |
- #define GPIO_PIN_27 GpioAction::BUTTON_PRESS_UP     // UP     | UP     | UP      | UP       | UP     | UP     |
- #define GPIO_PIN_26 GpioAction::BUTTON_PRESS_L3     // L3     | LS     | LS      | L3       | 11     | LS     |
  
  // Setting GPIO pins to assigned by add-on
  //
@@ -75,36 +73,24 @@
  
  #define TURBO_ENABLED 1
  #define GPIO_PIN_14 GpioAction::BUTTON_PRESS_TURBO
+
+ #define KEYBOARD_HOST_ENABLED 1
+
+ #define BOARD_LED_ENABLED 1
+ #define BOARD_LED_TYPE ON_BOARD_LED_MODE_MODE_INDICATOR
  
  #define BOARD_LEDS_PIN 28
  #define LED_BRIGHTNESS_MAXIMUM 100
  #define LED_FORMAT LED_FORMAT_GRB
  #define LEDS_PER_PIXEL 1
 
- #define LEDS_DPAD_LEFT   0
- #define LEDS_DPAD_DOWN   1
- #define LEDS_DPAD_RIGHT  2
- #define LEDS_DPAD_UP     3
- #define LEDS_BUTTON_B3   4
- #define LEDS_BUTTON_B4   5
- #define LEDS_BUTTON_R1   6
- #define LEDS_BUTTON_L1   7
- #define LEDS_BUTTON_B1   8
- #define LEDS_BUTTON_B2   9
- #define LEDS_BUTTON_R2   10
- #define LEDS_BUTTON_L2   11
- #define LEDS_BUTTON_A1   12
- #define LEDS_BUTTON_L3   13
- #define LEDS_BUTTON_R3   14
- #define LEDS_BUTTON_A2   15
- 
  #define HAS_I2C_DISPLAY 1
  #define I2C0_ENABLED 1
  #define I2C0_PIN_SDA 0
  #define I2C0_PIN_SCL 1
  #define SPLASH_MODE SPLASH_MODE_STATIC
  #define SPLASH_DURATION 3000
- #define SPLASH_TEXT_ENABLED 1 // Haute42 logo first, then this text
+ #define SPLASH_TEXT_ENABLED 1
  #define SPLASH_TEXT_LINE_COUNT 2
  #define SPLASH_TEXT_LINE1 "Haute42|COSMOX"
  #define SPLASH_TEXT_LINE2 "U12"
@@ -114,75 +100,48 @@
  
 #define DEFAULT_BOARD_LAYOUT_A_NAME "Haute42|COSMOX U12"
 #define DEFAULT_BOARD_LAYOUT_A {\
-     {GP_ELEMENT_PIN_BUTTON, {18,  27, 6, 6, 1, 1, 5,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {32,  27, 6, 6, 1, 1, 3,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {44,  34, 6, 6, 1, 1, 4,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {50,  55, 7, 7, 1, 1, 2,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {65,  13, 2, 2, 1, 1, 18,   GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {72,  13, 2, 2, 1, 1, 19,   GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {79,  13, 2, 2, 1, 1, 21,   GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {86,  13, 2, 2, 1, 1, 20,   GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {93,  13, 2, 2, 1, 1, 16,   GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {100, 13, 2, 2, 1, 1, 17,   GP_SHAPE_ELLIPSE}}\
+     {GP_ELEMENT_PIN_BUTTON, {32,  27, 4, 4, 1, 1, 5,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {42,  27, 4, 4, 1, 1, 3,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {50,  32, 4, 4, 1, 1, 4,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {53,  49, 5, 5, 1, 1, 2,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {37,  15, 2, 2, 1, 1, 14, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {70,  15, 2, 2, 1, 1, 18, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {77,  15, 2, 2, 1, 1, 19, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {84,  15, 2, 2, 1, 1, 21, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {91,  15, 2, 2, 1, 1, 20, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {98,  15, 2, 2, 1, 1, 16, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {105, 15, 2, 2, 1, 1, 17, GP_SHAPE_ELLIPSE}}\
 }
 
 #define DEFAULT_BOARD_LAYOUT_B_NAME "Haute42|COSMOX U12"
 #define DEFAULT_BOARD_LAYOUT_B {\
-     {GP_ELEMENT_PIN_BUTTON, {56, 27, 6, 6, 1, 1, 10,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {70, 24, 6, 6, 1, 1, 11,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {84, 24, 6, 6, 1, 1, 12,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {98, 27, 6, 6, 1, 1, 13,    GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {56, 41, 6, 6, 1, 1, 6,     GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {70, 38, 6, 6, 1, 1, 7,     GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {84, 38, 6, 6, 1, 1, 8,     GP_SHAPE_ELLIPSE}},\
-     {GP_ELEMENT_PIN_BUTTON, {98, 41, 6, 6, 1, 1, 9,     GP_SHAPE_ELLIPSE}}\
+     {GP_ELEMENT_PIN_BUTTON, {60, 27, 4, 4, 1, 1, 10, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {70, 25, 4, 4, 1, 1, 11, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {80, 25, 4, 4, 1, 1, 12, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {90, 27, 4, 4, 1, 1, 13, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {59, 37, 4, 4, 1, 1, 6,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {69, 35, 4, 4, 1, 1, 7,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {79, 35, 4, 4, 1, 1, 8,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {89, 37, 4, 4, 1, 1, 9,  GP_SHAPE_ELLIPSE}}\
 }
 
-//Data format = {first led index, leds on this light, xcoord, ycoord, GPIO pin/case light Index, Type, input source}
-//Eg,  your first light would be "first led index" = 0 and "leds on this light" = 2. 
-//      your second light would be "first led index" = 2 (as 0 and 1 were just taken by the first light)
-//T16 
+ #define LIGHT_DATA_NAME_DEFAULT "Haute42|COSMOX U12"
+ #define LIGHT_DATA_SIZE_DEFAULT 12
+ #define LIGHT_DATA_DEFAULT \
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   1,   0,   2,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       1,   1,   2,   2,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       2,   1,   4,   3,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       3,   1,   5,   6,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       4,   1,   6,   2,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       5,   1,   8,   1,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+       6,   1,  10,   1,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       7,   1,  12,   1,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+       8,   1,   6,   4,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+       9,   1,   8,   3,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      10,   1,  10,   3,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      11,   1,  12,   3,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* K4    */
 
-//LED order list on haute 42 t16
-//left
-//down
-//right
-//up (thumb)
-//b3 
-//b4
-//r1
-//l1
-//b1
-//b2
-//r2
-//l2
-//m1 (extra button 1)
-//l3
-//r3
-//m2 (extra button 2)
-
-#define LIGHT_DATA_NAME_DEFAULT "Haute42|COSMOX T12"
-#define LIGHT_DATA_SIZE_DEFAULT 12 //number of sets in the below data
-#define LIGHT_DATA_DEFAULT \
-0, 1, 0, 2, 5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-1, 1, 2, 2, 3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-2, 1, 4, 3, 4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-3, 1, 5, 7, 2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-4, 1, 6, 2, 10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-5, 1, 8, 1, 11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-6, 1, 10, 1, 12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-7, 1, 12, 1, 13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-8, 1, 6, 4, 6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-9, 1, 8, 3, 7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-10, 1, 10, 3, 8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-11, 1, 12, 3, 9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO
-
-// Keyboard Host enabled by default
-#define KEYBOARD_HOST_ENABLED 1
- 
-#define BOARD_LED_ENABLED 1
-#define BOARD_LED_TYPE ON_BOARD_LED_MODE_MODE_INDICATOR
- 
 #define DEFAULT_SPLASH \
  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, \
