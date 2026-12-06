@@ -931,15 +931,15 @@ public:
 private:
     void scan(bool applyActions);
     void selectChannel(uint8_t mux, uint8_t channel);
-    uint16_t emaSmoothing(uint16_t value, uint16_t previous);
+    uint16_t emaSmoothing(uint16_t value, uint32_t & state);
     int muxTotal;
     int selectPins;
     Pin_t muxPinArray[HETRIGGER_MUX_COUNT];
     Pin_t selectPinArray[HETRIGGER_MUX_COUNT][4]; // Select pins indexed by [mux][selectBit]
 
-    uint16_t emaSmoothingReads[32];
+    uint32_t emaSmoothingState[32]; // filtered ADC value with 8 fractional bits
     HERapidTriggerState triggerState[32];
-    float emaSmoothingFactor;
+    uint32_t emaSmoothingAlphaQ8; // smoothing factor / 100 as a fixed-point fraction (x256)
 
     // Used during processing
     uint32_t mux;
