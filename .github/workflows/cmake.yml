@@ -23,6 +23,7 @@ on:
           - PicoW
           - Pico2
           - BentoBox
+          - OMNIFightCardv1
           - FlatboxRev4
           - FlatboxRev5
           - FlatboxRev5RGB
