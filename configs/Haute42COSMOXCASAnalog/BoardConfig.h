@@ -87,7 +87,6 @@
  #define LED_BRIGHTNESS_MAXIMUM 200
  #define LEDS_BRIGHTNESS 5
  #define LED_FORMAT LED_FORMAT_GRB
- #define LEDS_PER_PIXEL 1
  
  #define ANALOG_INPUT_ENABLED        1
  #define ANALOG_ADC_1_VRX            26
