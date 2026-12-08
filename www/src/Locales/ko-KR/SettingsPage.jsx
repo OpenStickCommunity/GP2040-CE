@@ -17,7 +17,6 @@ export default {
 		keyboard: '키보드',
 		ps4: 'PS4',
 		ps5: 'PS5',
-		p5general: 'P5General',
 		neogeo: 'NEOGEO 미니',
 		mdmini: '세가 메가드라이브 미니',
 		pcemini: 'PC 엔진 미니',
@@ -234,8 +233,6 @@ export default {
 		'<span>정보:</span> USB 주변장치를 활성화 하고 PS5 호환 USB 장치가 연결되어있는지 확인하십시오.',
 	'xbone-mode-text':
 		'<span>정보:</span> Xbox One 모드에서는 USB 장치에 인증을 위한 USB 동글 연결이 필요합니다.',
-	'p5general-mode-text':
-		'<span>정보:</span> PS5 일반 모드에서 인증하려면 USB 호스트 연결과 <span>P5General</span>동글이 필요합니다.',
 	'xinput-mode-text':
 		'<span>정보:</span> Xinput은 동글 없이 Xbox360에서 사용가능합니다. 외부 동글을 이용해 인증하려는 경우에만 USB인증을 선택해주세요.',
 	'hotkey-settings-label': '핫키 설정',

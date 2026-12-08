@@ -16,7 +16,6 @@ export default {
 		keyboard: '键盘',
 		ps4: 'PS4',
 		ps5: 'PS5',
-		p5general: 'P5General',
 		neogeo: 'NEOGEO mini',
 		mdmini: 'Sega Genesis/MegaDrive Mini',
 		pcemini: 'PC Engine/TurboGrafx-16 Mini',
@@ -82,8 +81,6 @@ export default {
 		'<span>提示：</span> 请确保已启用 USB 外设，并已插入兼容 PS5 的 USB 设备。',
 	'xbone-mode-text':
 		'<span>提示：</span> Xbox One 模式需要 USB 主机连接及对应的引导器 (Dongle) 才能完成验证。',
-	'p5general-mode-text':
-		'<span>提示：</span> 在 PS5 通用模式下，需要 USB 主机连接和 <span>P5General</span> 插件才能正常验证。',
 	'xinput-mode-text':
 		'<span>提示：</span> XInput 模式可在零售版 Xbox 360 主机上直接使用。仅在需要使用外部引导器进行验证时才选择 USB。',
 	'hotkey-settings-label': '快捷键设置',
