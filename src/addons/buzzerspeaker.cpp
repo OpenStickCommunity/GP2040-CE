@@ -51,9 +51,6 @@ void BuzzerSpeakerAddon::playIntro() {
 
 	bool isConfigMode = DriverManager::getInstance().isConfigMode();
 
-    stdio_init_all();
-    printf("%d - %d\n", isConfigMode, get_usb_mounted());
-
 	if (isConfigMode) {
 		play(&configModeSong);
 	} else {
