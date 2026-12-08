@@ -6,7 +6,7 @@
 #include "drivers/switch2pro/Switch2ProDriver.h"
 #include "storagemanager.h"
 #include "mbedtls/aes.h"
-#include "pico/rand.h"
+#include "drivers/shared/switchidentity.h"
 
 #include <string.h>
 
@@ -442,19 +442,24 @@ static void loadIdentity() {
     memcpy(factoryData, switch2pro_factory_data, sizeof(factoryData));
     memcpy(chargingGripData, switch2pro_charging_grip_data, sizeof(chargingGripData));
 
+    const GamepadOptions & options = Storage::getInstance().getGamepadOptions();
+
+    uint8_t identityBytes[SWITCH2_PRO_BT_RANDOM_BYTES + sizeof(deviceKey) + SWITCH2_PRO_FACTORY_SERIAL_COUNT];
+    getSwitchIdentityBytes(SWITCH_IDENTITY_DOMAIN_SWITCH2 + options.switch2ProIdentity, identityBytes, sizeof(identityBytes));
+    const uint8_t * nextIdentityByte = identityBytes;
+
     memcpy(btAddressReversed, switch2pro_bt_address_reversed, sizeof(btAddressReversed));
     for (int i = 0; i < SWITCH2_PRO_BT_RANDOM_BYTES; i++)
-        btAddressReversed[i] = get_rand_32() & 0xFF;
+        btAddressReversed[i] = *nextIdentityByte++;
     memcpy(deviceInfo, switch2pro_device_info, sizeof(deviceInfo));
     memcpy(&deviceInfo[SWITCH2_PRO_DEVICE_INFO_BT_OFFSET], btAddressReversed, sizeof(btAddressReversed));
     for (size_t i = 0; i < sizeof(deviceKey); i++)
-        deviceKey[i] = get_rand_32() & 0xFF;
+        deviceKey[i] = *nextIdentityByte++;
     for (int i = 0; i < SWITCH2_PRO_FACTORY_SERIAL_COUNT; i++)
-        factoryData[SWITCH2_PRO_FACTORY_SERIAL_DIGITS + i] = '0' + (get_rand_32() % 10);
+        factoryData[SWITCH2_PRO_FACTORY_SERIAL_DIGITS + i] = '0' + (*nextIdentityByte++ % 10);
     productString = switch2pro_strings[SWITCH2_PRO_STRING_PRODUCT];
     firmwareType = SWITCH2_FW_TYPE_PRO;
 
-    const GamepadOptions & options = Storage::getInstance().getGamepadOptions();
     if (options.switch2ProIdentity == SWITCH2_PRO_IDENTITY_GAMECUBE) {
         setProductId(&deviceDescriptor[SWITCH2_PRO_DEVICE_PID_OFFSET], SWITCH2_GAMECUBE_PRODUCT_ID);
         setProductId(&factoryData[SWITCH2_PRO_FACTORY_PID_OFFSET], SWITCH2_GAMECUBE_PRODUCT_ID);
@@ -484,6 +489,11 @@ static void loadIdentity() {
             colors[2] = left ? 0xB19FFB : 0x90EE90;
         } else if (options.switch2ProJoyCon2ColorPreset == SWITCH2_PRO_JOYCON2_COLOR_BLUE_YELLOW) {
             colors[2] = left ? 0x2B4CFF : 0xFFF066;
+        } else if (options.switch2ProJoyCon2ColorPreset == SWITCH2_PRO_JOYCON2_COLOR_LEGENDARY) {
+            colors[0] = left ? 0x34A049 : 0x92DD9E;
+            colors[1] = 0x264623;
+            colors[2] = 0xFCFF7D;
+            colors[3] = 0x364933;
         } else if (options.switch2ProJoyCon2ColorPreset == SWITCH2_PRO_JOYCON2_COLOR_GP2040) {
             colors[2] = left ? 0xEC008C : 0x00FF00;
         } else if (options.switch2ProJoyCon2ColorPreset == SWITCH2_PRO_JOYCON2_COLOR_CUSTOM) {
@@ -503,6 +513,8 @@ static void loadIdentity() {
     }
 
     uint32_t body, buttons, highlight, grip;
+    uint32_t leftShoulder = 0, rightShoulder = 0, stick = 0, leftRing = 0, rightRing = 0;
+    bool extended = false;
     switch (options.switch2ProColorPreset) {
         case SWITCH2_PRO_COLOR_GP2040:
             body = 0x1B1B1D;
@@ -510,11 +522,29 @@ static void loadIdentity() {
             highlight = 0x00FF00;
             grip = 0xEC008C;
             break;
+        case SWITCH2_PRO_COLOR_LEGENDARY:
+            body = 0x2B3631;
+            buttons = 0xA0A0A0;
+            highlight = 0xF2EB5E;
+            grip = 0x34A049;
+            leftShoulder = 0xF2EB5E;
+            rightShoulder = 0xF2EB5E;
+            stick = 0x2B3631;
+            leftRing = 0x34A049;
+            rightRing = 0xF2EB5E;
+            extended = true;
+            break;
         case SWITCH2_PRO_COLOR_CUSTOM:
             body = options.switch2ProBodyColor;
             buttons = options.switch2ProButtonsColor;
             highlight = options.switch2ProHighlightColor;
             grip = options.switch2ProGripColor;
+            leftShoulder = options.switch2ProLeftShoulderColor;
+            rightShoulder = options.switch2ProRightShoulderColor;
+            stick = options.switch2ProStickColor;
+            leftRing = options.switch2ProLeftRingColor;
+            rightRing = options.switch2ProRightRingColor;
+            extended = true;
             break;
         default:
             return;
@@ -523,6 +553,15 @@ static void loadIdentity() {
     setFactoryColor(SWITCH2_PRO_FACTORY_BUTTONS_COLOR, buttons);
     setFactoryColor(SWITCH2_PRO_FACTORY_HIGHLIGHT_COLOR, highlight);
     setFactoryColor(SWITCH2_PRO_FACTORY_GRIP_COLOR, grip);
+    if (extended) {
+        // A last variant byte of 2 makes the console use the separate shoulder, stick and ring colours.
+        factoryData[SWITCH2_PRO_FACTORY_VARIANT_OFFSET + 2] = 0x02;
+        setFactoryColor(SWITCH2_PRO_FACTORY_LEFT_SHOULDER_COLOR, leftShoulder);
+        setFactoryColor(SWITCH2_PRO_FACTORY_RIGHT_SHOULDER_COLOR, rightShoulder);
+        setFactoryColor(SWITCH2_PRO_FACTORY_STICK_COLOR, stick);
+        setFactoryColor(SWITCH2_PRO_FACTORY_LEFT_RING_COLOR, leftRing);
+        setFactoryColor(SWITCH2_PRO_FACTORY_RIGHT_RING_COLOR, rightRing);
+    }
 }
 
 void Switch2ProDriver::initialize() {

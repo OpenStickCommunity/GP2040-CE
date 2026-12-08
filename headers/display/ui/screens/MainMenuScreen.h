@@ -6,33 +6,17 @@
 #include "enums.pb.h"
 #include "animationstation.h"
 #include "eventmanager.h"
-
-#define INPUT_MODE_XINPUT_NAME "XInput"
-#define INPUT_MODE_SWITCH_NAME "Nintendo Switch"
-#define INPUT_MODE_PS3_NAME "PS3"
-#define INPUT_MODE_KEYBOARD_NAME "Keyboard"
-#define INPUT_MODE_PS4_NAME "PS4"
-#define INPUT_MODE_XBONE_NAME "Xbox One"
-#define INPUT_MODE_MDMINI_NAME "Sega Genesis Mini"
-#define INPUT_MODE_NEOGEO_NAME "NEOGEO mini"
-#define INPUT_MODE_PCEMINI_NAME "PC Engine Mini"
-#define INPUT_MODE_EGRET_NAME "EGRET II mini"
-#define INPUT_MODE_ASTRO_NAME "ASTROCITY Mini"
-#define INPUT_MODE_PSCLASSIC_NAME "Playstation Classic"
-#define INPUT_MODE_XBOXORIGINAL_NAME "Original Xbox"
-#define INPUT_MODE_PS5_NAME "PS5"
-#define INPUT_MODE_GENERIC_NAME "Generic HID"
-#define INPUT_MODE_P5GENERAL_NAME "P5 General"
-#define INPUT_MODE_SWITCH_PRO_NAME "Nintendo Switch Pro"
-#define INPUT_MODE_SINPUT_NAME "SInput"
-#define INPUT_MODE_SWITCH2_PRO_NAME "Nintendo Switch 2 Pro"
-#define INPUT_MODE_CONFIG_NAME "Web Config"
+#include "inputmodes.h"
 
 #define SOCD_MODE_UP_PRIORITY_NAME "Up Priority"
 #define SOCD_MODE_NEUTRAL_NAME "Neutral"
 #define SOCD_MODE_SECOND_INPUT_PRIORITY_NAME "Last Win"
 #define SOCD_MODE_FIRST_INPUT_PRIORITY_NAME "First Win"
 #define SOCD_MODE_BYPASS_NAME "Off"
+#define SOCD_MODE_ADVANCED_1_NAME "SOCD-1"
+#define SOCD_MODE_ADVANCED_2_NAME "SOCD-2"
+#define SOCD_MODE_ADVANCED_3_NAME "SOCD-3"
+#define SOCD_MODE_ADVANCED_4_NAME "SOCD-4"
 
 #define DPAD_MODE_DIGITAL_NAME "D-Pad"
 #define DPAD_MODE_LEFT_ANALOG_NAME "Left Analog"
@@ -40,8 +24,16 @@
 
 #define MAIN_MENU_NAME "GP2040-CE Mini Menu"
 
+struct PendingToggle {
+    bool* target = nullptr;
+    bool prev = false;
+    bool update = false;
+    bool rebootOnChange = false;
+};
+
 class MainMenuScreen : public GPScreen {
     public:
+        static const uint8_t INPUT_MODE_GROUP_COUNT = 5;
         MainMenuScreen() {}
         MainMenuScreen(GPGFX* renderer) { setRenderer(renderer); }
         virtual ~MainMenuScreen() {}
@@ -67,11 +59,12 @@ class MainMenuScreen : public GPScreen {
         void selectProfile();
         int32_t currentProfile();
 
-        void selectFocusMode();
-        int32_t currentFocusMode();
+        void selectToggle(PendingToggle* toggle);
 
-        void selectTurboMode();
-        int32_t currentTurboMode();
+        void selectTurboSpeed();
+        int32_t currentTurboSpeed();
+
+        void rebootTo(System::BootMode mode);
 
         void updateMenuNavigation(GpioAction action);
         void updateEventMenuNavigation(GpioAction action);
@@ -84,7 +77,14 @@ class MainMenuScreen : public GPScreen {
         bool isPressed = false;
         uint32_t checkDebounce = 0;
         std::vector<MenuEntry>* currentMenu = nullptr;
-        std::vector<MenuEntry>* previousMenu = nullptr;
+        struct MenuFrame {
+            std::vector<MenuEntry>* menu;
+            std::string title;
+            uint16_t index;
+        };
+        std::vector<MenuFrame> menuStack;
+        std::string currentTitle = MAIN_MENU_NAME;
+        void showMenu(std::vector<MenuEntry>* menu, const std::string& title, uint16_t index);
         uint16_t prevButtonState = 0;
         uint8_t prevDpadState = 0;
         Mask_t prevValues = 0;
@@ -113,20 +113,37 @@ class MainMenuScreen : public GPScreen {
         bool changeRequiresReboot = false;
         bool changeRequiresSave = false;
 
-        #define INPUT_MODE_ENTRIES(name, value) {name##_NAME, value},
+        #define PP_CAT(a, b)  PP_CAT_(a, b)
+        #define PP_CAT_(a, b) a##b
+        #define PP_PROBE ~, 1
+        #define PP_CHECK_N(x, n, ...) n
+        #define PP_CHECK(...) PP_CHECK_N(__VA_ARGS__, 0, )
+
+        // define any Input Mode entries to be excluded
+        #define INPUT_MODE_EXCLUDE_INPUT_MODE_CONFIG PP_PROBE
+
+        #define INPUT_MODE_IS_EXCLUDED(name) PP_CHECK(INPUT_MODE_EXCLUDE_##name)
+
+        #define INPUT_MODE_ENTRY_0(name, value) {inputModeName(name), value},
+        #define INPUT_MODE_ENTRY_1(name, value)   /* excluded */
+
+        #define INPUT_MODE_ENTRIES(name, value) PP_CAT(INPUT_MODE_ENTRY_, INPUT_MODE_IS_EXCLUDED(name))(name, value)
         #define DPAD_MODE_ENTRIES(name, value)  {name##_NAME, NULL, nullptr, std::bind(&MainMenuScreen::currentDpadMode,  this), std::bind(&MainMenuScreen::selectDPadMode,  this), value},
         #define SOCD_MODE_ENTRIES(name, value)  {name##_NAME, NULL, nullptr, [this] { return currentSOCDMode(); }, [this] { selectSOCDMode(); }, value},
 
-        std::vector<MenuEntry> inputModeMenu = [this] {
-            static const struct InputModeEntry { const char* label; int32_t value; } entries[] = {
-                InputMode_VALUELIST(INPUT_MODE_ENTRIES)
-            };
-            std::vector<MenuEntry> menu;
-            menu.reserve(sizeof(entries) / sizeof(entries[0]));
-            for (const InputModeEntry& entry : entries)
-                menu.push_back({entry.label, NULL, nullptr, std::bind(&MainMenuScreen::currentInputMode, this), std::bind(&MainMenuScreen::selectInputMode, this), entry.value});
-            return menu;
-        }();
+        std::vector<MenuEntry> inputModeMenu = {};
+        std::vector<MenuEntry> inputModeGroupMenus[INPUT_MODE_GROUP_COUNT];
+        int32_t currentInputModeGroup();
+        void buildInputModeMenus();
+
+        std::vector<MenuEntry> switchProTypeMenu = {};
+        SwitchProControllerType prevSwitchProType{};
+        SwitchProControllerType updateSwitchProType{};
+        std::vector<MenuEntry> switch2ProIdentityMenu = {};
+        Switch2ProIdentity prevSwitch2ProIdentity{};
+        Switch2ProIdentity updateSwitch2ProIdentity{};
+        void selectSwitchProType();
+        void selectSwitch2ProIdentity();
         InputMode prevInputMode{};
         InputMode updateInputMode{};
 
@@ -136,9 +153,7 @@ class MainMenuScreen : public GPScreen {
         DpadMode prevDpadMode{};
         DpadMode updateDpadMode{};
 
-        std::vector<MenuEntry> socdModeMenu = [this] { return std::vector<MenuEntry>{
-            SOCDMode_VALUELIST(SOCD_MODE_ENTRIES)
-        }; }();
+        std::vector<MenuEntry> socdModeMenu = {};
         SOCDMode prevSocdMode{};
         SOCDMode updateSocdMode{};
 
@@ -146,34 +161,52 @@ class MainMenuScreen : public GPScreen {
         uint8_t prevProfile{};
         uint8_t updateProfile{};
 
-        std::vector<MenuEntry> focusModeMenu = [this] { return std::vector<MenuEntry>{
-            {"Off",        NULL, nullptr,        std::bind(&MainMenuScreen::currentFocusMode, this), std::bind(&MainMenuScreen::selectFocusMode, this), 0},
-            {"On",         NULL, nullptr,        std::bind(&MainMenuScreen::currentFocusMode, this), std::bind(&MainMenuScreen::selectFocusMode, this), 1},
-        }; }();
-        bool prevFocus = false;
-        bool updateFocus = false;
+        PendingToggle focusToggle;
+        PendingToggle turboToggle;
+        PendingToggle fourWayToggle;
+        PendingToggle ddiFourWayToggle;
+        PendingToggle invertXToggle;
+        PendingToggle invertYToggle;
+        static const uint8_t STATUS_BAR_ITEM_COUNT = 6;
+        static const uint8_t MENU_MACRO_LIMIT = 6;
+        PendingToggle statusBarToggles[STATUS_BAR_ITEM_COUNT];
+        PendingToggle macroToggles[MENU_MACRO_LIMIT];
+        std::vector<PendingToggle*> toggles;
+        void setupToggle(PendingToggle& toggle, bool* target, bool rebootOnChange);
+        std::vector<MenuEntry> makeToggleMenu(PendingToggle* toggle);
+        MenuEntry makeCheckEntry(const std::string& label, PendingToggle* toggle);
+        void flipToggle(PendingToggle* toggle);
+        std::vector<MenuEntry> statusBarMenu = {};
+        std::vector<MenuEntry> macrosMenu = {};
 
-        std::vector<MenuEntry> turboModeMenu = [this] { return std::vector<MenuEntry>{
-            {"Off",        NULL, nullptr,        std::bind(&MainMenuScreen::currentTurboMode, this), std::bind(&MainMenuScreen::selectTurboMode, this), 0},
-            {"On",         NULL, nullptr,        std::bind(&MainMenuScreen::currentTurboMode, this), std::bind(&MainMenuScreen::selectTurboMode, this), 1},
-        }; }();
-        bool prevTurbo = false;
-        bool updateTurbo = false;
+        std::vector<MenuEntry> screensaverMenu = {};
+        uint32_t prevSaverTimeout = 0;
+        uint32_t updateSaverTimeout = 0;
+        void selectSaverTimeout();
+        int32_t currentSaverTimeout();
+
+        std::vector<MenuEntry> focusModeMenu = {};
+        std::vector<MenuEntry> turboModeMenu = {};
+        std::vector<MenuEntry> fourWayMenu = {};
+        std::vector<MenuEntry> ddiFourWayMenu = {};
+        std::vector<MenuEntry> invertXMenu = {};
+        std::vector<MenuEntry> invertYMenu = {};
+
+        std::vector<MenuEntry> turboSpeedMenu = {};
+        uint32_t prevTurboSpeed = 0;
+        uint32_t updateTurboSpeed = 0;
+
+        std::vector<MenuEntry> rebootMenu = {};
+        std::vector<MenuEntry> invertMenu = {};
+        std::vector<MenuEntry> turboMenu = {};
 
         std::vector<MenuEntry> saveMenu = [this] { return std::vector<MenuEntry>{
             {"Save & Exit",NULL, nullptr,        std::bind(&MainMenuScreen::modeValue, this), std::bind(&MainMenuScreen::saveAndExit, this), 1},
             {"Exit",       NULL, nullptr,        std::bind(&MainMenuScreen::modeValue, this), std::bind(&MainMenuScreen::exitOnly, this), 0},
         }; }();
         
-        std::vector<MenuEntry> mainMenu = [this] { return std::vector<MenuEntry>{
-            {"Input Mode", NULL, &inputModeMenu, [this] { return modeValue(); }, [this] { testMenu(); }},
-            {"D-Pad Mode", NULL, &dpadModeMenu,  [this] { return modeValue(); }, [this] { testMenu(); }},
-            {"SOCD Mode",  NULL, &socdModeMenu,  [this] { return modeValue(); }, [this] { testMenu(); }},
-            {"Profile",    NULL, &profilesMenu,  [this] { return modeValue(); }, [this] { testMenu(); }},
-            /*{"Focus Mode", NULL, &focusModeMenu, [this] { return modeValue(); }, [this] { testMenu(); }},*/
-            {"Turbo",      NULL, &turboModeMenu, [this] { return modeValue(); }, [this] { testMenu(); }},
-            {"Exit",       NULL, &saveMenu,      [this] { return modeValue(); }, [this] { testMenu(); }},
-        }; }();
+        std::vector<MenuEntry> mainMenu = {};
+        void addSubmenu(const char* label, std::vector<MenuEntry>* submenu);
 
         
 };

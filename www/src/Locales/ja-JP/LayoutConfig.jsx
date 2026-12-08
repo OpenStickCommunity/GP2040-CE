@@ -27,7 +27,6 @@ export default {
 			BUTTON_LAYOUT_GITADORA_FRET_A: 'ギタドラ フレット',
 			BUTTON_LAYOUT_GITADORA_STRUM_A: 'ギタドラ ストラム',
 			BUTTON_LAYOUT_BOARD_DEFINED_A: 'ボード標準',
-			BUTTON_LAYOUT_CUSTOMA: 'カスタム',
 			BUTTON_LAYOUT_6GAWD_A: '6GAWD (左側)',
 			BUTTON_LAYOUT_6GAWD_ALLBUTTON_A: '6GAWD All Button (左側)',
 			BUTTON_LAYOUT_6GAWD_ALLBUTTONPLUS_A: '6GAWD All Button Pinky (左側)',
@@ -39,6 +38,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_A: 'ボード専用設定５',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A: 'ボード専用設定６',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A: 'ボード専用設定７',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_A: 'カスタム',
 		},
 		right: {
 			BUTTON_LAYOUT_ARCADE: 'アーケード',
@@ -72,7 +72,6 @@ export default {
 			BUTTON_LAYOUT_GITADORA_FRET_B: 'ギタドラ フレット',
 			BUTTON_LAYOUT_GITADORA_STRUM_B: 'ギタドラ ストラム',
 			BUTTON_LAYOUT_BOARD_DEFINED_B: 'ボード標準',
-			BUTTON_LAYOUT_CUSTOMB: 'カスタム',
 			BUTTON_LAYOUT_6GAWD_B: '6GAWD (右側)',
 			BUTTON_LAYOUT_6GAWD_ALLBUTTON_B: '6GAWD All Button (右側)',
 			BUTTON_LAYOUT_6GAWD_ALLBUTTONPLUS_B: '6GAWD All Button Pinky (右側)',
@@ -84,6 +83,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_B: 'ボード専用設定５',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_B: 'ボード専用設定６',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B: 'ボード専用設定７',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_B: 'カスタム',
 		},
 	},
 };

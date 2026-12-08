@@ -2,6 +2,7 @@
 #include "buttonlayouts.h"
 #include "drivermanager.h"
 #include "drivers/ps4/PS4Driver.h"
+#include "drivers/ps5/PS5ModeDriver.h"
 #include "drivers/xbone/XBOneDriver.h"
 #include "drivers/xinput/XInputDriver.h"
 
@@ -40,9 +41,8 @@ void ButtonLayoutScreen::init() {
 
     prevLayoutLeft = Storage::getInstance().getDisplayOptions().buttonLayout;
     prevLayoutRight = Storage::getInstance().getDisplayOptions().buttonLayoutRight;
-    prevLeftOptions = Storage::getInstance().getDisplayOptions().buttonLayoutCustomOptions.paramsLeft;
-    prevRightOptions = Storage::getInstance().getDisplayOptions().buttonLayoutCustomOptions.paramsRight;
     prevOrientation = Storage::getInstance().getDisplayOptions().buttonLayoutOrientation;
+    prevCustomLayoutHash = getCustomLayoutHash();
 
     // Any extra profile enabled? Display banner
     ProfileOptions & profileOptions = Storage::getInstance().getProfileOptions();
@@ -273,13 +273,22 @@ void ButtonLayoutScreen::generateHeader() {
     }
 
     if (showSocdMode) {
-        switch (Gamepad::resolveSOCDMode(options))
+        switch (gamepad->getActiveSOCDMode())
         {
             case SOCD_MODE_NEUTRAL:               statusBar += " SOCD-N"; break;
             case SOCD_MODE_UP_PRIORITY:           statusBar += " SOCD-U"; break;
             case SOCD_MODE_SECOND_INPUT_PRIORITY: statusBar += " SOCD-L"; break;
             case SOCD_MODE_FIRST_INPUT_PRIORITY:  statusBar += " SOCD-F"; break;
             case SOCD_MODE_BYPASS:                statusBar += " SOCD-X"; break;
+            case SOCD_MODE_ADVANCED_1:
+            case SOCD_MODE_ADVANCED_2:
+            case SOCD_MODE_ADVANCED_3:
+            case SOCD_MODE_ADVANCED_4: {
+                const uint8_t slotIndex = gamepad->getActiveSOCDMode() - SOCD_MODE_ADVANCED_1;
+                const char* slotName = options.advancedSOCDSlots[slotIndex].name;
+                statusBar += slotName[0] != '\0' ? " " + std::string(slotName) : " SOCD-" + std::to_string(slotIndex + 1);
+                break;
+            }
         }
     }
 
@@ -322,7 +331,7 @@ GPLever* ButtonLayoutScreen::addLever(uint16_t startX, uint16_t startY, uint16_t
     return (GPLever*)addElement(lever);
 }
 
-GPButton* ButtonLayoutScreen::addButton(uint16_t startX, uint16_t startY, uint16_t sizeX, uint16_t sizeY, uint16_t strokeColor, uint16_t fillColor, int16_t inputMask) {
+GPButton* ButtonLayoutScreen::addButton(uint16_t startX, uint16_t startY, uint16_t sizeX, uint16_t sizeY, uint16_t strokeColor, uint16_t fillColor, int32_t inputMask) {
     GPButton* button = new GPButton();
     button->setRenderer(getRenderer());
     button->setPosition(startX, startY);
@@ -489,13 +498,22 @@ void ButtonLayoutScreen::processInputHistory() {
 
 bool ButtonLayoutScreen::compareCustomLayouts()
 {
-    ButtonLayoutParamsLeft leftOptions = Storage::getInstance().getDisplayOptions().buttonLayoutCustomOptions.paramsLeft;
-    ButtonLayoutParamsRight rightOptions = Storage::getInstance().getDisplayOptions().buttonLayoutCustomOptions.paramsRight;
+    return prevCustomLayoutHash != getCustomLayoutHash();
+}
 
-    bool leftChanged = ((leftOptions.layout != prevLeftOptions.layout) || (leftOptions.common.startX != prevLeftOptions.common.startX) || (leftOptions.common.startY != prevLeftOptions.common.startY) || (leftOptions.common.buttonPadding != prevLeftOptions.common.buttonPadding) || (leftOptions.common.buttonRadius != prevLeftOptions.common.buttonRadius));
-    bool rightChanged = ((rightOptions.layout != prevRightOptions.layout) || (rightOptions.common.startX != prevRightOptions.common.startX) || (rightOptions.common.startY != prevRightOptions.common.startY) || (rightOptions.common.buttonPadding != prevRightOptions.common.buttonPadding) || (rightOptions.common.buttonRadius != prevRightOptions.common.buttonRadius));
-    
-    return (leftChanged || rightChanged);
+uint32_t ButtonLayoutScreen::getCustomLayoutHash()
+{
+    const DisplayOptions& options = Storage::getInstance().getDisplayOptions();
+    uint32_t hash = 2166136261u;
+    auto addBytes = [&hash](const uint8_t* bytes, size_t size) {
+        for (size_t i = 0; i < size; i++) {
+            hash = (hash ^ bytes[i]) * 16777619u;
+        }
+    };
+    addBytes(options.customLayoutA.bytes, options.customLayoutA.size);
+    hash = (hash ^ options.customLayoutA.size) * 16777619u;
+    addBytes(options.customLayoutB.bytes, options.customLayoutB.size);
+    return hash;
 }
 
 bool ButtonLayoutScreen::pressedUp()

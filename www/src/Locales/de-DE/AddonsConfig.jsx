@@ -36,10 +36,6 @@ export default {
 	'turbo-shmup-button-2-label': 'Charge Taste 2 Pin',
 	'turbo-shmup-button-3-label': 'Charge Taste 3 Pin',
 	'turbo-shmup-button-4-label': 'Charge Taste 4 Pin',
-	'turbo-shmup-button-mask-1-label': 'Charge Taste 1 Zuweisung',
-	'turbo-shmup-button-mask-2-label': 'Charge Taste 2 Zuweisung',
-	'turbo-shmup-button-mask-3-label': 'Charge Taste 3 Zuweisung',
-	'turbo-shmup-button-mask-4-label': 'Charge Taste 4 Zuweisung',
 	'turbo-shmup-mix-mode-label': 'Simultaner Prioritätsmodus',
 	'joystick-selection-slider-pin-one-label': 'Schieberegler Pin Eins',
 	'joystick-selection-slider-pin-two-label': 'Schieberegler Pin Zwei',
@@ -78,12 +74,6 @@ export default {
 	'player-number-sub-header-text':
 		'Aktivieren Sie diese Option nur, wenn Sie mehrere GP2040-ce Geräte mit aktivierter Spieler-Nummer verbinden',
 	'player-number-label': 'Spieler-Nummer',
-	'socd-cleaning-mode-selection-slider-header-text':
-		'SOCD Säuberungsmodus Auswahl-Schieberegler',
-	'socd-cleaning-mode-selection-slider-sub-header-text':
-		"Hinweis: PS4, PS3 und Nintendo Switch modi unterstützen nicht die SOCD-Säuberung auf 'Aus' und verwenden standardmäßig den neutralen SOCD-Säuberungsmodus",
-	'socd-cleaning-mode-selection-slider-mode-default-label':
-		'SOCD Schieberegler Modus Standard',
 	'profile-slider-header-text': 'Profilauswahl-Schieberegler',
 	'profile-slider-sub-header-text':
 		'Hinweis: GPIO-Pins für die Positionen des Profilschiebereglers werden auf der Seite Pin-Zuordnung konfiguriert.',

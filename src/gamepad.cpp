@@ -16,12 +16,14 @@
 #include "storagemanager.h"
 #include "system.h"
 
+#include "addons/absolute_analog.h"
+
 // MUST BE DEFINED for mpgs
 uint32_t getMillis() {
 	return to_ms_since_boot(get_absolute_time());
 }
 
-uint64_t getMicro() {
+uint64_t __not_in_flash_func(getMicro)() {
 	return to_us_since_boot(get_absolute_time());
 }
 
@@ -35,6 +37,10 @@ void Gamepad::setup()
 {
 	// Configure pin mapping
 	GpioMappingInfo* pinMappings = Storage::getInstance().getProfilePinMappings();
+
+	memset(socdModePinMasks, 0, sizeof(socdModePinMasks));
+	updateStoredSOCDMode();
+	activeSOCDMode = resolvedStoredSOCDMode;
 
 	mapDpadUp       = new GamepadButtonMapping(GAMEPAD_MASK_UP);
 	mapDpadDown     = new GamepadButtonMapping(GAMEPAD_MASK_DOWN);
@@ -151,6 +157,15 @@ void Gamepad::setup()
 			case GpioAction::SUSTAIN_DP_MODE_DP:	mapButtonDP->pinMask |= Mask_t{1} << pin; break;
 			case GpioAction::SUSTAIN_DP_MODE_LS:	mapButtonLS->pinMask |= Mask_t{1} << pin; break;
 			case GpioAction::SUSTAIN_DP_MODE_RS:	mapButtonRS->pinMask |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_UP_PRIO:	socdModePinMasks[SOCD_MODE_UP_PRIORITY] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_NEUTRAL:	socdModePinMasks[SOCD_MODE_NEUTRAL] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_SECOND_WIN:	socdModePinMasks[SOCD_MODE_SECOND_INPUT_PRIORITY] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_FIRST_WIN:	socdModePinMasks[SOCD_MODE_FIRST_INPUT_PRIORITY] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_BYPASS:	socdModePinMasks[SOCD_MODE_BYPASS] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_ADVANCED_1:	socdModePinMasks[SOCD_MODE_ADVANCED_1] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_ADVANCED_2:	socdModePinMasks[SOCD_MODE_ADVANCED_2] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_ADVANCED_3:	socdModePinMasks[SOCD_MODE_ADVANCED_3] |= Mask_t{1} << pin; break;
+			case GpioAction::SUSTAIN_SOCD_MODE_ADVANCED_4:	socdModePinMasks[SOCD_MODE_ADVANCED_4] |= Mask_t{1} << pin; break;
 			case GpioAction::CUSTOM_BUTTON_COMBO:	assignCustomMappingToMaps(pinMappings[pin], pin); break;
 			case GpioAction::DIGITAL_DIRECTION_UP:	mapDigitalUp->pinMask |= Mask_t{1} << pin; break;
 			case GpioAction::DIGITAL_DIRECTION_DOWN:	mapDigitalDown->pinMask |= Mask_t{1} << pin; break;
@@ -170,6 +185,11 @@ void Gamepad::setup()
 		}
 	}
 
+	socdModeAnyPinMask = 0;
+	for (const Mask_t mask : socdModePinMasks) {
+		socdModeAnyPinMask |= mask;
+	}
+
 	// Define our hotkey array
 	hotkeys[0] = hotkeyOptions.hotkey01;
 	hotkeys[1] = hotkeyOptions.hotkey02;
@@ -187,6 +207,12 @@ void Gamepad::setup()
 	hotkeys[13] = hotkeyOptions.hotkey14;
 	hotkeys[14] = hotkeyOptions.hotkey15;
 	hotkeys[15] = hotkeyOptions.hotkey16;
+
+	commonHotkeyButtons = UINT32_MAX;
+	for (const HotkeyEntry &hotkey : hotkeys) {
+		if (hotkey.action != HOTKEY_NONE)
+			commonHotkeyButtons &= hotkey.buttonsMask;
+	}
 }
 
 /**
@@ -249,7 +275,7 @@ void Gamepad::reinit()
 	this->setup();
 }
 
-void Gamepad::process()
+void __not_in_flash_func(Gamepad::process)()
 {
 	// NOTE: Inverted X/Y-axis must run before SOCD and Dpad processing
 	if (options.invertXAxis) {
@@ -295,7 +321,7 @@ void Gamepad::process()
 	}
 
 	// clean up after yourself. nobody likes bad inputs.
-	state.dpad = runSOCDCleaner(resolveSOCDMode(options), state.dpad);
+	state.dpad = runConfiguredSOCDCleaner(state.dpad);
 
 	// since analog modes only care about the dpad mode inputs, set the dpad state to digital only dpad values
 	switch (activeDpadMode)
@@ -317,9 +343,12 @@ void Gamepad::process()
 	}
 }
 
-void Gamepad::read()
+void __not_in_flash_func(Gamepad::read)()
 {
-	Mask_t values = Storage::getInstance().GetGamepad()->debouncedGpio;
+	Mask_t values = debouncedGpio;
+	// Only Bank 0 pins participate in debouncing.
+	if constexpr (NUM_BANK0_GPIOS <= 32)
+		values = static_cast<uint32_t>(values);
 
 	// Get the midpoint value for the current mode
 	uint16_t joystickMid = GAMEPAD_JOYSTICK_MID;
@@ -327,11 +356,10 @@ void Gamepad::read()
 		joystickMid = DriverManager::getInstance().getDriver()->GetJoystickMidValue();
 	}
 
-	state.aux = 0
-		| (values & mapButtonFn->pinMask)   ? mapButtonFn->buttonMask : 0;
+	state.aux = (values != 0 && (values & mapButtonFn->pinMask)) ? mapButtonFn->buttonMask : 0;
 
-	state.dpad = 0
-		| ((values & mapDpadUp->pinMask)       ? mapDpadUp->buttonMask              : 0)
+	state.dpad = values == 0 ? 0 :
+		  ((values & mapDpadUp->pinMask)       ? mapDpadUp->buttonMask              : 0)
 		| ((values & mapDpadDown->pinMask)     ? mapDpadDown->buttonMask            : 0)
 		| ((values & mapDpadLeft->pinMask)     ? mapDpadLeft->buttonMask            : 0)
 		| ((values & mapDpadRight->pinMask)    ? mapDpadRight->buttonMask           : 0)
@@ -341,8 +369,8 @@ void Gamepad::read()
 		| ((values & mapDigitalRight->pinMask) ? (mapDigitalRight->buttonMask << 4) : 0)
 	;
 
-	state.buttons = 0
-		| ((values & mapButtonB1->pinMask)  ? mapButtonB1->buttonMask  : 0)
+	state.buttons = values == 0 ? 0 :
+		  ((values & mapButtonB1->pinMask)  ? mapButtonB1->buttonMask  : 0)
 		| ((values & mapButtonB2->pinMask)  ? mapButtonB2->buttonMask  : 0)
 		| ((values & mapButtonB3->pinMask)  ? mapButtonB3->buttonMask  : 0)
 		| ((values & mapButtonB4->pinMask)  ? mapButtonB4->buttonMask  : 0)
@@ -381,6 +409,17 @@ void Gamepad::read()
 	else if (values & mapButtonRS->pinMask)	activeDpadMode = DpadMode::DPAD_MODE_RIGHT_ANALOG;
 	else					activeDpadMode = options.dpadMode;
 
+	SOCDMode socdMode = resolvedStoredSOCDMode;
+	if (values & socdModeAnyPinMask) {
+		for (uint8_t mode = 0; mode <= SOCD_MODE_ADVANCED_4; mode++) {
+			if (values & socdModePinMasks[mode]) {
+				socdMode = resolveSOCDMode(options, (SOCDMode)mode);
+				break;
+			}
+		}
+	}
+	activeSOCDMode = socdMode;
+
 	map48WayModeToggle = (values & map48WayMode->pinMask);
 
 	if (values & mapAnalogLSXNeg->pinMask) {
@@ -417,9 +456,14 @@ void Gamepad::read()
 	state.rt = 0;
 }
 
-void Gamepad::hotkey() {
+void __not_in_flash_func(Gamepad::hotkey)() {
 	if (options.lockHotkeys)
 		return;
+
+	if (!pressedButton(commonHotkeyButtons)) {
+		lastAction = HOTKEY_NONE;
+		return;
+	}
 
 	// Look for a hot-key
 	bool hasHotkey = false;
@@ -455,6 +499,48 @@ void Gamepad::clearRumbleState() {
 	auxState.haptics.leftTrigger.intensity = 0;
 	auxState.haptics.rightTrigger.active = false;
 	auxState.haptics.rightTrigger.intensity = 0;
+}
+
+SOCDMode Gamepad::getStoredSOCDMode() const {
+	const GpioMappings& profile = Storage::getInstance().getActiveProfileMappings();
+	return profile.socdModeOverride ? profile.socdMode : options.socdMode;
+}
+
+void Gamepad::setSOCDMode(SOCDMode socdMode) {
+	GpioMappings& profile = Storage::getInstance().getActiveProfileMappings();
+	if (profile.socdModeOverride) {
+		profile.socdMode = socdMode;
+	} else {
+		options.socdMode = socdMode;
+	}
+	updateStoredSOCDMode();
+}
+
+void Gamepad::setInputMode(InputMode inputMode) {
+	options.inputMode = inputMode;
+	updateStoredSOCDMode();
+}
+
+void Gamepad::updateStoredSOCDMode() {
+	resolvedStoredSOCDMode = resolveSOCDMode(options, getStoredSOCDMode());
+}
+
+uint8_t Gamepad::runConfiguredSOCDCleaner(uint8_t dpad) {
+	const SOCDMode mode = activeSOCDMode;
+	if (!isAdvancedSOCDMode(mode)) {
+		return runSOCDCleaner(mode, dpad);
+	}
+
+	const uint8_t slotIndex = mode - SOCD_MODE_ADVANCED_1;
+	SOCDAxisMode upDownMode = options.advancedSOCDSlots[slotIndex].upDownMode;
+	SOCDAxisMode leftRightMode = options.advancedSOCDSlots[slotIndex].leftRightMode;
+
+	if (socdRequiresCleaning(options)) {
+		if (upDownMode == SOCD_AXIS_MODE_OFF) upDownMode = SOCD_AXIS_MODE_NEUTRAL;
+		if (leftRightMode == SOCD_AXIS_MODE_OFF) leftRightMode = SOCD_AXIS_MODE_NEUTRAL;
+	}
+
+	return runSOCDCleanerPerAxis(upDownMode, leftRightMode, dpad);
 }
 
 /**
@@ -546,31 +632,55 @@ void Gamepad::processHotkeyAction(GamepadHotkey action) {
 			break;
 		case HOTKEY_SOCD_UP_PRIORITY:
 			if (action != lastAction) {
-				options.socdMode = SOCD_MODE_UP_PRIORITY;
+				setSOCDMode(SOCD_MODE_UP_PRIORITY);
 				reqSave = true;
 			}
 			break;
 		case HOTKEY_SOCD_NEUTRAL:
 			if (action != lastAction) {
-				options.socdMode = SOCD_MODE_NEUTRAL;
+				setSOCDMode(SOCD_MODE_NEUTRAL);
 				reqSave = true;
 			}
 			break;
 		case HOTKEY_SOCD_LAST_INPUT:
 			if (action != lastAction) {
-				options.socdMode = SOCD_MODE_SECOND_INPUT_PRIORITY;
+				setSOCDMode(SOCD_MODE_SECOND_INPUT_PRIORITY);
 				reqSave = true;
 			}
 			break;
 		case HOTKEY_SOCD_FIRST_INPUT:
 			if (action != lastAction) {
-				options.socdMode = SOCD_MODE_FIRST_INPUT_PRIORITY;
+				setSOCDMode(SOCD_MODE_FIRST_INPUT_PRIORITY);
 				reqSave = true;
 			}
 			break;
 		case HOTKEY_SOCD_BYPASS:
 			if (action != lastAction) {
-				options.socdMode = SOCD_MODE_BYPASS;
+				setSOCDMode(SOCD_MODE_BYPASS);
+				reqSave = true;
+			}
+			break;
+		case HOTKEY_SOCD_ADVANCED_1:
+			if (action != lastAction) {
+				setSOCDMode(SOCD_MODE_ADVANCED_1);
+				reqSave = true;
+			}
+			break;
+		case HOTKEY_SOCD_ADVANCED_2:
+			if (action != lastAction) {
+				setSOCDMode(SOCD_MODE_ADVANCED_2);
+				reqSave = true;
+			}
+			break;
+		case HOTKEY_SOCD_ADVANCED_3:
+			if (action != lastAction) {
+				setSOCDMode(SOCD_MODE_ADVANCED_3);
+				reqSave = true;
+			}
+			break;
+		case HOTKEY_SOCD_ADVANCED_4:
+			if (action != lastAction) {
+				setSOCDMode(SOCD_MODE_ADVANCED_4);
 				reqSave = true;
 			}
 			break;
@@ -793,7 +903,34 @@ void Gamepad::processHotkeyAction(GamepadHotkey action) {
 		case HOTKEY_RS_RIGHT:
 			state.rx = GAMEPAD_JOYSTICK_MAX;
 			break;
-       
+		case HOTKEY_ABSOLUTE_ANALOG_1:
+			applyAbsoluteAnalogValue(state, 0);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_2:
+			applyAbsoluteAnalogValue(state, 1);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_3:
+			applyAbsoluteAnalogValue(state, 2);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_4:
+			applyAbsoluteAnalogValue(state, 3);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_5:
+			applyAbsoluteAnalogValue(state, 4);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_6:
+			applyAbsoluteAnalogValue(state, 5);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_7:
+			applyAbsoluteAnalogValue(state, 6);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_8:
+			applyAbsoluteAnalogValue(state, 7);
+			break;
+		case HOTKEY_ABSOLUTE_ANALOG_9:
+			applyAbsoluteAnalogValue(state, 8);
+			break;
+
 		default: // Unknown action
 			break;
 	}

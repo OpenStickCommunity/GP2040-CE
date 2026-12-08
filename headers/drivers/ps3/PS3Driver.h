@@ -26,9 +26,15 @@ public:
     virtual uint16_t GetJoystickMidValue();
     virtual USBListener * get_usb_auth_listener() { return nullptr; }
 private:
+    static bool ds3ControlTransfer(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request);
+    bool writeDs3FeatureReply(uint8_t reportId, uint8_t *reply) const;
+
     uint8_t last_report[CFG_TUD_ENDPOINT0_SIZE] = { };
+    uint32_t analogSchedulingProfile = UINT32_MAX;
+    bool analogSchedulingAllowed = false;
     PS3Report ps3Report;
     PS3ReportAlt ps3ReportAlt;
+    PS3WheelReport ps3WheelReport;
     PS3Features ps3Features;
     uint8_t lastFeatures[PS3_FEATURES_SIZE] = { };
     PS3BTInfo ps3BTInfo;

@@ -11,6 +11,7 @@
 #include "drivers/psclassic/PSClassicDriver.h"
 #include "drivers/ps3/PS3Driver.h"
 #include "drivers/ps4/PS4Driver.h"
+#include "drivers/ps5/PS5ModeDriver.h"
 #include "drivers/switch/SwitchDriver.h"
 #include "drivers/switchpro/SwitchProDriver.h"
 #include "drivers/switch2pro/Switch2ProDriver.h"
@@ -20,7 +21,6 @@
 #include "drivers/sinput/SInputDriver.h"
 
 #include "usbhostmanager.h"
-#include "storagemanager.h"
 
 void DriverManager::setup(InputMode mode) {
     switch (mode) {
@@ -57,8 +57,9 @@ void DriverManager::setup(InputMode mode) {
         case INPUT_MODE_PS4:
             driver = new PS4Driver(PS4_CONTROLLER);
             break;
+        case INPUT_MODE_P5GENERAL:
         case INPUT_MODE_PS5:
-            driver = new PS4Driver(PS4_ARCADESTICK);
+            driver = new PS5ModeDriver();
             break;
         case INPUT_MODE_SWITCH:
             driver = new SwitchDriver();
@@ -73,44 +74,7 @@ void DriverManager::setup(InputMode mode) {
             driver = new XInputDriver();
             break;
         case INPUT_MODE_SWITCH_PRO:
-            switch (Storage::getInstance().getGamepadOptions().switchProControllerType) {
-                case SWITCH_PRO_CONTROLLER_TYPE_SNES:
-                    driver = new SwitchProDriver(SWITCH_TYPE_SNES);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_SUPER_FAMICOM:
-                    driver = new SwitchProDriver(SWITCH_TYPE_SNES, SWITCH_REGION_JAPAN);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_N64:
-                    driver = new SwitchProDriver(SWITCH_TYPE_N64);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_GENESIS:
-                    driver = new SwitchProDriver(SWITCH_TYPE_GENESIS);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_MEGA_DRIVE:
-                    driver = new SwitchProDriver(SWITCH_TYPE_GENESIS, SWITCH_REGION_JAPAN);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_NES:
-                    driver = new SwitchProDriver(SWITCH_TYPE_NES_LEFT_JOYCON);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_FAMICOM_I:
-                    driver = new SwitchProDriver(SWITCH_TYPE_FAMICOM_LEFT_JOYCON);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_FAMICOM_II:
-                    driver = new SwitchProDriver(SWITCH_TYPE_FAMICOM_RIGHT_JOYCON);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT:
-                    driver = new SwitchProDriver(SWITCH_TYPE_LEFT_JOYCON);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT:
-                    driver = new SwitchProDriver(SWITCH_TYPE_RIGHT_JOYCON);
-                    break;
-                case SWITCH_PRO_CONTROLLER_TYPE_JOYCON_PAIR:
-                    driver = new SwitchProDriver(SWITCH_TYPE_LEFT_JOYCON, SWITCH_REGION_USA, true);
-                    break;
-                default:
-                    driver = new SwitchProDriver();
-                    break;
-            }
+            driver = new SwitchProDriver();
             break;
         case INPUT_MODE_SWITCH2_PRO:
             driver = new Switch2ProDriver();

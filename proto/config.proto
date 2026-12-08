@@ -17,6 +17,14 @@ message BootModeOptions {
     repeated InputModeMapping inputModeMappings = 4 [(nanopb).max_count = 8];
 }
 
+message AdvancedSOCDSlot
+{
+    optional string name = 1 [(nanopb).max_length = 6];
+    optional SOCDAxisMode upDownMode = 2;
+    optional SOCDAxisMode leftRightMode = 3;
+    optional bool enabled = 4;
+}
+
 message GamepadOptions
 {
     optional InputMode inputMode = 1;
@@ -79,10 +87,21 @@ message GamepadOptions
     optional uint32 switch2ProJoyCon2RightAccentColor = 58;
     optional uint32 switch2ProJoyCon2RightStickColor = 59;
     optional GenericDpadMode genericDpadMode = 60;
+    optional uint32 switch2ProLeftShoulderColor = 61;
+    optional uint32 switch2ProRightShoulderColor = 62;
+    optional uint32 switch2ProStickColor = 63;
+    optional uint32 switch2ProLeftRingColor = 64;
+    optional uint32 switch2ProRightRingColor = 65;
+    repeated AdvancedSOCDSlot advancedSOCDSlots = 66 [(nanopb).max_count = 4];
+    optional bool advancedSOCDEnabled = 67;
+    optional bool keyboardInterfaceEnabled = 68;
+    optional KeyboardInterfaceXInputMode keyboardInterfaceXInputMode = 69;
 }
 
 message KeyboardMapping
 {
+    option (nanopb_msgopt).int_size = IS_8;
+
     optional uint32 keyDpadUp = 1;
     optional uint32 keyDpadDown = 2;
     optional uint32 keyDpadLeft = 3;
@@ -182,32 +201,6 @@ message ForcedSetupOptions
     optional ForcedSetupMode mode = 1;
 };
 
-message ButtonLayoutParamsCommon
-{
-    optional int32 startX = 1;
-    optional int32 startY = 2;
-    optional int32 buttonRadius = 3;
-    optional int32 buttonPadding = 4;
-}
-
-message ButtonLayoutParamsLeft
-{
-    optional ButtonLayout layout = 1;
-    optional ButtonLayoutParamsCommon common = 2;
-}
-
-message ButtonLayoutParamsRight
-{
-    optional ButtonLayoutRight layout = 1;
-    optional ButtonLayoutParamsCommon common = 2;
-}
-
-message ButtonLayoutCustomOptions
-{
-    optional ButtonLayoutParamsLeft paramsLeft = 1;
-    optional ButtonLayoutParamsRight paramsRight = 2;
-}
-
 message PinMappings
 {
     optional int32 pinDpadUp = 1;
@@ -235,18 +228,21 @@ message GpioMappingInfo
 {
     optional GpioAction action = 1;
     optional GpioDirection direction = 2;
-    optional uint32 customDpadMask = 3;
+    optional uint32 customDpadMask = 3 [(nanopb).int_size = IS_8];
     optional uint32 customButtonMask = 4;
 }
 
 message GpioMappings
 {
-    repeated GpioMappingInfo pins = 1 [(nanopb).max_count = 48];
+    repeated GpioMappingInfo pins = 1;
     optional string profileLabel = 2 [(nanopb).max_length = 16];
     optional bool enabled = 3 [default = false];
     optional KeyboardMapping keyboardMapping = 4;
     optional bool pinInversionEnabled = 5;
-    repeated uint32 invertedPins = 6 [(nanopb).max_count = 48];
+    optional bytes invertedPins = 6 [(nanopb).max_size = 8];
+    optional bool socdModeOverride = 7;
+    optional SOCDMode socdMode = 8;
+    optional uint32 keyboardButtonMask = 9;
 }
 
 
@@ -285,7 +281,7 @@ message DisplayOptions
 
     optional ButtonLayout buttonLayout = 7;
     optional ButtonLayoutRight buttonLayoutRight = 8;
-    optional ButtonLayoutCustomOptions buttonLayoutCustomOptions = 9;
+    reserved 9; // buttonLayoutCustomOptions, removed with BUTTON_LAYOUT_CUSTOMA/B
 
     optional SplashMode splashMode = 10;
     optional SplashChoice splashChoice = 11;
@@ -315,6 +311,16 @@ message DisplayOptions
     optional uint32 inputHistoryRow = 30;
     
     optional uint32 contrast = 31;
+
+    optional bytes customLayoutA = 32 [(nanopb).max_size = 288];
+    optional bytes customLayoutB = 33 [(nanopb).max_size = 288];
+    optional bool splashTextEnabled = 34;
+    optional int32 splashTextDuration = 35;
+    optional uint32 splashTextLineCount = 36;
+    optional string splashTextLine1 = 37 [(nanopb).max_length = 21];
+    optional string splashTextLine2 = 38 [(nanopb).max_length = 21];
+    optional string splashTextLine3 = 39 [(nanopb).max_length = 21];
+    optional bool splashTextFirst = 40;
 }
 
 message LightCluster
@@ -465,6 +471,12 @@ message AnalogOptions
     optional uint32 joystick_max_y2 = 35;
 }
 
+message TurboToggleSlot
+{
+    optional int32 pin = 1;
+    optional uint32 buttonMask = 2;
+}
+
 message TurboOptions
 {
     optional bool enabled = 1;
@@ -492,6 +504,9 @@ message TurboOptions
     optional PLEDType turboLedType = 20;
     optional int32 turboLedIndex = 21  [deprecated = true];
     optional uint32 turboLedColor = 22 [deprecated = true];
+    optional bool holdToClear = 23;
+    optional uint32 holdToClearTime = 24;
+    repeated TurboToggleSlot toggleSlots = 25 [(nanopb).max_count = 8];
 }
 
 message SliderOptions
@@ -512,7 +527,7 @@ message SOCDSliderOptions
     optional int32 deprecatedPinOne = 2 [deprecated = true];
     optional int32 deprecatedPinTwo = 3 [deprecated = true];
 
-    optional SOCDMode modeDefault = 4;
+    optional SOCDMode deprecatedModeDefault = 4 [deprecated = true];
     optional SOCDMode deprecatedModeOne = 5 [deprecated = true];
     optional SOCDMode deprecatedModeTwo = 6 [deprecated = true];
 }
@@ -829,6 +844,8 @@ message KeyboardHostOptions
     optional uint32 mouseRight = 7;
     optional uint32 mouseSensitivity = 8;
     optional MouseMovementMode movementMode = 9;
+    optional bool bootDelayEnabled = 10;
+    optional uint32 bootDelayMs = 11;
 }
 
 message GamepadUSBHostOptions
@@ -944,10 +961,14 @@ message HETriggerInfo
     optional int32 idle = 3;
     optional int32 pressed = 4;
     optional int32 polarity = 5 [deprecated = true];
-    optional int32 release = 6;
-    optional int32 noise = 7;
-    optional bool rapidTrigger = 8; 
+    optional int32 release = 6 [deprecated = true]; // Superseded by rtPressSensitivity / rtReleaseSensitivity
+    optional int32 noise = 7; // Hysteresis and minimum Rapid Trigger sensitivity (ADC counts)
+    optional bool rapidTrigger = 8;
     optional bool is_polarized = 9;
+    optional int32 rtPressSensitivity = 10; // Rapid Trigger downstroke distance (ADC counts) to re-press
+    optional int32 rtReleaseSensitivity = 11; // Rapid Trigger upstroke distance (ADC counts) to release
+    optional bool rtSeparateSensitivity = 12; // Use rtReleaseSensitivity for the upstroke
+    optional bool rtContinuous = 13; // Keep Rapid Trigger active until the key is fully released
 }
 
 message HETriggerMux
@@ -975,6 +996,35 @@ message HETriggerOptions
     optional int32 smoothingFactor = 13;
     optional bool separateSelectPins = 14;
     repeated HETriggerMux muxes = 15 [(nanopb).max_count = 4];
+    optional float switchTravel = 16; // Web UI only: switch travel in mm for display (0 = unset)
+}
+
+message HostLightingOptions
+{
+    optional bool enabled = 1;
+    optional HostLightingXInputMode xinputMode = 2;
+    optional bool allowKeyboardMappingChanges = 3;
+}
+
+message LightingReportOptions
+{
+    optional bool enabled = 1;
+    optional LightingReportXInputMode xinputMode = 2;
+}
+
+message AbsoluteAnalogEntry
+{
+    optional bool enabled = 1;
+    optional AbsoluteAnalogStick stick = 2;
+    // -255 to 255, scaled to the gamepad axis range at runtime
+    optional int32 x = 3;
+    optional int32 y = 4;
+}
+
+message AbsoluteAnalogOptions
+{
+    optional bool enabled = 1;
+    repeated AbsoluteAnalogEntry entries = 2 [(nanopb).max_count = 9];
 }
 
 message AddonOptions
@@ -992,7 +1042,7 @@ message AddonOptions
     optional PlayerNumberOptions playerNumberOptions = 11 [deprecated = true];
     optional PS4Options ps4Options = 12 [(nanopb).disallow_export = true];
     optional WiiOptions wiiOptions = 13;
-    optional SOCDSliderOptions socdSliderOptions = 14;
+    optional SOCDSliderOptions deprecatedSocdSliderOptions = 14;
     optional SNESOptions snesOptions = 15;
     optional FocusModeOptions focusModeOptions = 16;
     optional KeyboardHostOptions keyboardHostOptions = 17;
@@ -1011,6 +1061,9 @@ message AddonOptions
     optional HETriggerOptions heTriggerOptions = 30;
     optional ProfileSliderOptions profileSliderOptions = 31;
     optional AnalogADS1115Options analogADS1115Options = 32;
+    optional HostLightingOptions hostLightingOptions = 33;
+    optional LightingReportOptions lightingReportOptions = 34;
+    optional AbsoluteAnalogOptions absoluteAnalogOptions = 35;
 }
 
 message MigrationHistory
@@ -1043,4 +1096,6 @@ message Config
     optional PeripheralOptions peripheralOptions = 15;
 
 	optional BootModeOptions bootModeOptions = 16;
+
+    optional bytes switchIdentitySeed = 17 [(nanopb).max_size = 16];
 }

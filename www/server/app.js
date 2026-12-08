@@ -309,6 +309,8 @@ const createPinMappings = ({ profileLabel = 'Profile', enabled = true }) => {
 		enabled,
 		pinInversionEnabled: false,
 		invertedPins: [],
+		socdModeOverride: false,
+		socdMode: 1,
 	};
 
 	for (const [key, value] of Object.entries(picoController.usedPins)) {
@@ -340,23 +342,13 @@ app.get('/api/getDisplayOptions', (req, res) => {
 		splashMode: 3,
 		splashChoice: 0,
 		splashDuration: 0,
-		buttonLayoutCustomOptions: {
-			params: {
-				layout: 2,
-				startX: 8,
-				startY: 28,
-				buttonRadius: 8,
-				buttonPadding: 2,
-			},
-			paramsRight: {
-				layout: 9,
-				startX: 8,
-				startY: 28,
-				buttonRadius: 8,
-				buttonPadding: 2,
-			},
-		},
-
+		splashTextEnabled: 1,
+		splashTextFirst: 0,
+		splashTextDuration: 3000,
+		splashTextLineCount: 2,
+		splashTextLine1: 'GP2040-CE|PROTO',
+		splashTextLine2: 'EXAMPLE',
+		splashTextLine3: '',
 		displaySaverTimeout: 0,
 		displaySaverMode: 0,
 		turnOffWhenSuspended: 0,
@@ -371,6 +363,8 @@ app.get('/api/getDisplayOptions', (req, res) => {
 		inputHistoryCol: 0,
 		inputHistoryRow: 7,
 		displayContrast: 255,
+		customLayoutA: '',
+		customLayoutB: '',
 	};
 	console.log('data', data);
 	return res.send(data);
@@ -469,6 +463,23 @@ app.get('/api/getAnimationProtoOptions', (req, res) => {
 
 app.get('/api/getGamepadOptions', (req, res) => {
 	return res.send({
+		advancedSOCDEnabled: 1,
+		advancedSOCD1Enabled: 1,
+		advancedSOCD1UpDown: 0,
+		advancedSOCD1LeftRight: 0,
+		advancedSOCD1Name: '',
+		advancedSOCD2Enabled: 1,
+		advancedSOCD2UpDown: 0,
+		advancedSOCD2LeftRight: 0,
+		advancedSOCD2Name: '',
+		advancedSOCD3Enabled: 1,
+		advancedSOCD3UpDown: 0,
+		advancedSOCD3LeftRight: 0,
+		advancedSOCD3Name: '',
+		advancedSOCD4Enabled: 1,
+		advancedSOCD4UpDown: 0,
+		advancedSOCD4LeftRight: 0,
+		advancedSOCD4Name: '',
 		dpadMode: 0,
 		inputMode: 4,
 		inputDeviceType: 0,
@@ -509,6 +520,11 @@ app.get('/api/getGamepadOptions', (req, res) => {
 		switch2ProButtonsColor: 0xa0a0a0,
 		switch2ProHighlightColor: 0xe6e6e6,
 		switch2ProGripColor: 0x323232,
+		switch2ProLeftShoulderColor: 0xe6e6e6,
+		switch2ProRightShoulderColor: 0xe6e6e6,
+		switch2ProStickColor: 0x232323,
+		switch2ProLeftRingColor: 0xe6e6e6,
+		switch2ProRightRingColor: 0xe6e6e6,
 		switch2ProJoyCon2ColorPreset: 0,
 		switch2ProJoyCon2LeftBodyColor: 0x323232,
 		switch2ProJoyCon2LeftButtonsColor: 0xaaaaaa,
@@ -527,6 +543,8 @@ app.get('/api/getGamepadOptions', (req, res) => {
 		usbVendorID: '10C4',
 		usbProductID: '82C0',
 		miniMenuGamepadInput: 1,
+		keyboardInterfaceEnabled: 0,
+		keyboardInterfaceXInputMode: 2,
 		hotkey01: {
 			auxMask: 32768,
 			buttonsMask: 66304,
@@ -628,16 +646,17 @@ app.get('/api/getPinMappings', (req, res) => {
 	return res.send(createPinMappings({ profileLabel: 'Profile 1' }));
 });
 
-app.get('/api/getKeyMappings', (req, res) =>
-	res.send(mapValues(DEFAULT_KEYBOARD_MAPPING)),
-);
+// The keyboard interface's default button mask is E1-E12
+const createKeyMappings = () => ({
+	...mapValues(DEFAULT_KEYBOARD_MAPPING),
+	keyboardButtonMask: 0xfff00000,
+});
+
+app.get('/api/getKeyMappings', (req, res) => res.send(createKeyMappings()));
 
 app.get('/api/getProfileKeyMappings', (req, res) =>
 	res.send({
-		profiles: [
-			mapValues(DEFAULT_KEYBOARD_MAPPING),
-			mapValues(DEFAULT_KEYBOARD_MAPPING),
-		],
+		profiles: [createKeyMappings(), createKeyMappings()],
 	}),
 );
 
@@ -831,6 +850,24 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		focusModeButtonLockMask: 0,
 		focusModeButtonLockEnabled: 0,
 		shmupMode: 0,
+		turboHoldToClear: 0,
+		turboHoldToClearTime: 5,
+		turboToggle1Pin: -1,
+		turboToggle1ButtonMask: 0,
+		turboToggle2Pin: -1,
+		turboToggle2ButtonMask: 0,
+		turboToggle3Pin: -1,
+		turboToggle3ButtonMask: 0,
+		turboToggle4Pin: -1,
+		turboToggle4ButtonMask: 0,
+		turboToggle5Pin: -1,
+		turboToggle5ButtonMask: 0,
+		turboToggle6Pin: -1,
+		turboToggle6ButtonMask: 0,
+		turboToggle7Pin: -1,
+		turboToggle7ButtonMask: 0,
+		turboToggle8Pin: -1,
+		turboToggle8ButtonMask: 0,
 		shmupMixMode: 0,
 		shmupAlwaysOn1: 0,
 		shmupAlwaysOn2: 0,
@@ -846,7 +883,6 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		shmupBtnMask4: 0,
 		pinShmupDial: -1,
 		turboLedType: 1,
-		sliderSOCDModeDefault: 1,
 		snesPadClockPin: -1,
 		snesPadLatchPin: -1,
 		snesPadDataPin: -1,
@@ -856,10 +892,54 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		keyboardHostMouseRight: 0,
 		keyboardHostMouseSensitivity: 50,
 		keyboardHostMouseMovement: 0,
+		keyboardHostBootDelayEnabled: 0,
+		keyboardHostBootDelayMs: 1000,
 		AnalogInputEnabled: 1,
 		BoardLedAddonEnabled: 1,
+		AbsoluteAnalogAddonEnabled: 1,
+		absoluteAnalog1Enabled: 0,
+		absoluteAnalog1Stick: 0,
+		absoluteAnalog1X: 0,
+		absoluteAnalog1Y: 0,
+		absoluteAnalog2Enabled: 0,
+		absoluteAnalog2Stick: 0,
+		absoluteAnalog2X: 0,
+		absoluteAnalog2Y: 0,
+		absoluteAnalog3Enabled: 0,
+		absoluteAnalog3Stick: 0,
+		absoluteAnalog3X: 0,
+		absoluteAnalog3Y: 0,
+		absoluteAnalog4Enabled: 0,
+		absoluteAnalog4Stick: 0,
+		absoluteAnalog4X: 0,
+		absoluteAnalog4Y: 0,
+		absoluteAnalog5Enabled: 0,
+		absoluteAnalog5Stick: 0,
+		absoluteAnalog5X: 0,
+		absoluteAnalog5Y: 0,
+		absoluteAnalog6Enabled: 0,
+		absoluteAnalog6Stick: 0,
+		absoluteAnalog6X: 0,
+		absoluteAnalog6Y: 0,
+		absoluteAnalog7Enabled: 0,
+		absoluteAnalog7Stick: 0,
+		absoluteAnalog7X: 0,
+		absoluteAnalog7Y: 0,
+		absoluteAnalog8Enabled: 0,
+		absoluteAnalog8Stick: 0,
+		absoluteAnalog8X: 0,
+		absoluteAnalog8Y: 0,
+		absoluteAnalog9Enabled: 0,
+		absoluteAnalog9Stick: 0,
+		absoluteAnalog9X: 0,
+		absoluteAnalog9Y: 0,
 		FocusModeAddonEnabled: 1,
 		focusModeMacroLockEnabled: 0,
+		HostLightingAddonEnabled: 0,
+		hostLightingXInputMode: 2,
+		hostLightingAllowKeyboardMappingChanges: 0,
+		LightingReportAddonEnabled: 0,
+		lightingReportXInputMode: 2,
 		BuzzerSpeakerAddonEnabled: 1,
 		BootselButtonAddonEnabled: 1,
 		DualDirectionalInputEnabled: 1,
@@ -868,7 +948,6 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		KeyboardHostAddonEnabled: 1,
 		PlayerNumAddonEnabled: 1,
 		ReverseInputEnabled: 1,
-		SliderSOCDInputEnabled: 1,
 		TurboInputEnabled: 1,
 		WiiExtensionAddonEnabled: 1,
 		SNESpadAddonEnabled: 1,
@@ -905,6 +984,7 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		muxSelectPin3: -1,
 		heTriggerSmoothing: 0,
 		heTriggerSmoothingFactor: 5,
+		heTriggerSwitchTravel: 0,
 		RotaryAddonEnabled: 1,
 		PCF8575AddonEnabled: 1,
 		DRV8833RumbleAddonEnabled: 1,
@@ -982,9 +1062,12 @@ app.get('/api/getHETriggerCalibrations', (req, res) => {
 			pressed: 3500,
 			active: 1500,
 			is_polarized: false,
-			release: 1500,
-			noise: 50,
+			noise: 30,
 			rapidTrigger: false,
+			rtPressSensitivity: 100,
+			rtReleaseSensitivity: 150,
+			rtSeparateSensitivity: false,
+			rtContinuous: false,
 		},
 		{
 			action: 3,
@@ -992,9 +1075,12 @@ app.get('/api/getHETriggerCalibrations', (req, res) => {
 			pressed: 120,
 			active: 1500,
 			is_polarized: true,
-			release: 1500,
-			noise: 50,
+			noise: 30,
 			rapidTrigger: false,
+			rtPressSensitivity: 100,
+			rtReleaseSensitivity: 150,
+			rtSeparateSensitivity: false,
+			rtContinuous: false,
 		},
 		{
 			action: 4,
@@ -1002,9 +1088,12 @@ app.get('/api/getHETriggerCalibrations', (req, res) => {
 			pressed: 3500,
 			active: 1500,
 			is_polarized: false,
-			release: 2000,
-			noise: 50,
+			noise: 30,
 			rapidTrigger: true,
+			rtPressSensitivity: 100,
+			rtReleaseSensitivity: 150,
+			rtSeparateSensitivity: true,
+			rtContinuous: false,
 		},
 		{
 			action: 5,
@@ -1012,9 +1101,12 @@ app.get('/api/getHETriggerCalibrations', (req, res) => {
 			pressed: 120,
 			active: 2000,
 			is_polarized: true,
-			release: 1500,
-			noise: 50,
+			noise: 30,
 			rapidTrigger: true,
+			rtPressSensitivity: 100,
+			rtReleaseSensitivity: 150,
+			rtSeparateSensitivity: true,
+			rtContinuous: false,
 		},
 	);
 	for (var i = 4; i < 32; i++) {
@@ -1024,9 +1116,12 @@ app.get('/api/getHETriggerCalibrations', (req, res) => {
 			active: 2000,
 			pressed: 3500,
 			is_polarized: false,
-			release: 1500,
-			noise: 50,
+			noise: 30,
 			rapidTrigger: false,
+			rtPressSensitivity: 100,
+			rtReleaseSensitivity: 150,
+			rtSeparateSensitivity: false,
+			rtContinuous: false,
 		});
 	}
 	return res.send({ triggers });
@@ -1331,7 +1426,6 @@ app.get('/api/getButtonLayoutDefs', (req, res) => {
 			BUTTON_LAYOUT_VLXA: 9,
 			BUTTON_LAYOUT_FIGHTBOARD_STICK: 10,
 			BUTTON_LAYOUT_FIGHTBOARD_MIRRORED: 11,
-			BUTTON_LAYOUT_CUSTOMA: 12,
 			BUTTON_LAYOUT_OPENCORE0WASDA: 13,
 			BUTTON_LAYOUT_STICKLESS_13: 14,
 			BUTTON_LAYOUT_STICKLESS_16: 15,
@@ -1361,6 +1455,7 @@ app.get('/api/getButtonLayoutDefs', (req, res) => {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_A: 39,
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A: 40,
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A: 41,
+			BUTTON_LAYOUT_CUSTOM_DEFINED_A: 42,
 		},
 		buttonLayoutRight: {
 			BUTTON_LAYOUT_ARCADE: 0,
@@ -1379,7 +1474,6 @@ app.get('/api/getButtonLayoutDefs', (req, res) => {
 			BUTTON_LAYOUT_VLXB: 13,
 			BUTTON_LAYOUT_FIGHTBOARD: 14,
 			BUTTON_LAYOUT_FIGHTBOARD_STICK_MIRRORED: 15,
-			BUTTON_LAYOUT_CUSTOMB: 16,
 			BUTTON_LAYOUT_KEYBOARD8B: 17,
 			BUTTON_LAYOUT_OPENCORE0WASDB: 18,
 			BUTTON_LAYOUT_STICKLESS_13B: 19,
@@ -1411,6 +1505,7 @@ app.get('/api/getButtonLayoutDefs', (req, res) => {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_B: 45,
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_B: 46,
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B: 47,
+			BUTTON_LAYOUT_CUSTOM_DEFINED_B: 48,
 		},
 	});
 });
@@ -1463,6 +1558,21 @@ app.post('/api/getHETriggerVoltage', (req, res) => {
 		voltage: 0.0,
 		debug: true,
 	});
+});
+
+// Simulates each trigger being pressed in turn so Quick Calibrate can be tried without hardware.
+// Odd triggers read like a south-facing (polarized) magnet.
+app.get('/api/getHETriggerVoltages', (req, res) => {
+	const time = Date.now();
+	const voltages = Array.from({ length: 32 }, (_, i) => {
+		const phase = ((time / 1000 + i * 0.7) % 8) / 8;
+		const press = phase < 0.15 ? Math.sin((phase / 0.15) * Math.PI) : 0;
+		const noise = Math.floor(Math.random() * 20);
+		return i % 2
+			? 3500 - Math.floor(press * 3000) - noise
+			: 150 + Math.floor(press * 3200) + noise;
+	});
+	return res.send({ voltages });
 });
 
 app.get('/api/getBootModeOptions', (req, res) => {

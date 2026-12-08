@@ -15,10 +15,11 @@ import Rotary from './Addons/Rotary';
 import PCF8575 from './Addons/PCF8575';
 import ReactiveLED from './Addons/ReactiveLED';
 import HETrigger from './Addons/HETrigger';
+import AbsoluteAnalog from './Addons/AbsoluteAnalog';
 import InputMacroAddon from './InputMacroAddon';
 import LayoutConfig from './LayoutConfig';
-import LedConfigPage from './LedConfigPage';
 import Proto from './Proto/Index';
+import LedConfigPage from './LedConfigPage';
 import BootModeMapping from './BootModeMapping';
 
 export default {
@@ -44,4 +45,5 @@ export default {
 	Proto,
 	HETrigger,
 	BootModeMapping,
+	AbsoluteAnalog,
 };
