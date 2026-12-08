@@ -512,6 +512,23 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.gamepadOptions, inputModeL2, DEFAULT_INPUT_MODE_L2);
     INIT_UNSET_PROPERTY(config.gamepadOptions, inputModeR1, DEFAULT_INPUT_MODE_R1);
     INIT_UNSET_PROPERTY(config.gamepadOptions, inputModeR2, DEFAULT_INPUT_MODE_R2);
+
+    // The old P5General mode (INPUT_MODE_P5GENERAL = 16), now part of PS5
+    if (config.gamepadOptions.inputMode == 16)
+        config.gamepadOptions.inputMode = INPUT_MODE_PS5;
+    int32_t* bootModes[8] = { &config.gamepadOptions.inputModeB1, &config.gamepadOptions.inputModeB2,
+        &config.gamepadOptions.inputModeB3, &config.gamepadOptions.inputModeB4,
+        &config.gamepadOptions.inputModeL1, &config.gamepadOptions.inputModeL2,
+        &config.gamepadOptions.inputModeR1, &config.gamepadOptions.inputModeR2 };
+    for (uint8_t i = 0; i < 8; i++) {
+        if (*bootModes[i] == 16)
+            *bootModes[i] = INPUT_MODE_PS5;
+    }
+    for (uint8_t i = 0; i < config.bootModeOptions.inputModeMappings_count; i++) {
+        if (config.bootModeOptions.inputModeMappings[i].inputMode == 16)
+            config.bootModeOptions.inputModeMappings[i].inputMode = INPUT_MODE_PS5;
+    }
+
     INIT_UNSET_PROPERTY(config.gamepadOptions, ps4AuthType, DEFAULT_PS4AUTHENTICATION_TYPE);
     INIT_UNSET_PROPERTY(config.gamepadOptions, ps5AuthType, DEFAULT_PS5AUTHENTICATION_TYPE);
     INIT_UNSET_PROPERTY(config.gamepadOptions, xinputAuthType, DEFAULT_XINPUTAUTHENTICATION_TYPE);

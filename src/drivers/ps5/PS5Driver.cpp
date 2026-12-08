@@ -55,7 +55,7 @@ static constexpr struct {
 static constexpr uint8_t DS_AUDIO_FEATURE_COUNT = sizeof(ds_audio_features) / sizeof(ds_audio_features[0]);
 
 // Re-send a changed report this many extra times (keeps signed reports
-// flowing while the dongle settles; matches the P5General driver).
+// flowing while the dongle settles; matches the old P5General driver).
 #define PS5_REPORT_REPEAT        4
 
 // Stream reports like a real controller: an unchanged report goes out at least this

@@ -215,8 +215,6 @@ export default {
 		'<span>補足: </span> USB 周辺機器が有効化されており、PS5に互換性のあるデバイスが接続されていることを確認してください。',
 	'xbone-mode-text':
 		'<span>補足: </span> XBox One モードで正しく認証するにははUSBホスト接続とUSBドングルが必要です。',
-	'p5general-mode-text':
-		'<span>補足: </span> PS5のP5Generalモードで正しく認証するにはUSBホスト接続と <span>P5General</span> が必要です',
 	'xinput-mode-text':
 		'<span>補足:</span> XInput モードはドングル無しでXbox 360で利用可能です。外部の認証ドングルを利用したい場合のみUSBを選択してください。',
 	'hotkey-settings-label': 'ホットキー設定',
