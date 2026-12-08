@@ -57,7 +57,6 @@ void DriverManager::setup(InputMode mode) {
         case INPUT_MODE_PS4:
             driver = new PS4Driver(PS4_CONTROLLER);
             break;
-        case INPUT_MODE_P5GENERAL:
         case INPUT_MODE_PS5:
             driver = new PS5ModeDriver();
             break;
