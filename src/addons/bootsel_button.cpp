@@ -52,16 +52,16 @@ void BootselButtonAddon::preprocess() {
 	if (isBootselPressed()) {
 		switch (bootselButtonMap) {
 			case (GAMEPAD_MASK_DU):
-				gamepad->state.dpad |= GAMEPAD_MASK_UP;
+				gamepad->pressDpad(GAMEPAD_MASK_UP);
 				break;
 			case (GAMEPAD_MASK_DD):
-				gamepad->state.dpad |= GAMEPAD_MASK_DOWN;
+				gamepad->pressDpad(GAMEPAD_MASK_DOWN);
 				break;
 			case (GAMEPAD_MASK_DL):
-				gamepad->state.dpad |= GAMEPAD_MASK_LEFT;
+				gamepad->pressDpad(GAMEPAD_MASK_LEFT);
 				break;
 			case (GAMEPAD_MASK_DR):
-				gamepad->state.dpad |= GAMEPAD_MASK_RIGHT;
+				gamepad->pressDpad(GAMEPAD_MASK_RIGHT);
 				break;
 			default: gamepad->state.buttons |= bootselButtonMap;
 		}

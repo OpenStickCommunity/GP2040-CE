@@ -346,7 +346,7 @@ export default function BootModeMappingPage() {
 	);
 
 	const handleSubmit = () => {
-		validateRequired(t('BootModeMapping:required-validation-err'));
+		if (!validateRequired(t('BootModeMapping:required-validation-err'))) return;
 		saveBootModeOptions(t('BootModeMapping:generic-save-err'));
 	};
 

@@ -275,28 +275,34 @@ void Gamepad::reinit()
 	this->setup();
 }
 
-void __not_in_flash_func(Gamepad::process)()
+uint8_t __not_in_flash_func(Gamepad::invertDpadAxes)(uint8_t dpad)
 {
-	// NOTE: Inverted X/Y-axis must run before SOCD and Dpad processing
 	if (options.invertXAxis) {
-		bool left = (state.dpad & mapDpadLeft->buttonMask) != 0;
-		bool right = (state.dpad & mapDpadRight->buttonMask) != 0;
-		state.dpad &= ~(mapDpadLeft->buttonMask | mapDpadRight->buttonMask);
+		bool left = (dpad & mapDpadLeft->buttonMask) != 0;
+		bool right = (dpad & mapDpadRight->buttonMask) != 0;
+		dpad &= ~(mapDpadLeft->buttonMask | mapDpadRight->buttonMask);
 		if (left)
-			state.dpad |= mapDpadRight->buttonMask;
+			dpad |= mapDpadRight->buttonMask;
 		if (right)
-			state.dpad |= mapDpadLeft->buttonMask;
+			dpad |= mapDpadLeft->buttonMask;
 	}
 
 	if (options.invertYAxis) {
-		bool up = (state.dpad & mapDpadUp->buttonMask) != 0;
-		bool down = (state.dpad & mapDpadDown->buttonMask) != 0;
-		state.dpad &= ~(mapDpadUp->buttonMask | mapDpadDown->buttonMask);
+		bool up = (dpad & mapDpadUp->buttonMask) != 0;
+		bool down = (dpad & mapDpadDown->buttonMask) != 0;
+		dpad &= ~(mapDpadUp->buttonMask | mapDpadDown->buttonMask);
 		if (up)
-			state.dpad |= mapDpadDown->buttonMask;
+			dpad |= mapDpadDown->buttonMask;
 		if (down)
-			state.dpad |= mapDpadUp->buttonMask;
+			dpad |= mapDpadUp->buttonMask;
 	}
+	return dpad;
+}
+
+void __not_in_flash_func(Gamepad::process)()
+{
+	// NOTE: Inverted X/Y-axis must run before SOCD and Dpad processing
+	state.dpad = invertDpadAxes(state.dpad);
 
 	// 4-way before SOCD, might have better history without losing any coherent functionality
 	if (options.fourWayMode ^ map48WayModeToggle) {
@@ -323,6 +329,8 @@ void __not_in_flash_func(Gamepad::process)()
 	// clean up after yourself. nobody likes bad inputs.
 	state.dpad = runConfiguredSOCDCleaner(state.dpad);
 
+	analogDpad = (activeDpadMode == DpadMode::DPAD_MODE_DIGITAL) ? 0 : state.dpad;
+
 	// since analog modes only care about the dpad mode inputs, set the dpad state to digital only dpad values
 	switch (activeDpadMode)
 	{
@@ -341,6 +349,8 @@ void __not_in_flash_func(Gamepad::process)()
 		default:
 			break;
 	}
+
+	processedButtons = state.buttons;
 }
 
 void __not_in_flash_func(Gamepad::read)()
@@ -460,21 +470,38 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 	if (options.lockHotkeys)
 		return;
 
-	if (!pressedButton(commonHotkeyButtons)) {
+	uint32_t hotkeyButtons = state.buttons | processedButtons;
+	if ((hotkeyButtons & commonHotkeyButtons) != commonHotkeyButtons) {
 		lastAction = HOTKEY_NONE;
 		return;
 	}
 
 	// Look for a hot-key
 	bool hasHotkey = false;
+	uint8_t usedDpad = 0;
 	for(int i = 0; i < 16; i++) {
-		if (pressedHotkey(hotkeys[i])) {
-			processHotkeyAction(selectHotkey(hotkeys[i]));
+		const HotkeyEntry &hotkey = hotkeys[i];
+		if (hotkey.action != 0 && (hotkeyButtons & hotkey.buttonsMask) == hotkey.buttonsMask &&
+				pressedDpadPhysical(hotkey.dpadMask) && pressedAux(hotkey.auxMask)) {
+			usedDpad |= hotkey.dpadMask;
+			hotkeyButtons &= ~hotkey.buttonsMask;
+			processHotkeyAction(selectHotkey(hotkey));
 			hasHotkey = true;
 		}
 	}
 	if (hasHotkey == false ) {
 		lastAction = HOTKEY_NONE;
+	}
+
+	const uint8_t stickDpad = analogDpad & ~invertDpadAxes(usedDpad & GAMEPAD_MASK_DPAD);
+	if (stickDpad != analogDpad) {
+		if (activeDpadMode == DpadMode::DPAD_MODE_LEFT_ANALOG) {
+			state.lx = dpadToAnalogX(stickDpad);
+			state.ly = dpadToAnalogY(stickDpad);
+		} else if (activeDpadMode == DpadMode::DPAD_MODE_RIGHT_ANALOG) {
+			state.rx = dpadToAnalogX(stickDpad);
+			state.ry = dpadToAnalogY(stickDpad);
+		}
 	}
 }
 
