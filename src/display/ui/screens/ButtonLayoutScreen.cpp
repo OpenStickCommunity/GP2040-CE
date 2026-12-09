@@ -224,7 +224,6 @@ void ButtonLayoutScreen::generateHeader() {
                     statusBar += "   ";
                 break;
             case INPUT_MODE_PS5:
-            case INPUT_MODE_P5GENERAL:
                 statusBar += ((PS5ModeDriver*)DriverManager::getInstance().getDriver())->statusLabel();
                 break;
             case INPUT_MODE_XBONE:

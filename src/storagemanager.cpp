@@ -174,19 +174,19 @@ void Storage::setBootModeFunctionalPinMappings()
 	// Relying on the assumption that all profiles share same set of RESERVED/ASSIGNED_TO_ADDON pins
 	GpioMappingInfo* pins = getGpioMappings().pins;
 
-	int32_t mask = bootModeOptions.webConfigPinMask | bootModeOptions.usbModePinMask;
+	Mask_t mask = bootModeOptions.webConfigPinMask | bootModeOptions.usbModePinMask;
 	for (size_t i = 0; i < bootModeOptions.inputModeMappings_count; i++) {
-		auto mapping = bootModeOptions.inputModeMappings[i];
-		if (mapping.pinMask == -1) {
+		const InputModeMapping& mapping = bootModeOptions.inputModeMappings[i];
+		if (mapping.pinMask <= 0) {
 			continue;
 		}
-		mask |= mapping.pinMask;
+		mask |= static_cast<Mask_t>(mapping.pinMask);
 	}
 
 	for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
 		if (pins[pin].action != GpioAction::RESERVED &&
 			pins[pin].action != GpioAction::ASSIGNED_TO_ADDON &&
-			(mask & (1 << pin)))
+			(mask & (1ULL << pin)))
 		{
 			// Just setting an arbitrary non-zero action
 			functionalPinMappings[pin].action = GpioAction::BUTTON_PRESS_A1;

@@ -2015,27 +2015,6 @@ export default function SettingsPage() {
 		);
 	};
 
-	const p5generalModeSpecifics = (
-		values,
-		errors,
-		setFieldValue,
-		handleChange,
-	) => {
-		return (
-			<div className="row mb-3">
-				<Row className="mb-3">
-					<Col sm={10}>
-						<Trans
-							ns="SettingsPage"
-							i18nKey="p5general-mode-text"
-							components={{ span: <span className="text-success" /> }}
-						/>
-					</Col>
-				</Row>
-			</div>
-		);
-	};
-
 	const genericHidModeSpecifics = (
 		values,
 		errors,
@@ -2730,13 +2709,6 @@ export default function SettingsPage() {
 					setFieldValue,
 					handleChange,
 					inputMode,
-				);
-			case 'input-mode-options.p5general':
-				return p5generalModeSpecifics(
-					values,
-					errors,
-					setFieldValue,
-					handleChange,
 				);
 			case 'input-mode-options.generic':
 				return genericHidModeSpecifics(

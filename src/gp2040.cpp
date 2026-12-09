@@ -490,36 +490,32 @@ GP2040::BootAction GP2040::getGpioMappedBootAction() {
 
 	switch (System::takeBootMode()) {
 		case System::BootMode::GAMEPAD:
-			return action;
+			break;
 		case System::BootMode::WEBCONFIG:
 			action.inputMode = InputMode::INPUT_MODE_CONFIG;
-			return action;
+			break;
 		case System::BootMode::USB:
 			action.type = BootActionType::ENTER_USB_MODE;
-			return action;
-		default:
 			break;
-	}
-	Mask_t gpio = Storage::getInstance().getPressedGpios() & buttonGpios;
-
-	if (gpio == bootModeOptions.usbModePinMask) {
-		action.type = BootActionType::ENTER_USB_MODE;
-		return action;
-	}
-
-	if (gpio == bootModeOptions.webConfigPinMask) {
-		action.inputMode = InputMode::INPUT_MODE_CONFIG;
-		return action;
-	}
-
-	for (size_t i = 0; i < bootModeOptions.inputModeMappings_count; i++) {
-		InputModeMapping m = bootModeOptions.inputModeMappings[i];
-		if (m.pinMask < 0)
-			continue;
-		if (gpio == static_cast<Mask_t>(m.pinMask)) {
-			action.inputMode = static_cast<InputMode>(m.inputMode);
-			if (m.profileNumber > 0) {
-				action.profileNumber = m.profileNumber;
+		default: {
+			const Mask_t gpio = Storage::getInstance().getPressedGpios() & buttonGpios;
+			if (gpio == 0) {
+				break;
+			} else if (gpio == bootModeOptions.usbModePinMask) {
+				action.type = BootActionType::ENTER_USB_MODE;
+			} else if (gpio == bootModeOptions.webConfigPinMask) {
+				action.inputMode = InputMode::INPUT_MODE_CONFIG;
+			} else {
+				for (size_t i = 0; i < bootModeOptions.inputModeMappings_count; i++) {
+					const InputModeMapping& m = bootModeOptions.inputModeMappings[i];
+					if (m.pinMask <= 0 || gpio != static_cast<Mask_t>(m.pinMask))
+						continue;
+					action.inputMode = static_cast<InputMode>(m.inputMode);
+					if (m.profileNumber > 0 && Storage::getInstance().setProfile(m.profileNumber)) {
+						action.profileNumber = m.profileNumber;
+					}
+					break;
+				}
 			}
 			break;
 		}

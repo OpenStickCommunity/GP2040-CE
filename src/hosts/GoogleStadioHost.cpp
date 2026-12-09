@@ -73,6 +73,7 @@ void GoogleStadiaHost::gamepad(Gamepad * gamepad) {
     gamepad->hasLeftAnalogStick  = true;
     gamepad->hasRightAnalogStick = true;
     gamepad->state.dpad     |= _controller_host_state.dpad;
+    gamepad->state.dpadOriginal |= _controller_host_state.dpad;
     gamepad->state.buttons  |= _controller_host_state.buttons;
     gamepad->state.lx       = _controller_host_state.lx;
     gamepad->state.ly       = _controller_host_state.ly;

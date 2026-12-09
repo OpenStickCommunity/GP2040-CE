@@ -409,6 +409,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
 {
     LWIP_UNUSED_ARG(connection);
 
+    struct pbuf *head = p;
+
     // Cache the received data to http_post_payload
     while (p != NULL)
     {
@@ -426,8 +428,8 @@ err_t httpd_post_receive_data(void *connection, struct pbuf *p)
         p = p->next;
     }
 
-    // Need to release memory here or will leak
-    pbuf_free(p);
+    // Need to release memory here or will leak (free the chain head, p is NULL after the loop)
+    pbuf_free(head);
 
     // If the buffer overflows, error out
     if (http_post_payload_len == 0xffff) {
@@ -638,12 +640,14 @@ std::string setSplashImage()
     DisplayOptions& displayOptions = Storage::getInstance().getDisplayOptions();
 
     std::string decoded;
-    std::string base64String = doc["splashImage"];
-    Base64::Decode(base64String, decoded);
-    const size_t length = std::min(decoded.length(), sizeof(displayOptions.splashImage.bytes));
+    std::string base64String = doc["splashImage"] | "";
+    if (!Base64::Decode(base64String, decoded) ||
+            decoded.length() > sizeof(displayOptions.splashImage.bytes)) {
+        return "{\"error\":\"invalid splash image\"}";
+    }
 
-    memcpy(displayOptions.splashImage.bytes, decoded.data(), length);
-    displayOptions.splashImage.size = length;
+    memcpy(displayOptions.splashImage.bytes, decoded.data(), decoded.length());
+    displayOptions.splashImage.size = decoded.length();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
@@ -720,7 +724,7 @@ std::string setProfileOptions()
         profileOptions.gpioMappingsSets[altsIndex].pins_count = NUM_BANK0_GPIOS;
 
         size_t profileLabelSize = sizeof(profileOptions.gpioMappingsSets[altsIndex].profileLabel);
-        strncpy(profileOptions.gpioMappingsSets[altsIndex].profileLabel, alt["profileLabel"], profileLabelSize - 1);
+        strncpy(profileOptions.gpioMappingsSets[altsIndex].profileLabel, alt["profileLabel"] | "", profileLabelSize - 1);
         profileOptions.gpioMappingsSets[altsIndex].profileLabel[profileLabelSize - 1] = '\0';
         profileOptions.gpioMappingsSets[altsIndex].enabled = alt["enabled"];
         readInvertedPins(profileOptions.gpioMappingsSets[altsIndex], alt);
@@ -906,13 +910,13 @@ std::string setGamepadOptions()
     readDoc(gamepadOptions.miniMenuGamepadInput, doc, "miniMenuGamepadInput");
     // Copy USB descriptor strings
     size_t strSize = sizeof(gamepadOptions.usbDescManufacturer);
-    strncpy(gamepadOptions.usbDescManufacturer, doc["usbDescManufacturer"], strSize - 1);
+    strncpy(gamepadOptions.usbDescManufacturer, doc["usbDescManufacturer"] | "", strSize - 1);
     gamepadOptions.usbDescManufacturer[strSize - 1] = '\0';
     strSize = sizeof(gamepadOptions.usbDescProduct);
-    strncpy(gamepadOptions.usbDescProduct, doc["usbDescProduct"], strSize - 1);
+    strncpy(gamepadOptions.usbDescProduct, doc["usbDescProduct"] | "", strSize - 1);
     gamepadOptions.usbDescProduct[strSize - 1] = '\0';
     strSize = sizeof(gamepadOptions.usbDescVersion);
-    strncpy(gamepadOptions.usbDescVersion, doc["usbDescVersion"], strSize - 1);
+    strncpy(gamepadOptions.usbDescVersion, doc["usbDescVersion"] | "", strSize - 1);
     gamepadOptions.usbDescVersion[strSize - 1] = '\0';
     readDoc(gamepadOptions.usbOverrideID, doc, "usbOverrideID");
     readDoc(gamepadOptions.usbVendorID, doc, "usbVendorID");
@@ -1623,7 +1627,8 @@ std::string setAnimationProtoOptions()
     options.brightness = AnimOptions["brightness"].as<uint32_t>();
     options.brightness = std::clamp<uint32_t>(options.brightness, 0, AnimStation.getBrightnessSteps());
     options.autoDisableTime = AnimOptions["idletimeout"].as<uint32_t>() * 1000;
-    options.baseProfileIndex = AnimOptions["baseProfileIndex"].as<uint32_t>();
+    const int32_t baseProfileIndex = AnimOptions["baseProfileIndex"] | -1;
+    options.baseProfileIndex = (baseProfileIndex >= -1 && baseProfileIndex < MAX_ANIMATION_PROFILES) ? baseProfileIndex : -1;
     AnimStation.SetSavedMode(options.baseProfileIndex);
     JsonArray customColorsList = AnimOptions["customColors"];
     options.customColors_count = std::min(customColorsList.size(), (size_t)MAX_CUSTOM_COLORS);
@@ -1636,7 +1641,6 @@ std::string setAnimationProtoOptions()
     for (JsonObject profile : profilesList) {
         helperGetProfileFromJsonObject(&(options.profiles[profilesIndex]), &profile);
 
-        options.profiles[profilesIndex].baseCycleTime = options.profiles[profilesIndex].baseCycleTime + 1;
         profilesIndex = profilesIndex + 1;
         if (profilesIndex >= MAX_ANIMATION_PROFILES)
             break;
@@ -1736,7 +1740,7 @@ std::string setPinMappings()
         }
     }
     size_t profileLabelSize = sizeof(gpioMappings.profileLabel);
-    strncpy(gpioMappings.profileLabel, doc["profileLabel"], profileLabelSize - 1);
+    strncpy(gpioMappings.profileLabel, doc["profileLabel"] | "", profileLabelSize - 1);
     gpioMappings.profileLabel[profileLabelSize - 1] = '\0';
     gpioMappings.enabled = doc["enabled"];
     readInvertedPins(gpioMappings, doc.as<JsonVariantConst>());
@@ -1850,14 +1854,16 @@ std::string setBootModeOptions() {
     JsonObject options = doc.as<JsonObject>();
 
 	bootModeOptions.enabled = options["enabled"].as<bool>();
-	bootModeOptions.webConfigPinMask = options["webConfigPinMask"].as<int32_t>();
-	bootModeOptions.usbModePinMask = options["usbModePinMask"].as<int32_t>();
+	const int64_t webConfigPinMask = options["webConfigPinMask"] | int64_t{0};
+	const int64_t usbModePinMask = options["usbModePinMask"] | int64_t{0};
+	bootModeOptions.webConfigPinMask = webConfigPinMask > 0 ? webConfigPinMask : 0;
+	bootModeOptions.usbModePinMask = usbModePinMask > 0 ? usbModePinMask : 0;
 
     JsonArray mappings = options["inputModeMappings"];
 
     size_t i = 0;
     for (JsonObject mapping : mappings) {
-		bootModeOptions.inputModeMappings[i].pinMask = mapping["pinMask"].as<int32_t>();
+		bootModeOptions.inputModeMappings[i].pinMask = mapping["pinMask"] | int64_t{-1};
 		bootModeOptions.inputModeMappings[i].inputMode = mapping["inputMode"].as<InputMode>();
 		bootModeOptions.inputModeMappings[i].profileNumber = mapping["profileNumber"].as<uint32_t>();
 		if (++i >= MAX_MAPPED_INPUT_MODES) {
@@ -2172,7 +2178,7 @@ std::string setHETriggerOptions()
     static const char* selectPinKeys[4] = { "selectPin0", "selectPin1", "selectPin2", "selectPin3" };
     for (int i = 0; i < 4; i++) {
         for (int b = 0; b < 4; b++) {
-            calibrationSelectPins[i][b] = doc["muxes"][i][selectPinKeys[b]];
+            calibrationSelectPins[i][b] = doc["muxes"][i][selectPinKeys[b]] | -1;
         }
     }
     if ( !calibrationSeparateSelectPins ) {
@@ -2184,10 +2190,10 @@ std::string setHETriggerOptions()
         }
     }
 
-    calibrationADCPins[0] = doc["muxADCPin0"];
-    calibrationADCPins[1] = doc["muxADCPin1"];
-    calibrationADCPins[2] = doc["muxADCPin2"];
-    calibrationADCPins[3] = doc["muxADCPin3"];
+    calibrationADCPins[0] = doc["muxADCPin0"] | -1;
+    calibrationADCPins[1] = doc["muxADCPin1"] | -1;
+    calibrationADCPins[2] = doc["muxADCPin2"] | -1;
+    calibrationADCPins[3] = doc["muxADCPin3"] | -1;
 
     calibrationSmoothing = doc["heTriggerSmoothing"];
     calibrationSmoothingFactor = doc["heTriggerSmoothingFactor"];
@@ -2502,6 +2508,9 @@ std::string setAddonOptions()
     docToValue(buzzerOptions.volume, doc, "buzzerVolume");
     docToValue(buzzerOptions.enablePin, doc, "buzzerEnablePin");
     docToValue(buzzerOptions.enabled, doc, "BuzzerSpeakerAddonEnabled");
+    size_t strSize = sizeof(buzzerOptions.songPattern);
+    strncpy(buzzerOptions.songPattern, doc["songPattern"], strSize - 1);
+    buzzerOptions.songPattern[strSize - 1] = '\0';
 
     DualDirectionalOptions& dualDirectionalOptions = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
     docToValue(dualDirectionalOptions.dpadMode, doc, "dualDirDpadMode");
@@ -2713,6 +2722,8 @@ std::string setAddonOptions()
     HETriggerOptions& heTriggerOptions = Storage::getInstance().getAddonOptions().heTriggerOptions;
     docToValue(heTriggerOptions.enabled, doc, "HETriggerEnabled");
     docToValue(heTriggerOptions.muxChannels, doc, "muxChannels");
+    if (!HETriggerAddon::isValidMuxChannels(heTriggerOptions.muxChannels))
+        heTriggerOptions.muxChannels = HETRIGGER_MUX_CHANNELS;
     docToPin(heTriggerOptions.muxADCPin0, doc, "muxADCPin0");
     docToPin(heTriggerOptions.muxADCPin1, doc, "muxADCPin1");
     docToPin(heTriggerOptions.muxADCPin2, doc, "muxADCPin2");
@@ -3047,6 +3058,7 @@ std::string getAddonOptions()
     writeDoc(doc, "buzzerVolume", buzzerOptions.volume);
     writeDoc(doc, "buzzerEnablePin", buzzerOptions.enablePin);
     writeDoc(doc, "BuzzerSpeakerAddonEnabled", buzzerOptions.enabled);
+    writeDoc(doc, "songPattern", buzzerOptions.songPattern);
 
     const DualDirectionalOptions& dualDirectionalOptions = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
     writeDoc(doc, "dualDirDpadMode", dualDirectionalOptions.dpadMode);
@@ -3290,7 +3302,7 @@ std::string setMacroAddonOptions()
 
     for (JsonObject macro : macros) {
         size_t macroLabelSize = sizeof(macroOptions.macroList[macrosIndex].macroLabel);
-        strncpy(macroOptions.macroList[macrosIndex].macroLabel, macro["macroLabel"], macroLabelSize - 1);
+        strncpy(macroOptions.macroList[macrosIndex].macroLabel, macro["macroLabel"] | "", macroLabelSize - 1);
         macroOptions.macroList[macrosIndex].macroLabel[macroLabelSize - 1] = '\0';
         macroOptions.macroList[macrosIndex].macroType = macro["macroType"].as<MacroType>();
         macroOptions.macroList[macrosIndex].useMacroTriggerButton = macro["useMacroTriggerButton"].as<bool>();

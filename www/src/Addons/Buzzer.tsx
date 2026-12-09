@@ -26,6 +26,9 @@ export const buzzerScheme = {
 		.number()
 		.label('Buzzer Volume')
 		.validateRangeWhenValue('BuzzerSpeakerAddonEnabled', 0, 100),
+	songPattern: yup
+		.string()
+		.label('Song Pattern'),
 };
 
 export const buzzerState = {
@@ -33,6 +36,7 @@ export const buzzerState = {
 	buzzerPin: -1,
 	buzzerEnablePin: -1,
 	buzzerVolume: 100,
+	songPattern: '',
 };
 
 const Buzzer = ({
@@ -98,6 +102,20 @@ const Buzzer = ({
 						onChange={handleChange}
 						min={0}
 						max={100}
+					/>
+				</Row>
+				<Row className="mb-3">
+					<FormControl
+						type="text"
+						label={t('AddonsConfig:buzzer-song-pattern-label')}
+						name="songPattern"
+						className="form-control-sm"
+						groupClassName="col-sm-6 mb-3"
+						value={values.songPattern}
+						error={errors.songPattern}
+						isInvalid={Boolean(errors.songPattern)}
+						onChange={handleChange}
+						maxLength={254}
 					/>
 				</Row>
 			</div>

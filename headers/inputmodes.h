@@ -17,8 +17,7 @@
 // follows DriverManager::setup(), and the authentication setting is the
 // GamepadOptions field the mode's driver reads. The category, USB host,
 // authentication and device type facts are those of the web configurator's
-// www/src/Data/InputBootModes.ts. P5 General, which it no longer lists, runs
-// PS5's driver and takes PS5's.
+// www/src/Data/InputBootModes.ts.
 
 // Category, as the web configurator groups the mode
 #define INPUT_MODE_CATEGORY_PRIMARY   0
@@ -104,9 +103,6 @@ struct InputModeAttributes {
 	INPUT_MODE_DRIVER | INPUT_MODE_USB_FUNCTIONS, INPUT_MODE_LIGHTING_ALWAYS, INPUT_MODE_USB_HOST_UNUSED, 0, nullptr, 0
 #define INPUT_MODE_SWITCH_PRO_ATTRIBUTES "Nintendo Switch Pro", INPUT_MODE_CATEGORY_NINTENDO, \
 	INPUT_MODE_DRIVER, INPUT_MODE_LIGHTING_NEVER, INPUT_MODE_USB_HOST_UNUSED, 0, nullptr, 0
-#define INPUT_MODE_P5GENERAL_ATTRIBUTES "P5 General", INPUT_MODE_CATEGORY_SONY, \
-	INPUT_MODE_DRIVER | INPUT_MODE_PLAYER, INPUT_MODE_LIGHTING_NEVER, INPUT_MODE_USB_HOST_OPTIONAL, \
-	INPUT_MODE_AUTH(NONE) | INPUT_MODE_AUTH(USB), &GamepadOptions::ps5AuthType, 0
 #define INPUT_MODE_SINPUT_ATTRIBUTES "SInput", INPUT_MODE_CATEGORY_PRIMARY, \
 	INPUT_MODE_DRIVER | INPUT_MODE_PLAYER | INPUT_MODE_USB_FUNCTIONS, INPUT_MODE_LIGHTING_ALWAYS, \
 	INPUT_MODE_USB_HOST_UNUSED, 0, nullptr, 0
