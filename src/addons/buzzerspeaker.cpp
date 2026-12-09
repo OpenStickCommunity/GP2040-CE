@@ -17,6 +17,7 @@ bool BuzzerSpeakerAddon::available() {
 void BuzzerSpeakerAddon::setup() {
 	const BuzzerOptions& options = Storage::getInstance().getAddonOptions().buzzerOptions;
 	buzzerPin = options.pin;
+    songPattern = options.songPattern;
 	gpio_set_function(buzzerPin, GPIO_FUNC_PWM);
 	buzzerPinSlice = pwm_gpio_to_slice_num (buzzerPin);
 	buzzerPinChannel = pwm_gpio_to_channel (buzzerPin);
@@ -39,6 +40,7 @@ void BuzzerSpeakerAddon::process() {
 		playIntro();
 	}
 
+	processRtttl();
 	processBuzzer();
 }
 
@@ -49,10 +51,14 @@ void BuzzerSpeakerAddon::playIntro() {
 
 	bool isConfigMode = DriverManager::getInstance().isConfigMode();
 
-	if (!get_usb_mounted() || isConfigMode) {
+	if (isConfigMode) {
 		play(&configModeSong);
 	} else {
-		play(&introSong);
+		if (noisy::NoisyRTTTL::is_playable(songPattern.c_str())) {
+			playRtttl(songPattern.c_str());
+		} else {
+			play(&introSong);
+		}
 	}
 	introPlayed = true;
 }
@@ -106,3 +112,55 @@ uint32_t BuzzerSpeakerAddon::pwmSetFreqDuty(uint slice, uint channel, uint32_t f
 	return wrap;
 }
 
+void BuzzerSpeakerAddon::playRtttl(const char *tune) {
+    if (!noisy::NoisyRTTTL::is_playable(tune)) {
+        return;                 // unplayable: leave whatever's current alone
+    }
+    currentSong = NULL;         // park the Song path so only one drives the PWM
+    rtttlString = tune;         // copy into our own storage...
+    rtttlParser = noisy::NoisyRTTTL(rtttlString.c_str());  // ...parser points into it
+    noteEndMils = 0;            // fire the first note on the next process()
+    rtttlActive = true;
+}
+
+void BuzzerSpeakerAddon::processRtttl() {
+    if (!rtttlActive) {
+        return;
+    }
+    uint32_t now = getMillis();
+
+    // Articulation gap: silence the tail of the current note so repeated
+    // notes don't run together. The Tab5/PCM build got this free from the
+    // per-note fade; the buzzer needs it explicit.
+    if (toneActive && now >= toneOffMils) {
+        pwm_set_enabled(buzzerPinSlice, false);
+        toneActive = false;
+    }
+
+    if (now < noteEndMils) {
+        return;                         // current slot not done
+    }
+
+    noisy::Note note;
+    if (!rtttlParser.next(note)) {      // tune finished
+        pwm_set_enabled(buzzerPinSlice, false);
+        toneActive = false;
+        rtttlActive = false;
+        return;
+    }
+
+    // ~10 ms gap, but never more than a quarter of a very short note.
+    const uint32_t gap = (note.duration_ms > 40) ? 10 : (note.duration_ms / 4);
+
+    if (note.frequency_hz == 0) {       // rest: whole slot already silent
+        pwm_set_enabled(buzzerPinSlice, false);
+        toneActive = false;
+    } else {
+        pwmSetFreqDuty(buzzerPinSlice, buzzerPinChannel,
+                       note.frequency_hz, 0.03f * (float) buzzerVolume);
+        pwm_set_enabled(buzzerPinSlice, true);
+        toneActive = true;
+        toneOffMils = now + (note.duration_ms - gap);
+    }
+    noteEndMils = now + note.duration_ms;   // tempo unchanged
+}

@@ -2498,6 +2498,9 @@ std::string setAddonOptions()
     docToValue(buzzerOptions.volume, doc, "buzzerVolume");
     docToValue(buzzerOptions.enablePin, doc, "buzzerEnablePin");
     docToValue(buzzerOptions.enabled, doc, "BuzzerSpeakerAddonEnabled");
+    size_t strSize = sizeof(buzzerOptions.songPattern);
+    strncpy(buzzerOptions.songPattern, doc["songPattern"], strSize - 1);
+    buzzerOptions.songPattern[strSize - 1] = '\0';
 
     DualDirectionalOptions& dualDirectionalOptions = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
     docToValue(dualDirectionalOptions.dpadMode, doc, "dualDirDpadMode");
@@ -3045,6 +3048,7 @@ std::string getAddonOptions()
     writeDoc(doc, "buzzerVolume", buzzerOptions.volume);
     writeDoc(doc, "buzzerEnablePin", buzzerOptions.enablePin);
     writeDoc(doc, "BuzzerSpeakerAddonEnabled", buzzerOptions.enabled);
+    writeDoc(doc, "songPattern", buzzerOptions.songPattern);
 
     const DualDirectionalOptions& dualDirectionalOptions = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
     writeDoc(doc, "dualDirDpadMode", dualDirectionalOptions.dpadMode);

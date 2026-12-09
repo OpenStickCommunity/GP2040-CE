@@ -122,6 +122,7 @@ export default {
 	'buzzer-speaker-pin-label': 'Buzzer GPIO Pin',
 	'buzzer-speaker-enable-pin-label': 'Buzzer Enable GPIO Pin',
 	'buzzer-speaker-volume-label': 'Buzzer Volume',
+	'buzzer-song-pattern-label': 'Song Pattern (RTTTL format)',
 	'player-number-header-text': 'Player Number (X-INPUT ONLY)',
 	'player-number-sub-header': 'Warning',
 	'player-number-sub-header-text':

@@ -840,6 +840,7 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		buzzerPin: -1,
 		buzzerEnablePin: -1,
 		buzzerVolume: 100,
+		songPattern: '',
 		drv8833RumbleLeftMotorPin: -1,
 		drv8833RumbleRightMotorPin: -1,
 		drv8833RumbleMotorSleepPin: -1,
