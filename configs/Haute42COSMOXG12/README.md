@@ -6,14 +6,9 @@ Configuration for the [Haute42 COSMOX G12](https://haute42.com/haute-pad-g-serie
 
 ![Haute42 COSMOX G12](assets/Haute42_G12.png)
 
-## Display layout
-
-- Left: `Haute42|COSMOX G12`
-- Right: `Haute42|COSMOX G12`
-
 ## RGB light profiles
 
-- `Haute42|COSMOX T12`
+- `Haute42|COSMOX G12`
 
 ## Main Pin Mapping Configuration
 
@@ -37,15 +32,11 @@ Configuration for the [Haute42 COSMOX G12](https://haute42.com/haute-pad-g-serie
 | GPIO_PIN_19| GpioAction::BUTTON_PRESS_R3   | R3     | RS     | RS     | R3     | 12     | RS     |
 | GPIO_PIN_20| GpioAction::BUTTON_PRESS_A1   | A1     | Guide  | Home   | PS     | 13     | ~      |
 | GPIO_PIN_21| GpioAction::BUTTON_PRESS_A2   | A2     | ~      | Capture | ~      | 14     | ~      |
-| GPIO_PIN_27| GpioAction::BUTTON_PRESS_UP   | UP     | UP     | UP     | UP     | UP     | UP     |
-| GPIO_PIN_26| GpioAction::BUTTON_PRESS_L3   | L3     | LS     | LS     | L3     | 11     | LS     |
 
 ### Other pins
 
 | RP2040 Pin | Action | Notes |
 |------------|--------|-------|
-| GPIO_PIN_00 | GpioAction::ASSIGNED_TO_ADDON |  |
-| GPIO_PIN_01 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_23 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_24 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_28 | GpioAction::ASSIGNED_TO_ADDON |  |

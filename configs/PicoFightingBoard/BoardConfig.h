@@ -68,21 +68,22 @@
 
 #define LED_BRIGHTNESS_MAXIMUM 150
 
-#define LIGHT_DATA_NAME_DEFAULT "Standard"
+#define LIGHT_DATA_NAME_DEFAULT "Pico Fighting Board"
 #define LIGHT_DATA_SIZE_DEFAULT 12
 #define LIGHT_DATA_DEFAULT \
-0,  2, 7,  7, 1,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-2,  2, 8,  5, 11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-4,  2, 10, 4, 12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-6,  2, 12, 4, 13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-8,  2, 14, 4, 14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-10, 2, 14, 2, 10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-12, 2, 12, 2, 9,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-14, 2, 10, 2, 8,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-16, 2, 8,  3, 7,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-18, 2, 6,  4, 3,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-20, 2, 4,  3, 2,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-22, 2, 2,  3, 0,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   1,   0,   2,    0, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       1,   1,   2,   2,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       2,   1,   4,   3,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       3,   1,   5,   6,    1, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       4,   1,   6,   2,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       5,   1,   8,   1,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+       6,   1,  10,   1,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       7,   1,  12,   1,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+       8,   1,   6,   4,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+       9,   1,   8,   3,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      10,   1,  10,   3,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      11,   1,  12,   3,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* K4    */
 
 // LED Profile 0
 #define LEDS_PROFILE0_ENABLED 1

@@ -17,6 +17,12 @@ Alternate layouts, selectable in the web configurator:
 
 - `Haute42|COSMOX X Series Analog + WASD`
 - `Haute42|COSMOX X Series Analog + Joystick`
+- `Haute42|COSMOX X Series Standard`
+- `Haute42|COSMOX X Series Standard + WASD`
+- `Haute42|COSMOX X Series Standard + Joystick`
+- `Haute42|COSMOX X Series Standard - Bottom`
+- `Haute42|COSMOX X Series Standard + WASD - Bottom`
+- `Haute42|COSMOX X Series Standard + Joystick - Bottom`
 
 ## RGB light profiles
 
