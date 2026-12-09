@@ -1100,4 +1100,5 @@ message Config
 	optional BootModeOptions bootModeOptions = 16;
 
     optional bytes switchIdentitySeed = 17 [(nanopb).max_size = 16];
+	reserved 18;
 }
