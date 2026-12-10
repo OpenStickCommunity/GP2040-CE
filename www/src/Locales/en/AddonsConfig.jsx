@@ -149,7 +149,7 @@ export default {
 	'host-lighting-xinput-mode-on': 'Always On (PC-only identity)',
 	'host-lighting-xinput-mode-auto': 'Auto (console detected at plug-in)',
 	'host-lighting-xinput-mode-help':
-		'How XInput mode presents Host Lighting. Off keeps the stock controller identity that consoles need. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC at plug-in. Keyboard, Generic HID and SInput modes always present it.',
+		'How XInput mode presents Host Lighting. Off leaves it out. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC, about 4 seconds after plug-in when no console requests authentication. Keyboard, Generic HID and SInput modes always present it. On a console, set every USB function (XInput Lighting and XInput Keyboard) to Off or Auto.',
 	'host-lighting-allow-keyboard-mapping-changes-label':
 		'Allow Host Lighting apps to change the keyboard mapping',
 	'host-lighting-allow-keyboard-mapping-changes-help':
@@ -162,7 +162,7 @@ export default {
 	'lighting-report-xinput-mode-on': 'Always On (PC-only identity)',
 	'lighting-report-xinput-mode-auto': 'Auto (console detected at plug-in)',
 	'lighting-report-xinput-mode-help':
-		'How XInput mode presents the lighting report. Off keeps the stock controller identity that consoles need. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC at plug-in. Keyboard, Generic HID and SInput modes always present it.',
+		'How XInput mode presents the lighting report. Off leaves it out. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC, about 4 seconds after plug-in when no console requests authentication. Keyboard, Generic HID and SInput modes always present it. On a console, set every USB function (XInput Lighting and XInput Keyboard) to Off or Auto.',
 	'keyboard-host-header-text': 'Keyboard/Mouse Host Configuration',
 	'keyboard-host-sub-header-text': 'Keyboard Buttons',
 	'keyboard-host-mouse-header-text': 'Mouse Buttons',
