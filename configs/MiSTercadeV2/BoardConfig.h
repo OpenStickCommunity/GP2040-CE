@@ -87,10 +87,10 @@
 #define LEDS_BUTTON_A2   -1
 
 #define HAS_I2C_DISPLAY 1
-#define I2C_SDA_PIN 0
-#define I2C_SCL_PIN 1
-#define I2C_BLOCK i2c0
-#define I2C_SPEED 400000
+#define I2C0_ENABLED 1
+#define I2C0_PIN_SDA 0
+#define I2C0_PIN_SCL 1
+#define I2C0_SPEED 400000
 #define DISPLAY_FLIP 0
 #define DISPLAY_INVERT 0
 
