@@ -41,7 +41,6 @@
 #define GPIO_PIN_15 GpioAction::ASSIGNED_TO_ADDON
 #define GPIO_PIN_22 GpioAction::ASSIGNED_TO_ADDON
 
-
 // Keyboard Mapping Configuration
 //                                            // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
 #define KEY_DPAD_UP     HID_KEY_ARROW_UP      // UP     | UP     | UP      | UP       | UP     | UP     |
@@ -63,7 +62,6 @@
 #define KEY_BUTTON_A1   HID_KEY_9             // A1     | Guide  | Home    | PS       | 13     | ~      |
 #define KEY_BUTTON_A2   HID_KEY_F2            // A2     | ~      | Capture | ~        | 14     | ~      |
 #define KEY_BUTTON_FN   -1                    // Hotkey Function                                        |
-
 
 // On-board LED settings
 #define BOARD_LED_ENABLED 1
@@ -95,26 +93,6 @@
 #define BOARD_LEDS_PIN 22
 #define LED_BRIGHTNESS_MAXIMUM 50
 #define LED_FORMAT LED_FORMAT_GRB
-#define LEDS_PER_PIXEL 1
-
-#define LEDS_DPAD_LEFT   0
-#define LEDS_DPAD_DOWN   1
-#define LEDS_DPAD_RIGHT  2
-#define LEDS_DPAD_UP     13
-#define LEDS_BUTTON_B3   3
-#define LEDS_BUTTON_B4   4
-#define LEDS_BUTTON_R1   5
-#define LEDS_BUTTON_L1   6
-#define LEDS_BUTTON_B1   10
-#define LEDS_BUTTON_B2   9
-#define LEDS_BUTTON_R2   8
-#define LEDS_BUTTON_L2   7
-#define LEDS_BUTTON_A1   15
-#define LEDS_BUTTON_L3   11
-#define LEDS_BUTTON_R3   12
-#define LEDS_BUTTON_A2   14
-#define LEDS_BUTTON_S1   16
-#define LEDS_BUTTON_S2   17
 
 // SOCD
 #define DEFAULT_SOCD_MODE SOCD_MODE_NEUTRAL
@@ -225,5 +203,27 @@
   0x0F,0xFD,0xFF,0x9F,0xF0,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
+
+#define LIGHT_DATA_NAME_DEFAULT "ASi LVL WASD"
+#define LIGHT_DATA_SIZE_DEFAULT 18
+#define LIGHT_DATA_DEFAULT \
+      0,   1,   6,   7,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* LEFT  */ \
+      1,   1,   7,   8,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* DOWN  */ \
+      2,   1,   9,   9,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* RIGHT */ \
+      3,   1,  14,   8,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B3    */ \
+      4,   1,  17,   7,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B4    */ \
+      5,   1,  20,   6,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R1    */ \
+      6,   1,  23,   7,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L1    */ \
+      7,   1,  23,  10,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L2    */ \
+      8,   1,  20,   9,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R2    */ \
+      9,   1,  17,  10,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B2    */ \
+     10,   1,  14,  11,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B1    */ \
+     11,   1,  13,  14,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L3    */ \
+     12,   1,  16,  13,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R3    */ \
+     13,   1,   7,   6,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* UP    */ \
+     14,   1,  14,   5,   21, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* A2    */ \
+     15,   1,  17,   2,   20, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* A1    */ \
+     16,   1,  20,   2,   16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* S1    */ \
+     17,   1,  22,   2,   17, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO /* S2    */
 
 #endif

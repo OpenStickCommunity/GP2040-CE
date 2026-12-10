@@ -74,23 +74,6 @@
 #define BOARD_LEDS_PIN 3
 
 #define LED_BRIGHTNESS_MAXIMUM 50
-#define LEDS_PER_PIXEL 1
-
-#define LEDS_BUTTON_A2   0
-#define LEDS_BUTTON_L3   1
-#define LEDS_DPAD_LEFT   2
-#define LEDS_DPAD_DOWN   3
-#define LEDS_DPAD_RIGHT  4
-#define LEDS_BUTTON_B3   5
-#define LEDS_BUTTON_B4   6
-#define LEDS_BUTTON_R1   7
-#define LEDS_BUTTON_L1   8
-#define LEDS_BUTTON_L2   9
-#define LEDS_BUTTON_R2   10
-#define LEDS_BUTTON_B2   11
-#define LEDS_BUTTON_B1   12
-#define LEDS_BUTTON_R3   13
-#define LEDS_DPAD_UP     14
 
 #define HAS_I2C_DISPLAY 1
 #define I2C0_ENABLED 1
@@ -201,5 +184,24 @@
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, \
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, \
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00 
+
+#define LIGHT_DATA_NAME_DEFAULT "Mavercade KeebBrawler-04MX"
+#define LIGHT_DATA_SIZE_DEFAULT 15
+#define LIGHT_DATA_DEFAULT \
+      0,   1,   0,  15,   21, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* A2    */ \
+      1,   1,   1,   5,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L3    */ \
+      2,   1,   4,   6,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* LEFT  */ \
+      3,   1,   7,   6,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* DOWN  */ \
+      4,   1,  10,   7,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* RIGHT */ \
+      5,   1,  22,   6,   16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B3    */ \
+      6,   1,  24,   4,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B4    */ \
+      7,   1,  27,   4,   15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R1    */ \
+      8,   1,   8,  13,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L1    */ \
+      9,   1,  22,  13,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L2    */ \
+     10,   1,  27,   8,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R2    */ \
+     11,   1,  24,   8,   17, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B2    */ \
+     12,   1,  22,   8,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B1    */ \
+     13,   1,  29,   4,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R3    */ \
+     14,   1,  12,  13,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO /* UP    */
 
 #endif

@@ -63,21 +63,23 @@
 
 #define LED_BRIGHTNESS_MAXIMUM 50
 
-#define LEDS_DPAD_UP     0
-#define LEDS_DPAD_LEFT   1
-#define LEDS_DPAD_DOWN   2
-#define LEDS_DPAD_RIGHT  3
-#define LEDS_BUTTON_B3   4
-#define LEDS_BUTTON_B4   5
-#define LEDS_BUTTON_R1   6
-#define LEDS_BUTTON_L1   7
-#define LEDS_BUTTON_B1   8
-#define LEDS_BUTTON_B2   9
-#define LEDS_BUTTON_R2   10
-#define LEDS_BUTTON_L2   11
-#define LEDS_BUTTON_A2   12
-
 // Additional Button Support
 #define GPIO_PIN_01 GpioAction::BUTTON_PRESS_UP
+
+#define LIGHT_DATA_NAME_DEFAULT "Mavercade"
+#define LIGHT_DATA_SIZE_DEFAULT 12
+#define LIGHT_DATA_DEFAULT \
+      0,   1,   1,   0,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* UP    */ \
+      1,   1,   0,   1,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* LEFT  */ \
+      2,   1,   1,   2,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* DOWN  */ \
+      3,   1,   2,   1,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* RIGHT */ \
+      4,   1,   4,   0,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B3    */ \
+      5,   1,   5,   0,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B4    */ \
+      6,   1,   6,   0,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R1    */ \
+      7,   1,   7,   0,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* L1    */ \
+      8,   1,   4,   1,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B1    */ \
+      9,   1,   5,   1,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* B2    */ \
+     10,   1,   6,   1,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* R2    */ \
+     11,   1,   7,   1,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO /* L2    */
 
 #endif
