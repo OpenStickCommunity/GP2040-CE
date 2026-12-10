@@ -961,9 +961,10 @@ Flag bit 0, lighting, is set for a mode that presents this interface. XInput
 presents it when the `XInput Lighting` setting is Auto or Always On. Flag bit
 1, detected, marks a mode if its interface appears only once the board has
 detected a PC, a few seconds after it enumerates. XInput under Auto is such a
-mode. Flag bit 2, accepted, is set for a mode `SET_INPUT_MODE` accepts: one the
-firmware has a driver for, and one that requires the USB host peripheral only
-while it is enabled (page 8 flag bit 1), as the web configurator allows.
+mode, unless another USB function's XInput setting is Always On. Flag bit 2,
+accepted, is set for a mode `SET_INPUT_MODE` accepts: one the firmware has a
+driver for, and one that requires the USB host peripheral only while it is
+enabled (page 8 flag bit 1), as the web configurator allows.
 
 Capability bit 0, player, follows page 1's player table: XInput and SInput.
 The selected authentication method is `GamepadOptions.ps4AuthType` for PS4,

@@ -48,6 +48,10 @@ public:
 	// or one is AUTO and auto-detect recorded a PC host.
 	bool isXInputCompositeActive() const { return xinputComposite; }
 
+	// Combined XInput setting of the functions, from the saved options. ON if
+	// any is ON, else AUTO if any is AUTO.
+	USBFunctionSetting xinputSetting();
+
 	// XInput AUTO, called from the XInput driver's process loop. Records a PC
 	// host and reboots into the composite when a host enumerates without
 	// console authentication. Reboots to the stock identity after a bus reset
@@ -99,10 +103,6 @@ private:
 	static constexpr uint16_t FUNCTION_DESCRIPTOR_MAX = 9 + 9 + 7 + 7;
 	static constexpr uint16_t DESCRIPTOR_MAX = BASE_DESCRIPTOR_MAX + (MAX_FUNCTIONS * FUNCTION_DESCRIPTOR_MAX);
 	static_assert((16 + (24 * (1 + MAX_FUNCTIONS))) <= DESCRIPTOR_MAX, "compatible IDs fit the buffer");
-
-	// Combined XInput setting of the functions. ON if any is ON, else AUTO if
-	// any is AUTO.
-	USBFunctionSetting xinputSetting();
 
 	GPUSBFunction* functions[MAX_FUNCTIONS] = {};
 	uint8_t functionCount = 0;
