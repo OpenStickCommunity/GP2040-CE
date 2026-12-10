@@ -156,7 +156,7 @@ export default {
 		'Changes apply only to the active input profile.',
 	'lighting-report-header-text': 'Lighting Report Configuration',
 	'lighting-report-sub-header-text':
-		'For lighting software that drives lights through standard HID output values. Adds a red, green and blue value for each light in XInput, Keyboard, Generic HID and SInput modes, named after its light and channel, such as B1 R. The board shows the values from the first report until USB suspends or resets. It does not need the Host Lighting add-on, which is intended for more advanced lighting control.',
+		"For lighting software that drives lights through standard HID output values. Adds a red, green and blue value for each light in XInput, Keyboard, Generic HID and SInput modes, named after its light and channel, such as B1 R. The board shows the values from the first report until USB suspends or resets. It does not need the Host Lighting add-on, which is intended for more advanced lighting control. If your lighting software supports Host Lighting, use that instead, as it finds the board's layout by itself.",
 	'lighting-report-xinput-mode-label': 'XInput Lighting',
 	'lighting-report-xinput-mode-off': 'Off (stock identity, console-safe)',
 	'lighting-report-xinput-mode-on': 'Always On (PC-only identity)',
