@@ -6,6 +6,8 @@ import { FormikProps } from 'formik';
 import {
 	LED_COLORS,
 	LIGHT_TYPES,
+	getPlayerNumber,
+	isPlayerLight,
 	MAX_EXT_INPUT_LIGHT_COLOR_INDEXES,
 	getButtonColorKeys,
 	getLightInputLabel,
@@ -306,7 +308,12 @@ function ButtonLayoutPreview({
 										</ColorSelectOverlay>
 									);
 								}
-								case LIGHT_TYPES.Case: {
+								case LIGHT_TYPES.Case:
+								// Player lights are non-button lights: colour from nonButtonStaticColors
+								case LIGHT_TYPES.Player1Light:
+								case LIGHT_TYPES.Player2Light:
+								case LIGHT_TYPES.Player3Light:
+								case LIGHT_TYPES.Player4Light: {
 									return (
 										<ColorSelectOverlay
 											key={`case-light-${index}`}
@@ -369,14 +376,15 @@ function ButtonLayoutPreview({
 														textShadow: '0 0 3px black',
 													}}
 												>
-													{`C${light.GPIOPinOrNonButtonIndex}`}
+													{isPlayerLight(light.lightType)
+														? `P${getPlayerNumber(light.lightType)}`
+														: `C${light.GPIOPinOrNonButtonIndex}`}
 												</text>
 											</g>
 										</ColorSelectOverlay>
 									);
 								}
 								case LIGHT_TYPES.Turbo:
-								case LIGHT_TYPES.PlayerLight:
 									return (
 										<ColorSelectOverlay
 											key={`misc-light-${index}`}
