@@ -272,6 +272,7 @@ their change counters, which start again at 0 with each boot.
 | Dim for a session, or set the brightness | `SET_BRIGHTNESS`, unsaved or saved; 1 for the step shown, 8 for the step count |
 | Set an animation's speeds | `SET_ANIMATION_SPEED`; 13 for the speeds, 8 for the step count |
 | Switch the input mode | `SET_INPUT_MODE`; 2, 4 |
+| Reboot the board, into the web configurator or its UF2 bootloader | `REBOOT`. No pages |
 | Show what each input mode needs and supports | 2, 3 |
 | Name actions, light kinds and the other values the pages carry | 3 |
 | Full inventory and UI | 0, 2-4, 8-13 |
