@@ -15,8 +15,6 @@ BurstColor::BurstColor(Lights& InRGBLights, std::vector<int32_t> &InPressedPins,
     isButtonAnimation = true;
     pressedPins = InPressedPins;
 
-    
-
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
 
     bRandomColor = options.profiles[options.baseProfileIndex].bPressedSpecialColorIsRainbow;
@@ -50,6 +48,9 @@ BurstColor::BurstColor(Lights& InRGBLights, std::vector<int32_t> &InPressedPins,
     else
         BurstLength = MaxDimension;
         
+    OneLineGrid.assign(MaxYCoord+1, FGridEntry());
+    FullGrid.assign(MaxXCoord+1, OneLineGrid);
+
     CycleParameterChange();
 }
 
@@ -74,11 +75,6 @@ void BurstColor::Animate(RGB (&frame)[FRAME_MAX])
 {
     UpdateTime();
     UpdatePresses();
-
-    std::vector<FGridEntry> OneLineGrid;
-    OneLineGrid.assign(MaxYCoord+1, FGridEntry());
-    std::vector<std::vector<FGridEntry>> FullGrid;
-    FullGrid.assign(MaxXCoord+1, OneLineGrid);
 
     for(int xCoord = 0; xCoord <= MaxXCoord; ++xCoord)
     {

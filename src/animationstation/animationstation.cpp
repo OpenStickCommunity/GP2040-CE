@@ -707,6 +707,11 @@ uint8_t* AnimationStation::ButtonColorSlot(AnimationProfile& Profile, LightInput
 RGB AnimationStation::StaticGetNonPressedColorForLight(Lights* AllLights, uint32_t LightIndex) {
   AnimationStation & AnimStation = AnimationStation::getInstance();
   AnimationOptions & options = Storage::getInstance().getAnimationOptions();
+
+  // LEDs off (profile -1): no profile to read colours from
+  if (options.baseProfileIndex < 0)
+    return ColorBlack;
+
   int colIndex = 0;
   Light* thisLight = &(AllLights->AllLights[LightIndex]);
   if(thisLight->Type == LightType::LightType_ActionButton || thisLight->Type == LightType::LightType_Turbo)
