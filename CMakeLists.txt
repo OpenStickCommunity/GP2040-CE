@@ -188,6 +188,9 @@ endif()
 
 # We want a larger stack of 4kb per core instead of the default 2kb
 add_compile_definitions(PICO_STACK_SIZE=0x1000)
+# Out of memory: let malloc return NULL, so new (std::nothrow) gives nullptr and the existing
+# checks can handle it, instead of the SDK default of halting with panic("Out of memory")
+add_compile_definitions(PICO_MALLOC_PANIC=0)
 
 add_executable(${PROJECT_NAME}
 src/main.cpp
