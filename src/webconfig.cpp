@@ -287,9 +287,11 @@ struct DataAndStatusCode
 };
 
 // **** WEB SERVER Overrides and Special Functionality ****
-int set_file_data(fs_file* file, const DataAndStatusCode& dataAndStatusCode)
+// Takes the handler's reply over instead of copying it: the HTTP header goes in front of the
+// reply in the same buffer, so a large reply needs one buffer, not two
+int set_file_data(fs_file* file, DataAndStatusCode&& dataAndStatusCode)
 {
-    std::string* returnData = new std::string();
+    std::string header;
 
     const char* statusCodeStr = "";
     switch (dataAndStatusCode.statusCode)
@@ -300,20 +302,21 @@ int set_file_data(fs_file* file, const DataAndStatusCode& dataAndStatusCode)
         case HttpStatusCode::_500: statusCodeStr = "500 Internal Server Error"; break;
     }
 
-    returnData->clear();
-    returnData->append("HTTP/1.0 ");
-    returnData->append(statusCodeStr);
-    returnData->append("\r\n");
-    returnData->append(
+    header.append("HTTP/1.0 ");
+    header.append(statusCodeStr);
+    header.append("\r\n");
+    header.append(
         "Server: GP2040-CE " GP2040VERSION "\r\n"
         "Content-Type: application/json\r\n"
         "Access-Control-Allow-Origin: *\r\n"
         "Content-Length: "
     );
 
-    returnData->append(std::to_string(dataAndStatusCode.data.length()));
-    returnData->append("\r\n\r\n");
-    returnData->append(dataAndStatusCode.data);
+    header.append(std::to_string(dataAndStatusCode.data.length()));
+    header.append("\r\n\r\n");
+
+    std::string* returnData = new std::string(std::move(dataAndStatusCode.data));
+    returnData->insert(0, header);
 
     file->data = returnData->c_str();
     file->len = returnData->size();
