@@ -27,8 +27,33 @@ export const LIGHT_TYPES = {
 	ActionButton: 0,
 	Case: 1,
 	Turbo: 2,
-	PlayerLight: 3,
+	// Must match LightType in proto/enums.proto
+	Player1Light: 3,
+	Player2Light: 4,
+	Player3Light: 5,
+	Player4Light: 6,
 };
+
+export const PLAYER_LIGHT_TYPES = [
+	LIGHT_TYPES.Player1Light,
+	LIGHT_TYPES.Player2Light,
+	LIGHT_TYPES.Player3Light,
+	LIGHT_TYPES.Player4Light,
+];
+
+export const isPlayerLight = (lightType: number | undefined) =>
+	lightType !== undefined && PLAYER_LIGHT_TYPES.includes(lightType);
+
+// 1-4 for player lights, else 0
+export const getPlayerNumber = (lightType: number | undefined) =>
+	isPlayerLight(lightType)
+		? (lightType as number) - LIGHT_TYPES.Player1Light + 1
+		: 0;
+
+// Case and player lights are tied to a non-button index and take their colour
+// from nonButtonStaticColors (see StaticGetNonPressedColorForLight in firmware)
+export const isNonButtonLight = (lightType: number | undefined) =>
+	lightType === LIGHT_TYPES.Case || isPlayerLight(lightType);
 
 // Must match LightInputSource in proto/enums.proto
 export const LIGHT_INPUT_SOURCES = {

@@ -2,7 +2,12 @@ import { useDraggable } from '@dnd-kit/core';
 import { OverlayTrigger, Popover } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import { Light } from '../../Store/useLedStore';
-import { LIGHT_TYPES } from '../../Data/Leds';
+import {
+	LIGHT_TYPES,
+	getPlayerNumber,
+	isNonButtonLight,
+	isPlayerLight,
+} from '../../Data/Leds';
 
 type LightIndicatorProps = {
 	id: number;
@@ -65,7 +70,10 @@ export const LightIcon = ({
 			);
 		}
 		case LIGHT_TYPES.Turbo:
-		case LIGHT_TYPES.PlayerLight: {
+		case LIGHT_TYPES.Player1Light:
+		case LIGHT_TYPES.Player2Light:
+		case LIGHT_TYPES.Player3Light:
+		case LIGHT_TYPES.Player4Light: {
 			return (
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -154,7 +162,7 @@ export function LightIndicator({
 											{t('LedConfigPage:lightIndicator.gpio-case-label')}
 										</span>
 										<span>
-											{lightType === LIGHT_TYPES.Case
+											{isNonButtonLight(lightType)
 												? GPIOPinOrNonButtonIndex + 1
 												: GPIOPinOrNonButtonIndex}
 										</span>
@@ -170,8 +178,10 @@ export function LightIndicator({
 												t('LedConfigPage:lightIndicator.type-case')}
 											{lightType === LIGHT_TYPES.Turbo &&
 												t('LedConfigPage:lightIndicator.type-turbo')}
-											{lightType === LIGHT_TYPES.PlayerLight &&
-												t('LedConfigPage:lightIndicator.type-player-light')}
+											{isPlayerLight(lightType) &&
+												t('LedConfigPage:lightIndicator.type-player-light', {
+													player: getPlayerNumber(lightType),
+												})}
 										</span>
 									</div>
 									<div className="d-flex w-100 justify-content-between">
