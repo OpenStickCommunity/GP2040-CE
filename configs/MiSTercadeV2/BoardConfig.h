@@ -174,10 +174,6 @@
 //#define HOTKEY_01_DPAD_MASK 0      // None
 //#define HOTKEY_01_ACTION 4        // A1 / Home
 
-#define HOTKEY_00_AUX_MASK 0
-#define HOTKEY_00_BUTTONS_MASK 0
-#define HOTKEY_00_DPAD_MASK 0
-#define HOTKEY_00_ACTION 0
 
 #define HOTKEY_01_AUX_MASK 0
 #define HOTKEY_01_BUTTONS_MASK 0

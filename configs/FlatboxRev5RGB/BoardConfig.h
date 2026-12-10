@@ -91,7 +91,6 @@
 #define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
 
 #define PLED_TYPE PLED_TYPE_RGB
-#define PLED_COLOR 6 // ColorGreen index from Animation.h
 
 #define HAS_I2C_DISPLAY 0 //This needs to be defined or the LEDs will not work
 

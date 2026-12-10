@@ -31,9 +31,6 @@
 #ifndef PLED_TYPE
 #define PLED_TYPE PLED_TYPE_NONE
 #endif
-#ifndef PLED_COLOR
-#define PLED_COLOR 1 // ColorWhite index from Animation.h
-#endif
 
 static inline bool isValidPin(int32_t pin) {
     int32_t numBank0GPIOS = NUM_BANK0_GPIOS;
