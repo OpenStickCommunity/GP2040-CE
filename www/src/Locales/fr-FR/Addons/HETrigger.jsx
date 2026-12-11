@@ -64,8 +64,8 @@ export default {
 	'quick-finish-button': 'Terminer',
 	'switch-travel-label': 'Conversion de la course du switch (mm)',
 	'switch-travel-placeholder': 'ex. 4.0',
-	'overwrite-all-warning': 'Écraser tous les déclenchemeurs',
-	'overwrite-confirm': 'Confirmer l’écrasement de tous les déclenchemeurs',
+	'overwrite-all-warning': 'Écraser tous les déclencheurs',
+	'overwrite-confirm': 'Confirmer l’écrasement de tous les déclencheurs',
 	'next-calibration-text': 'Calibration suivante',
 	'finish-calibration-text': 'Terminer la calibration',
 	'calibrate-idle-button': 'Calibrer le repos',
@@ -116,5 +116,5 @@ export default {
 	'calibration-third-step':
 		'Enfin, ajustez le point d’activation afin de fixer la profondeur de déclenchement souhaitée. Une fois réglé, appuyez sur le switch pour vérifier qu’il s’active à la profondeur voulue.',
 	'calibration-manual-step':
-		'Veuillez ajuster manuellement les paramètres suivants du switch à effet Hall.Une fois les valeurs souhaitées déterminées, vous pouvez les copier et les appliquer à tous les déclencheurs du périphérique',
+		'Veuillez ajuster manuellement les paramètres suivants du switch à effet Hall. Une fois les valeurs souhaitées déterminées, vous pouvez les copier et les appliquer à tous les déclencheurs du périphérique',
 };
