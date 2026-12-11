@@ -1,5 +1,6 @@
 export default {
-	'sub-header-text': `Utilisez le visualiseur de broches GPIO pour voir la correspondance entre les boutons et les broches GPIO.`,
+	'sub-header-text':
+		'Utilisez le visualiseur de broches GPIO pour voir la correspondance entre les boutons et les broches GPIO.',
 	'alert-text':
 		'La configuration de boutons sur des broches non connectées ou non disponibles peut rendre le périphérique non fonctionnel. Pour réinitialiser une configuration invalide, allez sur la page <2>Réinitialiser les paramètres</2>.',
 	'pin-viewer': 'Visualiseur de broches GPIO',
@@ -18,6 +19,14 @@ export default {
 	'profile-pins-warning':
 		'Évitez de modifier les boutons et/ou directions utilisés pour les raccourcis de changement de profil. Sinon, il sera difficile de savoir quel profil est sélectionné !',
 	'profile-copy-base': 'Copier le profil de base',
+	'pin-inversion-label': 'Inverser les broches',
+	'profile-socd-mode-label': 'Mode de nettoyage SOCD',
+	'profile-socd-mode-global': 'Utiliser le réglage global',
+	'profile-socd-mode-description':
+		'Utilisé tant que ce profil est actif. Les broches du curseur SOCD restent prioritaires.',
+	'pin-inversion-tooltip':
+		"Affiche une case à cocher à côté de chaque broche. Les broches cochées sont considérées comme appuyées quand elles lisent un niveau haut, pour les switchs actifs à l'état haut comme les switchs optiques.",
+	'pin-invert-label': 'Inverser GP{{pin}}',
 	actions: {
 		NONE: 'Aucun',
 		RESERVED: 'Réservé',
@@ -55,6 +64,10 @@ export default {
 		SUSTAIN_SOCD_MODE_SECOND_WIN: 'Nettoyage SOCD : Dernier gagne',
 		SUSTAIN_SOCD_MODE_FIRST_WIN: 'Nettoyage SOCD : Premier gagne',
 		SUSTAIN_SOCD_MODE_BYPASS: 'Nettoyage SOCD : Désactivé',
+		SUSTAIN_SOCD_MODE_ADVANCED_1: 'SOCD-1',
+		SUSTAIN_SOCD_MODE_ADVANCED_2: 'SOCD-2',
+		SUSTAIN_SOCD_MODE_ADVANCED_3: 'SOCD-3',
+		SUSTAIN_SOCD_MODE_ADVANCED_4: 'SOCD-4',
 		BUTTON_PRESS_TURBO: 'Turbo',
 		BUTTON_PRESS_MACRO: 'Bouton macro',
 		BUTTON_PRESS_MACRO_1: 'Macro 1',
@@ -100,5 +113,14 @@ export default {
 		MENU_NAVIGATION_SELECT: 'Menu Valider',
 		MENU_NAVIGATION_BACK: 'Menu Retour',
 		MENU_NAVIGATION_TOGGLE: 'Menu Basculer',
+		ABSOLUTE_ANALOG_1: 'Analogique absolu 1',
+		ABSOLUTE_ANALOG_2: 'Analogique absolu 2',
+		ABSOLUTE_ANALOG_3: 'Analogique absolu 3',
+		ABSOLUTE_ANALOG_4: 'Analogique absolu 4',
+		ABSOLUTE_ANALOG_5: 'Analogique absolu 5',
+		ABSOLUTE_ANALOG_6: 'Analogique absolu 6',
+		ABSOLUTE_ANALOG_7: 'Analogique absolu 7',
+		ABSOLUTE_ANALOG_8: 'Analogique absolu 8',
+		ABSOLUTE_ANALOG_9: 'Analogique absolu 9',
 	},
 };

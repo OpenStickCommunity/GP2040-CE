@@ -1,7 +1,4 @@
 export default {
-	'header-text': 'Configuration de la disposition',
-	'layout-left-header-text': 'Disposition gauche',
-	'layout-right-header-text': 'Disposition droite',
 	layouts: {
 		left: {
 			BUTTON_LAYOUT_STICK: 'Stick',
@@ -46,6 +43,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_A: 'Défini par la carte - Alternative 5',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A: 'Défini par la carte - Alternative 6',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A: 'Défini par la carte - Alternative 7',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_A: 'Personnalisée',
 		},
 		right: {
 			BUTTON_LAYOUT_ARCADE: 'Arcade',
@@ -96,6 +94,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_B: 'Défini par la carte - Alternative 5',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_B: 'Défini par la carte - Alternative 6',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B: 'Défini par la carte - Alternative 7',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_B: 'Personnalisée',
 		},
 	},
 };

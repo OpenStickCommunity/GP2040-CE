@@ -17,6 +17,10 @@ export default {
 	'adc-pin-1': 'Broche ADC 1',
 	'adc-pin-2': 'Broche ADC 2',
 	'adc-pin-3': 'Broche ADC 3',
+	'adc-pin-4': 'Broche ADC 4',
+	'adc-pin-5': 'Broche ADC 5',
+	'adc-pin-6': 'Broche ADC 6',
+	'adc-pin-7': 'Broche ADC 7',
 	'action-assignment-sub-header':
 		'Affectation des actions de déclenchement à effet Hall',
 	'multiplexer-label': 'Multiplexeur',
@@ -26,8 +30,40 @@ export default {
 	'voltage-table-header-text': 'Tableau des tensions à effet Hall',
 	'voltage-table-idle-text': 'Repos',
 	'voltage-table-trigger-text': 'Déclenchement',
+	'voltage-table-pressed-text': 'Enfoncé',
 	'voltage-table-polarity-text': 'Polarité',
+	'voltage-table-rapid-trigger-text': 'Rapid Trigger',
+	'voltage-table-press-sensitivity-text': 'RT descente',
+	'voltage-table-release-sensitivity-text': 'RT remontée',
+	'voltage-table-continuous-text': 'RT continu',
+	'voltage-table-noise-text': 'Hystérésis',
 	'voltage-table-disabled-label': '(Désactivé)',
+	'voltage-table-enabled-label': 'Activé',
+	'voltage-table-off-label': 'Désactivé',
+	'voltage-table-na-label': 'N/D',
+	'voltage-table-separate-text': 'RT séparé',
+	'voltage-table-edit-label': 'Modifier le tableau',
+	'voltage-table-unsaved-text':
+		'{{count}} déclencheur(s) avec des modifications non enregistrées',
+	'voltage-table-discard-button': 'Annuler les modifications non enregistrées',
+	'voltage-table-discard-confirm':
+		'Annuler toutes les modifications non enregistrées des déclencheurs, y compris les calibrations pas encore enregistrées ?',
+	'direct-label': 'Direct',
+	'quick-calibration-button': 'Calibration rapide ⚡',
+	'quick-calibration-header-text': 'Calibration rapide',
+	'quick-calibration-instructions':
+		"Ouvrez cette fenêtre avec toutes les touches relâchées. Enfoncez chaque touche jusqu'en bas puis relâchez-la ; elle devient verte une fois sa course complète enregistrée. Cliquez sur Terminer quand vous avez fini. Seules les touches vertes sont mises à jour, et le point d'activation conserve la même proportion de la course. Pensez à cliquer ensuite sur Enregistrer les valeurs de déclenchement.",
+	'quick-raw-label': 'Brut',
+	'quick-min-label': 'Min',
+	'quick-max-label': 'Max',
+	'quick-calibrated-count': '{{count}} sur {{total}} calibrés',
+	'quick-no-triggers':
+		'Aucun déclencheur activé sur un multiplexeur avec une broche ADC.',
+	'quick-read-error': 'Impossible de lire les déclencheurs à effet Hall.',
+	'quick-cancel-button': 'Annuler',
+	'quick-finish-button': 'Terminer',
+	'switch-travel-label': 'Conversion de la course du switch (mm)',
+	'switch-travel-placeholder': 'ex. 4.0',
 	'overwrite-all-warning': 'Écraser tous les déclenchemeurs',
 	'overwrite-confirm': 'Confirmer l’écrasement de tous les déclenchemeurs',
 	'next-calibration-text': 'Calibration suivante',
@@ -40,6 +76,30 @@ export default {
 	'pressed-text': 'Enfoncé !',
 	'idle-input-text': 'Tension au repos',
 	'activation-input-text': 'Tension d’activation',
+	'actuation-point-text': "Point d'activation",
+	'unit-mm': 'mm',
+	'unit-raw': 'brut',
+	'rapid-trigger-description':
+		"Le Rapid Trigger active et désactive le bouton selon le sens du mouvement plutôt qu'à un point fixe. Il ne fonctionne qu'au-delà du point d'activation, sauf si le Rapid Trigger continu est activé.",
+	'rt-sensitivity-input-text': 'Sensibilité du Rapid Trigger',
+	'rt-sensitivity-description':
+		"Distance que le bouton doit remonter pour se relâcher, ou redescendre pour s'activer à nouveau. Plus la valeur est basse, plus c'est sensible.",
+	'rt-press-sensitivity-input-text': 'Sensibilité à la descente',
+	'rt-press-sensitivity-description':
+		"Distance que le bouton doit descendre pour s'activer à nouveau après un relâchement par Rapid Trigger.",
+	'rt-release-sensitivity-input-text': 'Sensibilité à la remontée',
+	'rt-release-sensitivity-description':
+		'Distance que le bouton doit remonter pour se relâcher.',
+	'rt-separate-sensitivity-label':
+		'Sensibilités de descente et de remontée séparées',
+	'rt-separate-sensitivity-description':
+		'Utiliser des distances différentes pour relâcher et pour réactiver le bouton.',
+	'rt-continuous-label': 'Rapid Trigger continu',
+	'rt-continuous-description':
+		"Garde le Rapid Trigger actif au-dessus du point d'activation jusqu'à ce que le bouton soit complètement relâché.",
+	'hysteresis-input-text': 'Hystérésis',
+	'hysteresis-description':
+		"Zone morte autour du point d'activation pour éviter les rebonds. C'est aussi la sensibilité minimale du Rapid Trigger : réglez-la au-dessus du bruit de votre capteur.",
 	'pressed-input-text': 'Tension enfoncée',
 	'activation-reading-text': 'Lecture du point de déclenchement :',
 	'calibrate-all-button': 'Tout calibrer 🧲',
@@ -47,18 +107,14 @@ export default {
 	'calibration-idle-text': 'Lecture de la tension au repos :',
 	'calibration-pressed-text': 'Lecture de la tension enfoncée :',
 	'calibration-flip-polarity': 'Inverser la polarité',
+	'calibration-flip-rapid-trigger': 'Activer le Rapid Trigger',
 	'calibration-back-button': 'Retour',
 	'calibration-first-step':
-		'Nous devons calibrer la tension de repos et la tension maximale en appui du switch à effet Hall. ' +
-		'Une fois cela fait, nous pourrons régler le point d’activation à la profondeur souhaitée. ' +
-		'Commencez par calibrer la tension au repos. Ne touchez pas au switch et cliquez sur « Calibrer le repos ».',
+		'Nous devons calibrer la tension de repos et la tension maximale en appui du switch à effet Hall. Une fois cela fait, nous pourrons régler le point d’activation à la profondeur souhaitée. Commencez par calibrer la tension au repos. Ne touchez pas au switch et cliquez sur « Calibrer le repos ».',
 	'calibration-second-step':
 		'Ensuite, appuyez complètement sur le switch pour atteindre la profondeur maximale. La position d’activation pourra être ajustée après la calibration.',
 	'calibration-third-step':
-		'Enfin, ajustez le point d’activation afin de fixer la profondeur de déclenchement souhaitée. ' +
-		'Une fois réglé, appuyez sur le switch pour vérifier qu’il s’active à la profondeur voulue.',
+		'Enfin, ajustez le point d’activation afin de fixer la profondeur de déclenchement souhaitée. Une fois réglé, appuyez sur le switch pour vérifier qu’il s’active à la profondeur voulue.',
 	'calibration-manual-step':
-		'Veuillez ajuster manuellement les paramètres suivants du switch à effet Hall.' +
-		'Une fois les valeurs souhaitées déterminées, vous pouvez les copier et les appliquer à tous les déclencheurs ' +
-		'du périphérique',
+		'Veuillez ajuster manuellement les paramètres suivants du switch à effet Hall.Une fois les valeurs souhaitées déterminées, vous pouvez les copier et les appliquer à tous les déclencheurs du périphérique',
 };
