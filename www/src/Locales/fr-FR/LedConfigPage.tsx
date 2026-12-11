@@ -94,7 +94,7 @@ export default {
 	},
 	theme: {
 		'profile-label': 'Profil actif',
-		'idle-timout-label': 'Délai avant extinction des lumières',
+		'idle-timout-label': 'Délai avant extinction des lumières (0 = désactivé)',
 		'current-led-brightness-label':
 			'Luminosité actuelle : {{percent}} % du maximum',
 		'profile-number': 'Profil {{profileNumber}}',

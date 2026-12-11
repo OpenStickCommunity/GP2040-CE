@@ -211,7 +211,7 @@ export default {
 	'profile-slider-position-label': 'Profil pour la Position {{position}}',
 	'tilt-socd-mode-0': 'Priorité Haut',
 	'tilt-socd-mode-1': 'Neutre',
-	'tilt-socd-mode-2': 'Dernier gagne',
+	'tilt-socd-mode-2': 'Le dernier l\'emporte',
 	'drv8833-rumble-header-text': 'Configuration de la vibration DRV8833',
 	'drv8833-rumble-left-motor-pin-label': 'Broche GPIO du moteur gauche',
 	'drv8833-rumble-right-motor-pin-label': 'Broche GPIO du moteur droite',

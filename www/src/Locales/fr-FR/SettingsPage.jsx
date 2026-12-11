@@ -58,8 +58,8 @@ export default {
 	'socd-cleaning-mode-options': {
 		'up-priority': 'Priorité Haut',
 		neutral: 'Neutre',
-		'last-win': 'Dernier gagne',
-		'first-win': 'Premier gagne',
+		'last-win': 'Le dernier l\'emporte',
+		'first-win': 'Le premier l\'emporte',
 		off: 'Désactivé',
 	},
 	'advanced-socd-description':
