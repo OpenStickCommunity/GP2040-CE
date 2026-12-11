@@ -20,6 +20,7 @@
 #include "rebootmodes.h"
 #include "storagemanager.h"
 #include "system.h"
+#include "usbfunctionmanager.h"
 #include "version.h"
 #include "animationstation.h"
 #include "pixel.h"
@@ -1025,8 +1026,11 @@ void HostLighting::inputModeRecord(uint16_t index, uint16_t groups, Writer& w) {
 			uint8_t flags = acceptedInputMode(m) ? INPUT_MODE_ACCEPTED : 0;
 			if (m.lighting == INPUT_MODE_LIGHTING_ALWAYS)
 				flags |= INPUT_MODE_LIT;
-			else if ((m.lighting == INPUT_MODE_LIGHTING_SETTING) && (options.xinputMode != HOST_LIGHTING_XINPUT_MODE_OFF))
-				flags |= INPUT_MODE_LIT | ((options.xinputMode == HOST_LIGHTING_XINPUT_MODE_AUTO) ? INPUT_MODE_DETECTED : 0);
+			else if ((m.lighting == INPUT_MODE_LIGHTING_SETTING) && (options.xinputMode != HOST_LIGHTING_XINPUT_MODE_OFF)) {
+				// The interface waits for a PC only while no USB function is ON
+				const bool detected = (USBFunctionManager::getInstance().xinputSetting() == USBFunctionSetting::AUTO);
+				flags |= INPUT_MODE_LIT | (detected ? INPUT_MODE_DETECTED : 0);
+			}
 			w.u8((uint8_t)m.mode);
 			w.u8(flags);
 		}
