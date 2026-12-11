@@ -149,20 +149,20 @@ export default {
 	'host-lighting-xinput-mode-on': 'Always On (PC-only identity)',
 	'host-lighting-xinput-mode-auto': 'Auto (console detected at plug-in)',
 	'host-lighting-xinput-mode-help':
-		'How XInput mode presents Host Lighting. Off keeps the stock controller identity that consoles need. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC at plug-in. Keyboard, Generic HID and SInput modes always present it.',
+		'How XInput mode presents Host Lighting. Off leaves it out. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC, about 4 seconds after plug-in when no console requests authentication. Keyboard, Generic HID and SInput modes always present it. On a console, set every USB function (XInput Lighting and XInput Keyboard) to Off or Auto.',
 	'host-lighting-allow-keyboard-mapping-changes-label':
 		'Allow Host Lighting apps to change the keyboard mapping',
 	'host-lighting-allow-keyboard-mapping-changes-help':
 		'Changes apply only to the active input profile.',
 	'lighting-report-header-text': 'Lighting Report Configuration',
 	'lighting-report-sub-header-text':
-		'For lighting software that drives lights through standard HID output values. Adds a red, green and blue value for each light in XInput, Keyboard, Generic HID and SInput modes, named after its light and channel, such as B1 R. The board shows the values from the first report until USB suspends or resets. It does not need the Host Lighting add-on, which is intended for more advanced lighting control.',
+		"For lighting software that drives lights through standard HID output values. Adds a red, green and blue value for each light in XInput, Keyboard, Generic HID and SInput modes, named after its light and channel, such as B1 R. The board shows the values from the first report until USB suspends or resets. It does not need the Host Lighting add-on, which is intended for more advanced lighting control. If your lighting software supports Host Lighting, use that instead, as it finds the board's layout by itself.",
 	'lighting-report-xinput-mode-label': 'XInput Lighting',
 	'lighting-report-xinput-mode-off': 'Off (stock identity, console-safe)',
 	'lighting-report-xinput-mode-on': 'Always On (PC-only identity)',
 	'lighting-report-xinput-mode-auto': 'Auto (console detected at plug-in)',
 	'lighting-report-xinput-mode-help':
-		'How XInput mode presents the lighting report. Off keeps the stock controller identity that consoles need. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC at plug-in. Keyboard, Generic HID and SInput modes always present it.',
+		'How XInput mode presents the lighting report. Off leaves it out. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC, about 4 seconds after plug-in when no console requests authentication. Keyboard, Generic HID and SInput modes always present it. On a console, set every USB function (XInput Lighting and XInput Keyboard) to Off or Auto.',
 	'keyboard-host-header-text': 'Keyboard/Mouse Host Configuration',
 	'keyboard-host-sub-header-text': 'Keyboard Buttons',
 	'keyboard-host-mouse-header-text': 'Mouse Buttons',
