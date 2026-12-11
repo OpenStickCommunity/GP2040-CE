@@ -10,8 +10,12 @@ export default {
 		'layout-header': 'Options de disposition',
 		'mode-header': 'Options de mode',
 		'button-layout-header': 'Disposition des boutons',
+		'custom-layout-header': 'Dispositions personnalisées (avancé)',
 		'status-layout-header': "Disposition de la barre d'état",
 		'history-layout-header': "Disposition de l'historique des entrées",
+		'splash-image-header': 'Image de démarrage',
+		'splash-text-header': 'Texte de démarrage',
+		'display-saver-header': "Économiseur d'écran",
 	},
 	table: {
 		header:
@@ -30,15 +34,36 @@ export default {
 		'button-layout-label': 'Disposition des boutons (Gauche)',
 		'button-layout-right-label': 'Disposition des boutons (Droite)',
 		'button-layout-orientation': 'Orientation de la disposition des boutons',
+		'custom-layout-description':
+			"Saisissez votre disposition personnalisée sous forme de tableau JSON d'éléments. Consultez la documentation pour le format correct et des exemples.",
+		'custom-layout-preview-tip':
+			"Activez ou désactivez l'aperçu en direct en appuyant sur {{button}} sur votre manette.",
+		'custom-layout-left-label': 'Code de la disposition personnalisée (gauche)',
+		'custom-layout-right-label':
+			'Code de la disposition personnalisée (droite)',
+		'custom-layout-element-count': '{{count}} élément(s) analysé(s)',
+		'custom-layout-empty': 'Aucune disposition personnalisée définie',
+		'custom-layout-format-button': 'Formater',
 		'splash-mode-label': "Mode de l'écran d'accueil",
 		'splash-duration-label':
 			"Durée de l'écran d'accueil (en secondes, 0 pour toujours activé)",
+		'splash-text-lines-label': 'Lignes du texte de démarrage',
+		'splash-text-duration-label':
+			'Durée du texte de démarrage (secondes, 0 pour toujours affiché)',
+		'splash-text-line-label': 'Ligne {{line}}',
+		'splash-text-help':
+			"Jusqu'à {{max}} caractères par ligne, chacune centrée à l'écran.",
+		'splash-text-preview-help':
+			'En mode configuration web, appuyez sur {{button}} pour afficher un aperçu.',
 		'display-saver-timeout-label': "Délai d'extinction de l'écran (en minutes)",
+		'display-saver-timeout-short-label':
+			"Délai de l'économiseur d'écran (min, 0 pour désactivé)",
 		'screen-saver-mode-label': "Mode de l'économiseur d'écran",
 		'inverted-label': 'Inversé',
 		'power-management-header': "Gestion de l'alimentation",
 		'turn-off-when-suspended': 'Éteindre lors de la mise en veille',
 		'input-history-label': 'Historique des entrées',
+		'display-contrast-label': 'Contraste de l’écran',
 		'display-state': {
 			disabled: 'Désactivé',
 			enabled: 'Activé',
@@ -51,6 +76,10 @@ export default {
 		},
 		'splash-modes': {
 			enabled: "Activé (Écran d'accueil personnalisé)",
+			'image-only': 'Activé (image de démarrage uniquement)',
+			'text-only': 'Activé (texte de démarrage uniquement)',
+			'image-then-text': 'Activé (image puis texte)',
+			'text-then-image': 'Activé (texte puis image)',
 			'close-in': 'Zoom sur le logo',
 			'close-in-custom': 'Zoom sur le logo personnalisé',
 			disabled: 'Désactivé',

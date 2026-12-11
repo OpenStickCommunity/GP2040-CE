@@ -18,5 +18,6 @@ export default {
 	},
 	'keyboard-mapper': {
 		'key-header': 'Touche',
+		'send-key-header': 'Envoyer la touche',
 	},
 };
