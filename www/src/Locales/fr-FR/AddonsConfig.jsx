@@ -37,7 +37,7 @@ export default {
 	'analog-calibration-rotation-overview':
 		"Lancez la calibration et balayez lentement toute l'amplitude plusieurs fois. Sélectionnez « Capturer le centre au repos », puis lâchez le stick sans le toucher jusqu'à la fin de la calibration. Enregistrez la configuration et redémarrez pour l'appliquer.",
 	'analog-calibration-rotate':
-		'Faites tourner lentement le stick le long de tout son bord extérieur plusieurs fois, ou balayez un axe connecté seul sur toute sa course. Sélectionnez ensuite « Capturer le centre au repos ».',
+		'Faites tourner lentement le stick sur toute son amplitude plusieurs fois, ou faites parcourir toute sa course à un axe connecté individuellement. Sélectionnez ensuite « Capturer le centre au repos ».',
 	'analog-calibration-done-rotating': 'Capturer le centre au repos',
 	'analog-calibration-release':
 		'Lâchez le stick et ne le touchez plus. Le centre sera capturé automatiquement dès que les mesures seront stables.',
@@ -45,11 +45,11 @@ export default {
 	'analog-calibration-connection-timeout':
 		"La manette n'a pas répondu. Vérifiez la connexion et réessayez.",
 	'analog-calibration-rest-timeout':
-		"Le stick ne s'est pas stabilisé loin de ses butées. Relâchez-le complètement et relancez la calibration.",
+		"Le stick ne s'est pas stabilisé en position de repos. Relâchez-le complètement, puis relancez la calibration.",
 	'analog-calibration-select-pins':
-		'Sélectionnez au moins une broche ADC analogique et enregistrez avant de calibrer.',
+		'Sélectionnez au moins une broche ADC analogique et enregistrez la configuration avant de lancer la calibration.',
 	'analog-calibration-save-pins':
-		'Enregistrez les broches analogiques sélectionnées avant de calibrer.',
+		'Enregistrez les broches analogiques sélectionnées avant de lancer la calibration.',
 	'analog-manual-calibration-mode-stick-1':
 		'Mode de calibration manuelle du stick 1',
 	'analog-manual-calibration-mode-stick-2':
@@ -76,7 +76,7 @@ export default {
 	'turbo-hold-to-clear-time-label': 'Durée de maintien (secondes)',
 	'turbo-shmup-mode-label': 'MODE SHMUP',
 	'turbo-shmup-description':
-		"Le mode SHMUP permet de définir un ou plusieurs boutons en Turbo permanent et, si besoin, d'attribuer une broche GPIO séparée à une version « charge » de ce bouton.",
+		"Le mode SHMUP permet de définir un ou plusieurs boutons en Turbo permanent et, si nécessaire, d'attribuer une broche GPIO distincte pour activer la fonction de tir chargé.",
 	'turbo-shmup-always-on-1-label': 'Turbo toujours activé 1',
 	'turbo-shmup-always-on-2-label': 'Turbo toujours activé 2',
 	'turbo-shmup-always-on-3-label': 'Turbo toujours activé 3',
@@ -145,10 +145,9 @@ export default {
 	'snes-extension-data-pin-label': 'Broche GPIO de données',
 	'snes-extension-desc-header': 'Mappage des extensions SNES',
 	'focus-mode-header-text': 'Configuration du mode Focus',
-	'host-lighting-header-text':
-		"Configuration de l'éclairage par l'hôte (Host Lighting)",
+	'host-lighting-header-text': "Configuration de l'éclairage piloté par l'hôte",
 	'host-lighting-sub-header-text':
-		"Pour les applications compatibles Host Lighting. Elles pilotent les LED RGB(W) via une interface USB dédiée dans les modes XInput, Clavier, HID générique et SInput, et peuvent lire la carte et modifier ses réglages. Les animations de la carte reprennent automatiquement quand l'application rend la main ou ne communique plus. Le module Rapport d'éclairage n'est pas nécessaire : il est destiné à un contrôle plus simple de l'éclairage.",
+		"Pour les applications compatibles avec le pilotage de l'éclairage par l'hôte. Elles contrôlent les LED RGB(W) via une interface USB dédiée dans les modes XInput, Clavier, HID générique et SInput. Elles peuvent également lire les informations de la carte et modifier ses paramètres. Les animations intégrées reprennent automatiquement lorsque l'application libère le contrôle ou cesse de communiquer. Le module Rapport d'éclairage n'est pas nécessaire : il est destiné à un contrôle de l'éclairage plus simple.",
 	'host-lighting-xinput-mode-label': 'Éclairage en XInput',
 	'host-lighting-xinput-mode-off':
 		"Désactivé (identité d'origine, compatible consoles)",
@@ -162,7 +161,7 @@ export default {
 		"Les modifications ne s'appliquent qu'au profil d'entrée actif.",
 	'lighting-report-header-text': "Configuration du rapport d'éclairage",
 	'lighting-report-sub-header-text':
-		"Pour les logiciels d'éclairage qui pilotent les lumières via les valeurs de sortie HID standard. Ajoute une valeur rouge, verte et bleue pour chaque lumière dans les modes XInput, Clavier, HID générique et SInput, nommée d'après sa lumière et son canal, par exemple B1 R. La carte affiche les valeurs du premier rapport jusqu'à la mise en veille ou la réinitialisation USB. Le module Host Lighting n'est pas nécessaire : il est destiné à un contrôle plus avancé de l'éclairage.",
+		"Pour les logiciels d'éclairage qui pilotent les LED à l'aide des valeurs de sortie HID standard. Ajoute une valeur rouge, verte et bleue pour chaque LED dans les modes XInput, Clavier, HID générique et SInput. Chaque valeur est identifiée par la LED et le canal correspondants, par exemple B1 R. La carte conserve les valeurs du premier rapport reçu jusqu'à la mise en veille ou à la réinitialisation de l'USB. Le module Host Lighting n'est pas nécessaire : il est destiné à un contrôle de l'éclairage plus avancé.",
 	'lighting-report-xinput-mode-label': 'Éclairage en XInput',
 	'lighting-report-xinput-mode-off':
 		"Désactivé (identité d'origine, compatible consoles)",

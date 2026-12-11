@@ -21,7 +21,7 @@ export default {
 		description:
 			"Cette section permet d'organiser visuellement et de configurer la position de chaque lumière. C'est utile pour faire correspondre les LED ou les voyants à leur emplacement physique sur votre appareil ou votre boîtier. Faites glisser les lumières sur la grille ou ajustez leurs coordonnées manuellement selon votre installation.",
 		warning:
-			'Modifier les options de disposition peut casser votre configuration LED. Procédez avec prudence.',
+			'Modifier les paramètres de disposition peut perturber le fonctionnement de votre configuration LED. Procédez avec prudence.',
 		'add-button-light': 'Ajouter une lumière de bouton',
 		'add-case-light': 'Ajouter une lumière de boîtier',
 		'add-turbo-light': 'Ajouter une lumière Turbo',
@@ -94,7 +94,7 @@ export default {
 	},
 	theme: {
 		'profile-label': 'Profil actif',
-		'idle-timout-label': "Délai d'extinction des lumières (0 = désactivé)",
+		'idle-timout-label': 'Délai avant extinction des lumières',
 		'current-led-brightness-label':
 			'Luminosité actuelle : {{percent}} % du maximum',
 		'profile-number': 'Profil {{profileNumber}}',
@@ -120,9 +120,9 @@ export default {
 			"Couleur spéciale à l'appui en arc-en-ciel",
 		'switch-specialnonpressed-rainbow-label':
 			'Couleur spéciale au repos en arc-en-ciel',
-		'layout-mode-label': 'Mode disposition',
+		'layout-mode-label': 'Mode de disposition',
 		'layout-mode-description':
-			'Le mode disposition permet de configurer manuellement la position des LED et les broches GPIO.',
+			'Le mode de disposition permet de configurer manuellement la position des LED et leurs broches GPIO.',
 		'switch-specialcase-rainbow-label':
 			'Couleur spéciale du boîtier en arc-en-ciel',
 		'rain-speed-low': 'Faible',
@@ -159,7 +159,7 @@ export default {
 		PRESSED_EFFECT_RANDOM: 'Aléatoire',
 		PRESSED_EFFECT_JIGGLESTATIC: 'Scintillement fixe',
 		PRESSED_EFFECT_JIGGLETWOSTATIC: 'Scintillement deux couleurs fixes',
-		PRESSED_EFFECT_BURST: 'Explosion',
-		PRESSED_EFFECT_BURST_SMALL: 'Petite explosion',
+		PRESSED_EFFECT_BURST: 'Impulsion',
+		PRESSED_EFFECT_BURST_SMALL: 'Petite impulsion',
 	},
 };

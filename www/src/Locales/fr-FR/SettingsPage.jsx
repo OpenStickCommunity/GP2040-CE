@@ -70,8 +70,8 @@ export default {
 	'advanced-socd-left-right-label': 'Gauche + Droite',
 	'advanced-socd-action-label': 'SOCD personnalisé : {{name}}',
 	'advanced-socd-axis-neutral': 'Neutre',
-	'advanced-socd-axis-last-win': 'Dernier gagne',
-	'advanced-socd-axis-first-win': 'Premier gagne',
+	'advanced-socd-axis-last-win': "Le dernier l'emporte",
+	'advanced-socd-axis-first-win': "Le premier l'emporte",
 	'advanced-socd-axis-off': 'Désactivé',
 	'advanced-socd-axis-up-priority': 'Priorité Haut',
 	'profile-label': 'Profil',
@@ -87,7 +87,7 @@ export default {
 	'ps4-id-mode-label': "Mode d'identification",
 	'ps4-id-mode-explanation-text':
 		"<ul><li>Le mode console est utilisé lors de la connexion principalement à une console PS4.</li><li>Le mode Remote/Emulation doit être utilisé uniquement lors de la connexion à une couche d'émulation ou à un environnement de jeu à distance nécessitant un contrôleur compatible DualShock 4.</li></ul>",
-	'generic-dpad-mode-label': 'Remontée de la croix directionnelle',
+	'generic-dpad-mode-label': 'Transmission de la croix directionnelle',
 	'generic-dpad-mode-options': {
 		'hat-and-buttons': 'Hat + boutons',
 		'hat-only': 'Hat uniquement',
@@ -95,7 +95,7 @@ export default {
 	},
 	'keyboard-interface-label': 'Interface clavier',
 	'keyboard-interface-text':
-		"Pour combiner clavier et manette. Ajoute un clavier comme entrée secondaire à côté de la manette de ce mode, qui reste l'entrée principale, dans les modes XInput, HID générique et SInput. Les boutons avec Envoyer la touche activé envoient des touches clavier, les autres restent sur la manette.",
+		"Permet de combiner les entrées clavier et manette. Ajoute un clavier comme périphérique d'entrée secondaire, en complément de la manette qui reste le périphérique principal, dans les modes XInput, HID générique et SInput. Les boutons pour lesquels l'option « Envoyer la touche » est activée envoient des touches du clavier. Les autres restent affectés à la manette.",
 	'keyboard-interface-xinput-mode-label': 'Clavier en XInput',
 	'keyboard-interface-xinput-mode-options': {
 		off: "Désactivé (identité d'origine, compatible consoles)",
@@ -105,7 +105,7 @@ export default {
 	'keyboard-interface-xinput-mode-help':
 		"Comment le mode XInput présente l'interface clavier. Désactivé conserve l'identité de manette d'origine dont les consoles ont besoin. Toujours activé la présente dès le démarrage, sur PC uniquement. Auto la présente dès que la carte détecte un PC au branchement. Les modes HID générique et SInput la présentent toujours.",
 	'keyboard-interface-send-key-text':
-		"Activez Envoyer la touche pour chaque bouton qui doit envoyer sa touche clavier au lieu de son entrée manette. Les autres boutons restent sur la manette. Si le mode de la croix directionnelle est réglé sur Analogique gauche ou Analogique droit, les directions restent sur la manette et n'envoient aucune touche.",
+		"Activez l'option « Envoyer la touche » pour chaque bouton qui doit envoyer une touche du clavier au lieu de transmettre son entrée à la manette. Les autres boutons restent affectés à la manette. Lorsque le mode de la croix directionnelle est réglé sur Stick analogique gauche ou Stick analogique droit, les directions restent affectées à la manette et n'envoient aucune touche.",
 	'switch-pro-controller-type-label': 'Type de manette',
 	'switch-pro-controller-type-options': {
 		pro: 'Manette Pro',
@@ -305,12 +305,12 @@ export default {
 		'turbo-count-down': 'Réduire la cadence du turbo',
 		'ls-up': 'Stick gauche haut',
 		'ls-down': 'Stick gauche bas',
-		'ls-left': 'Stick gauche gauche',
-		'ls-right': 'Stick gauche droite',
+		'ls-left': 'Stick gauche vers la gauche',
+		'ls-right': 'Stick gauche vers la droite',
 		'rs-up': 'Stick droit haut',
 		'rs-down': 'Stick droit bas',
-		'rs-left': 'Stick droit gauche',
-		'rs-right': 'Stick droit droite',
+		'rs-left': 'Stick droit vers la gauche',
+		'rs-right': 'Stick droit vers la droite',
 		'socd-advanced-1': 'SOCD-1',
 		'socd-advanced-2': 'SOCD-2',
 		'socd-advanced-3': 'SOCD-3',
