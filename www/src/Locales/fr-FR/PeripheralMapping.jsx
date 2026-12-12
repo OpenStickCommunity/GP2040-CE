@@ -28,6 +28,9 @@ export default {
 	'pin-sck-label': 'SCK',
 	'pin-tx-label': 'TX',
 	'pin-dp-label': 'D+',
+	'pin-dm-label': 'D-',
+	'usb-pins-consecutive':
+		'D+ et D- doivent utiliser des broches GPIO consécutives.',
 	'pin-enable5v-label': 'Activer 5V',
 	'option-order-label': 'Ordre des broches GPIO',
 	'option-order-choice-0-label': 'D+/D-',
