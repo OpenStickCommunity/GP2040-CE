@@ -1,19 +1,21 @@
-# Host Lighting
+# Host Lighting Protocol
 
 Host Lighting lets software on a connected PC drive a GP2040-CE board's RGB
-LEDs in real time over USB, alongside the normal controller function. A host
-application can show game state, per-button effects or ambient scenes on the
-board's lights. The on-board animations return when the host stops.
+LEDs in real time over USB, alongside the normal controller function. Its wire
+protocol is the Host Lighting Protocol (HLP). A host application can show game
+state, per-button effects or ambient scenes on the board's lights. It can also
+read the board's configuration, change its settings and input mode, and reboot
+it. The on-board animations return when the host stops.
 
 ## Overview
 
-- The Host Lighting add-on is disabled by default. While Host Lighting and its
-  optional USB functions are disabled, every input mode presents USB
-  descriptors byte-identical to stock firmware.
+- The Host Lighting add-on is disabled by default. Host Lighting is one of the
+  board's optional USB functions, with the lighting report and the keyboard
+  interface. While every USB function is disabled, every input mode presents
+  USB descriptors byte-identical to stock firmware.
 - XInput, Keyboard, Generic HID and SInput modes carry it. Console modes never
-  do. In XInput mode a console sees a stock controller unless Host Lighting's
-  or the lighting report's XInput Lighting, or the keyboard interface's XInput
-  Keyboard, is Always On.
+  do. In XInput mode a console sees a stock controller unless a USB function's
+  XInput setting is Always On.
 - The lighting report, its own add-on and off by default, gives software that
   drives lights through standard HID output values a red, green and blue
   value for each light.
@@ -25,9 +27,10 @@ board's lights. The on-board animations return when the host stops.
   Host software needs no per-board configuration and no update when a new board
   is released.
 - A host can also switch the input profile, animation, animation speed and
-  brightness as the board's hotkeys do, and change the input mode. It can set
-  the codes the Keyboard input mode and the keyboard interface send when the
-  user allows it.
+  brightness as the board's hotkeys do, and change the input mode. It can
+  reboot the board, into the web configurator or its UF2 bootloader. It can
+  set the codes the Keyboard input mode and the keyboard interface send when
+  the user allows it.
 
 Users need only this section, How it works, Supported modes and Lighting
 report. Host developers continue with Discovery and Typical host flow, and use
@@ -37,8 +40,9 @@ the Protocol reference as needed.
 
 The add-on is disabled by default, like all GP2040-CE add-ons. Enable it in the
 web configurator, under
-`Configuration > Add-Ons Configuration > Host Lighting`. Board makers can ship
-it enabled by defining `HOST_LIGHTING_ENABLED 1` in a board config.
+`Configuration > Add-Ons Configuration > Host Lighting Configuration`. Board
+makers can ship it enabled by defining `HOST_LIGHTING_ENABLED 1` in a board
+config.
 
 When enabled, supported input modes expose one extra vendor-defined HID
 interface next to the regular controller interface. Hosts exchange fixed
@@ -92,26 +96,27 @@ Lighting section, decides when the board presents the lighting interface.
 - **Always On**: The board presents the composite identity from boot. It works
   only on a PC while this is set.
 - **Off**: XInput mode has no lighting interface. The board presents the stock
-  XInput identity unless the keyboard interface's XInput Keyboard or the
-  lighting report's XInput Lighting is Always On, or either is Auto on a PC.
+  XInput identity unless another USB function's XInput setting is Always On,
+  or Auto on a PC.
 
-The keyboard interface's XInput Keyboard, on the web configurator's Settings
-page, and the lighting report's XInput Lighting take part in the same choice.
-Each setting counts only while its function is enabled. The board presents the
+Every USB function has an XInput setting, and they all take part in the same
+choice. The lighting report's is its own XInput Lighting. The keyboard
+interface's is XInput Keyboard, on the web configurator's Settings page. Each
+setting counts only while its function is enabled. The board presents the
 composite from boot when any setting is Always On. Otherwise it detects the
 host as in Auto when any setting is Auto. The composite carries each interface
 with a setting other than Off, in this order: the keyboard interface, the
 lighting report, the lighting interface.
 
 The composite presents its own USB identity, chosen so that Windows queries the
-MS OS descriptors that bind its Xbox 360 driver. A user USB ID override
+MS OS descriptors that bind its Xbox 360 driver. A user VID and PID override
 replaces that identity. Windows caches the result of the query for each
-VID:PID. An ID the PC has already seen on a device without those descriptors
-can leave the controller interface unbound on that PC.
+VID:PID. A VID and PID the PC has already seen on a device without those
+descriptors can leave the controller interface unbound on that PC.
 
 The lighting interface is HID class and enumerates regardless, so Host Lighting
-works under an overridden ID. If the controller side fails after an override in
-this mode, choose an ID that PC has not seen before.
+works under an overridden VID and PID. If the controller side fails after an
+override in this mode, choose a VID and PID that PC has not seen before.
 
 ## Lighting report
 
@@ -154,8 +159,8 @@ Then send `HELLO`. Require the `GPHL` magic (GP2040-CE Host Lighting) and
 protocol major version 2, and check that the reply lists the commands and pages
 the host uses. Bind a board persistently by the factory-unique board ID in the
 `HELLO` reply, never by device path. A device path changes with the USB port,
-and with the lighting interface's number, which moves when the keyboard
-interface or the lighting report is turned on.
+and with the lighting interface's number, which moves when another USB function
+is turned on.
 
 On Linux a board's hidraw node is open only to root until a udev rule grants
 access. The [gp2040ce-hostlighting][tools] README gives a rule for the lighting
@@ -267,6 +272,7 @@ their change counters, which start again at 0 with each boot.
 | Dim for a session, or set the brightness | `SET_BRIGHTNESS`, unsaved or saved; 1 for the step shown, 8 for the step count |
 | Set an animation's speeds | `SET_ANIMATION_SPEED`; 13 for the speeds, 8 for the step count |
 | Switch the input mode | `SET_INPUT_MODE`; 2, 4 |
+| Reboot the board, into the web configurator or its UF2 bootloader | `REBOOT`. No pages |
 | Show what each input mode needs and supports | 2, 3 |
 | Name actions, light kinds and the other values the pages carry | 3 |
 | Full inventory and UI | 0, 2-4, 8-13 |
@@ -276,9 +282,9 @@ their change counters, which start again at 0 with each boot.
 
 ## Protocol reference
 
-The wire protocol on this interface is the Host Lighting Protocol (HLP). The
-`GPHL` magic in `HELLO` replies and the `hlp-` prefix of the reference tools
-name it. This section describes HLP 2.0. Multi-byte fields are little-endian.
+The wire protocol on this interface is HLP. The `GPHL` magic in `HELLO` replies
+and the `hlp-` prefix of the reference tools name it. This section describes
+HLP 2.0. Multi-byte fields are little-endian.
 
 In the Protocol reference and the sections after it, the words must, must not,
 should, should not and may have the meanings RFC 2119 gives them. They are
@@ -1791,17 +1797,24 @@ and its acknowledgement take 4 ms and a one-report frame 2 ms.
 Any application that can read and write HID reports can implement the protocol.
 Examples:
 
-- [gp2040ce-hostlighting][tools] is a Python library for hosts, with
-  reference tools for discovery, capability decoding, LED control, settings,
-  events, board management, conformance checks and performance measurements.
-- hlp-spice2x shows the cabinet lighting of games running under spice2x on a
-  GP2040-CE controller's buttons.
-- MESH (Modern Emulator State Hub) is a cross-platform desktop app that drives
-  controller lighting from emulator game state. It discovers boards
-  automatically, seeds per-button LED maps from the capability pages, and
-  leaves the board's own animations running when idle.
+- [gp2040ce-hostlighting][tools] is the reference host for HLP, built alongside
+  the firmware to show how an application talks to a board. Applications can
+  use it as a Python library, installed with
+  `pip install gp2040ce-hostlighting`, or read its code as a worked example.
+  Its `hlp` app runs on Windows, macOS and Linux with no Python needed. It can
+  light a board, show and change its settings, switch the input mode, reboot
+  it and check it against this specification.
+- [MESH][mesh] (Modern Emulator State Hub) lights a controller to match each
+  game's button colours. It reacts to game combos and in-game events with its
+  own lighting effects. It can also switch the input mode and reboot the board,
+  including into the UF2 bootloader for a firmware update. When the user allows
+  it, it can change the keyboard mapping too.
+- [hlp-spice2x][spice2x] shows the cabinet lighting of games running under
+  spice2x on a GP2040-CE controller's buttons.
 
 [tools]: https://github.com/djGLiTCH/gp2040ce-hostlighting
+[mesh]: https://github.com/djGLiTCH/MESH
+[spice2x]: https://github.com/djGLiTCH/hlp-spice2x
 
 ## Changelog
 
