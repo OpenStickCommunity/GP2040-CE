@@ -2200,6 +2200,25 @@ void migrateTurboPinToGpio(Config& config) {
     }
 }
 
+// 0.7.x stored brightness as a step out of ledOptions.brightnessSteps (default 5).
+// Current firmware uses a fixed 10 steps, so rescale to keep the same output.
+void migrateBrightnessSteps(Config& config) {
+    if (!config.ledOptions.has_brightnessSteps)
+        return;
+
+    const uint32_t oldSteps = config.ledOptions.brightnessSteps;
+    const uint32_t newSteps = AnimationStation::getInstance().getBrightnessSteps();
+
+    if (config.animationOptions.has_brightness && oldSteps > 0 && oldSteps != newSteps) {
+        uint32_t scaled = (config.animationOptions.brightness * newSteps + oldSteps / 2) / oldSteps;
+        config.animationOptions.brightness = std::min(scaled, newSteps);
+    }
+
+    // One-shot: drop the deprecated field so this never runs again
+    config.ledOptions.has_brightnessSteps = false;
+    config.ledOptions.brightnessSteps = 0;
+}
+
 void migrateAuthenticationMethods(Config& config) {
     // Auth migrations
     GamepadOptions & gamepadOptions = config.gamepadOptions;
@@ -2496,6 +2515,9 @@ void ConfigUtils::load(Config& config)
     // run migrations
     if (!config.migrations.hotkeysMigrated)
         hotkeysMigration(config);
+
+    if (loaded && savedBeforeV080(config))
+        migrateBrightnessSteps(config);
 
     // Make sure that fields that were not deserialized are properly initialized.
     // They were probably added with a newer version of the firmware.

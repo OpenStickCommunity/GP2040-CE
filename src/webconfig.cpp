@@ -2616,6 +2616,10 @@ std::string setAddonOptions()
     docToValue(turboOptions.shmupBtnMask4, doc, "shmupBtnMask4");
     docToPin(turboOptions.shmupDialPin, doc, "pinShmupDial");
     docToValue(turboOptions.turboLedType, doc, "turboLedType");
+    // A turbo LED pin only applies in PWM mode. Clear it otherwise, or the
+    // boot migration sees NONE + a valid pin and flips the type back to PWM.
+    if (turboOptions.turboLedType != PLED_TYPE_PWM)
+        turboOptions.ledPin = -1;
     docToValue(turboOptions.holdToClear, doc, "turboHoldToClear");
     docToValue(turboOptions.holdToClearTime, doc, "turboHoldToClearTime");
     for (int index = 0; index < TURBO_TOGGLE_SLOT_COUNT; index++) {
