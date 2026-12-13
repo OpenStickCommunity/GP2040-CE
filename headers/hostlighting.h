@@ -12,7 +12,7 @@
 #include "enums.pb.h"
 #include "gpusbfunction.h"
 
-// Host Lighting Protocol (HLP) 2.0, a vendor HID interface through which a
+// Host Lighting Protocol (HLP) 2.1, a vendor HID interface through which a
 // host drives the board's RGB LEDs and reads its layout and state. Exposed
 // beside the input interface in XInput, Keyboard, Generic and SInput modes
 // when HostLightingOptions enables it, as a USB function (GPUSBFunction). See

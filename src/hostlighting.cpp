@@ -35,7 +35,7 @@ namespace {
 // Wire constants, in the order of the tables in docs/host-lighting.md.
 
 constexpr uint8_t PROTOCOL_MAJOR = 2;
-constexpr uint8_t PROTOCOL_MINOR = 0;
+constexpr uint8_t PROTOCOL_MINOR = 1;
 constexpr uint8_t REPLY_FLAG = 0x80;
 constexpr uint8_t EVENT_MARKER = 0x80;
 
@@ -158,7 +158,7 @@ constexpr uint8_t IDENTITY_STRING_MAX = 48;
 constexpr uint8_t STATE_GROUPS[] = { 10, HOLDER_SIZE, 4 };
 constexpr uint8_t INPUT_MODE_GROUPS[] = { 2, 22, 3, 3, 3 };
 constexpr uint8_t NAME_GROUPS[] = { 3, 40 };
-constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 11 };
+constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 15 };
 constexpr uint8_t SUMMARY_GROUPS[] = { 30, 8 };
 constexpr uint8_t PROFILE_GROUPS[] = { 18 };
 constexpr uint8_t CONTROL_GROUPS[] = { 4, 4, 6, 4 };
@@ -752,6 +752,7 @@ struct HostLighting::Writer {
 	void u8(uint8_t v) { *p++ = v; }
 	void u16(uint16_t v) { put16(p, v); p += 2; }
 	void u32(uint32_t v) { put32(p, v); p += 4; }
+	void u64(uint64_t v) { u32((uint32_t)v); u32((uint32_t)(v >> 32)); }
 	void bytes(const void* src, uint8_t n) { memcpy(p, src, n); p += n; }
 	void text(const char* s, uint8_t size) {
 		size_t n = strnlen(s, size);
@@ -1149,7 +1150,7 @@ struct BootHold {
 	uint8_t flags;
 	uint8_t source;
 	int16_t actions[HOLD_ACTIONS];
-	uint32_t pins;
+	uint64_t pins;
 };
 
 // The boot holds written so far, in page order
@@ -1157,14 +1158,14 @@ struct BootHoldList {
 	BootHold* holds;
 	uint8_t n;
 
-	void add(uint8_t kind, uint8_t mode, uint8_t profile, bool locked, uint32_t pins,
+	void add(uint8_t kind, uint8_t mode, uint8_t profile, bool locked, uint64_t pins,
 			int16_t first, int16_t second = (int16_t)ACTION_NONE, int16_t third = (int16_t)ACTION_NONE) {
 		holds[n++] = { kind, mode, profile, (uint8_t)(locked ? HOLD_LOCKED : 0),
 			(pins != 0) ? HOLD_PINS : HOLD_BUTTONS, { first, second, third }, pins };
 	}
 
 	// A hold into the config mode boots the web configurator
-	void addMode(int32_t mode, uint8_t profile, bool locked, uint32_t pins, int16_t action) {
+	void addMode(int32_t mode, uint8_t profile, bool locked, uint64_t pins, int16_t action) {
 		if (mode == INPUT_MODE_CONFIG)
 			add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, profile, locked, pins, action);
 		else
@@ -1172,23 +1173,27 @@ struct BootHoldList {
 	}
 };
 
+// The profile a pin hold boots into. The board keeps the saved profile when the
+// mapping names none, or one Storage::setProfile() refuses.
+uint8_t bootProfile(uint32_t number) {
+	return (activeProfile(number) == number) ? (uint8_t)number : VALUE_NONE;
+}
+
 uint8_t bootHolds(BootHold* holds) {
 	Storage& storage = Storage::getInstance();
 	const BootModeOptions& boot = storage.getBootModeOptions();
 	const int16_t none = (int16_t)ACTION_NONE;
 	BootHoldList list = { holds, 0 };
 	if (boot.enabled) {
-		// Pins held exactly. A mask of zero or below is unset, the web
-		// configurator storing -1 for no pins in these uint32 fields.
-		if ((int32_t)boot.usbModePinMask > 0)
+		// Pins held exactly. A mask of zero, or a mapping's below zero, is unset
+		if (boot.usbModePinMask != 0)
 			list.add(HOLD_UF2_BOOTLOADER, VALUE_NONE, VALUE_NONE, false, boot.usbModePinMask, none);
-		if ((int32_t)boot.webConfigPinMask > 0)
+		if (boot.webConfigPinMask != 0)
 			list.add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, VALUE_NONE, false, boot.webConfigPinMask, none);
 		for (size_t i = 0; (i < boot.inputModeMappings_count) && (list.n < BOOT_HOLDS_MAX); i++) {
 			const InputModeMapping& mapping = boot.inputModeMappings[i];
 			if (mapping.pinMask > 0)
-				list.addMode(mapping.inputMode, (mapping.profileNumber > 0) ? (uint8_t)mapping.profileNumber : VALUE_NONE,
-					false, (uint32_t)mapping.pinMask, none);
+				list.addMode(mapping.inputMode, bootProfile(mapping.profileNumber), false, (uint64_t)mapping.pinMask, none);
 		}
 		return list.n;
 	}
@@ -1228,7 +1233,7 @@ void HostLighting::bootHoldRecord(uint16_t index, uint16_t groups, Writer& w) {
 		w.u8(hold.source);
 		for (int16_t action : hold.actions)
 			w.u16((uint16_t)action);
-		w.u32(hold.pins);
+		w.u64(hold.pins);
 	}
 }
 
