@@ -15,6 +15,7 @@
 #include "GPGamepadEvent.h"
 #include "GPEncoderEvent.h"
 #include "GPLEDEvent.h"
+#include "GPLEDHotkeyEvent.h"
 #include "GPMenuNavigateEvent.h"
 #include "GPProfileEvent.h"
 #include "GPRestartEvent.h"

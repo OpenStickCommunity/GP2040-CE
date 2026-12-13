@@ -551,8 +551,16 @@ public:
 private:
 	void configureLEDs();
 	void handleSystemReboot(GPEvent* e);
+	void handleLEDHotkey(GPEvent* e);
 
 	GamepadHotkey ProcessAnimationHotkeys(Gamepad *gamepad);
+	GamepadHotkey TakeHotkeySlotAction();
+
+	bool ledHotkeysAssigned = false;
+
+	volatile GamepadHotkey hotkeySlotAction = HOTKEY_LEDS_NONE;
+	volatile uint32_t hotkeySlotCount = 0;
+	uint32_t hotkeySlotCountHandled = 0;
 
 	//Light non button/case lights if they are in RGB mode
 	void UpdateTurboLED();
