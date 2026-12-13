@@ -139,6 +139,7 @@ private:
 
   bool IncreaseProfile();
   bool DecreaseProfile();
+  bool SelectProfile(int8_t profileIndex);
 
   uint8_t brightnessMax; //0-255
   uint8_t brightnessStepValue; //0-10

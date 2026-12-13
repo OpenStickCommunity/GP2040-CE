@@ -333,7 +333,10 @@ void NeoPicoLEDAddon::process()
     }
 
 	//Check for button combos that change animation settings
-	GamepadHotkey action = ProcessAnimationHotkeys(gamepad);
+	const Gamepad * hotkeyGamepad = Storage::getInstance().GetGamepad();
+	GamepadHotkey action = hotkeyGamepad->hasLedHotkeys()
+		? hotkeyGamepad->getLedHotkeyAction()
+		: ProcessAnimationHotkeys(gamepad);
 	AnimStation.HandleEvent(action);
 
 	//Check each light's own input (GPIO pin or HE sensor) so inputs sharing a gamepad button light separately

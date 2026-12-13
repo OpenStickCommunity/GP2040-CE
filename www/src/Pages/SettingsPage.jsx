@@ -825,6 +825,18 @@ const HOTKEY_ACTIONS = [
 	{ labelKey: 'hotkey-actions.absolute-analog-7', value: 98 },
 	{ labelKey: 'hotkey-actions.absolute-analog-8', value: 99 },
 	{ labelKey: 'hotkey-actions.absolute-analog-9', value: 100 },
+	{ labelKey: 'hotkey-actions.leds-profile-1', value: 101 },
+	{ labelKey: 'hotkey-actions.leds-profile-2', value: 102 },
+	{ labelKey: 'hotkey-actions.leds-profile-3', value: 103 },
+	{ labelKey: 'hotkey-actions.leds-profile-4', value: 104 },
+	{ labelKey: 'hotkey-actions.leds-off', value: 105 },
+	{ labelKey: 'hotkey-actions.leds-profile-up', value: 52 },
+	{ labelKey: 'hotkey-actions.leds-profile-down', value: 53 },
+	{ labelKey: 'hotkey-actions.leds-brightness-up', value: 58 },
+	{ labelKey: 'hotkey-actions.leds-brightness-down', value: 59 },
+	{ labelKey: 'hotkey-actions.leds-parameter-cycle', value: 56 },
+	{ labelKey: 'hotkey-actions.leds-press-parameter-cycle', value: 54 },
+	{ labelKey: 'hotkey-actions.leds-case-parameter-cycle', value: 55 },
 ];
 
 const FORCED_SETUP_MODES = [
