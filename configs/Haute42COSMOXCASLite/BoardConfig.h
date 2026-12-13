@@ -120,41 +120,41 @@
       13,   1,  10,  10,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* LS   */ \
       14,   1,  12,  10,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* RS   */ \
       16,   1,  10,   0,    0, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      17,   1,   8,   0,    1, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      18,   1,   6,   0,    2, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      19,   1,   4,   0,    3, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      20,   1,   2,   0,    4, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      21,   1,   0,   0,    5, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      22,   1,   0,   2,    6, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      23,   1,   0,   4,    7, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      24,   1,   0,   6,    8, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      25,   1,   0,   8,    9, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      26,   1,   0,  10,   10, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      27,   1,   0,  12,   11, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      28,   1,   0,  14,   12, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      29,   1,   2,  14,   13, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      30,   1,   4,  14,   14, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      31,   1,   6,  14,   15, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      32,   1,   8,  14,   16, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      33,   1,  10,  14,   17, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      34,   1,  12,  14,   18, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      35,   1,  14,  14,   19, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      36,   1,  16,  14,   20, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      37,   1,  18,  14,   21, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      38,   1,  20,  14,   22, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      39,   1,  22,  14,   23, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      40,   1,  22,  12,   24, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      41,   1,  22,  10,   25, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      42,   1,  22,   8,   26, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      43,   1,  22,   6,   27, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      44,   1,  22,   4,   28, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      45,   1,  22,   2,   29, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      46,   1,  22,   0,   30, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      47,   1,  20,   0,   31, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      48,   1,  18,   0,   32, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      49,   1,  16,   0,   33, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      50,   1,  14,   0,   34, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
-      51,   1,  12,   0,   35, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO  /* Case */
+      17,   1,   8,   0,    0, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      18,   1,   6,   0,    1, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      19,   1,   4,   0,    1, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      20,   1,   2,   0,    2, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      21,   1,   0,   0,    3, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      22,   1,   0,   2,    4, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      23,   1,   0,   4,    5, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      24,   1,   0,   6,    6, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      25,   1,   0,   8,    7, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      26,   1,   0,  10,    8, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      27,   1,   0,  12,    9, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      28,   1,   0,  14,   10, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      29,   1,   2,  14,   11, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      30,   1,   4,  14,   12, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      31,   1,   6,  14,   13, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      32,   1,   8,  14,   14, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      33,   1,  10,  14,   15, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      34,   1,  12,  14,   16, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      35,   1,  14,  14,   17, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      36,   1,  16,  14,   18, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      37,   1,  18,  14,   19, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      38,   1,  20,  14,   20, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      39,   1,  22,  14,   21, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      40,   1,  22,  12,   22, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      41,   1,  22,  10,   23, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      42,   1,  22,   8,   24, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      43,   1,  22,   6,   25, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      44,   1,  22,   4,   26, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      45,   1,  22,   2,   27, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      46,   1,  22,   0,   28, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      47,   1,  20,   0,   29, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      48,   1,  18,   0,   30, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      49,   1,  16,   0,   30, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      50,   1,  14,   0,   31, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case */ \
+      51,   1,  12,   0,   31, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO  /* Case */
  
  #define HAS_I2C_DISPLAY 1
  #define I2C0_ENABLED 1
