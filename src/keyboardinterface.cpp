@@ -236,7 +236,7 @@ void KeyboardInterface::buildReport() {
 	}
 
 	// Directions first, then B1-A4 and E1-E12: KeyboardMapping field order, as
-	// KeyboardDriver presses them, so the same media key wins
+	// KeyboardDriver presses them
 	report.releaseAllKeys();
 	for (uint32_t part : { keys & DIRECTION_BUTTONS, keys & ~DIRECTION_BUTTONS })
 		for (uint32_t bits = part; bits != 0; bits &= bits - 1)

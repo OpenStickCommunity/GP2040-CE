@@ -664,10 +664,10 @@ the state token where they differ.
 `SET_ANIMATION` selects the on-board animation, which shows outside a takeover
 and under unstaged pixels in overlay. The index is a page 13 ordinal, or 0xFFFF
 for off. Off is the state GP2040-CE's animation hotkeys reach after the last
-enabled animation. In it no animation lights anything, and only the board's RGB
-player and turbo indicators still show. The choice is applied live and saved.
-The index of the animation shown changes nothing, and does not wake the
-animations from the idle timeout.
+enabled animation. In it the board's LEDs are dark, except RGB player lights
+that show the light bar colour a game sets in PS4 mode. The choice is applied
+live and saved. The index of the animation shown changes nothing, and does not
+wake the animations from the idle timeout.
 Any other index at or above the page's total, or of an animation not enabled
 (page 13 flag bit 0), is an invalid argument.
 
@@ -915,9 +915,8 @@ Bit 2 is set while the animations' idle timeout
 of a lit control (page 10 flag bit 1), an animation hotkey, or `SET_ANIMATION`
 changing the animation to one other than off, wakes them and restarts the
 timeout. Frames, takeovers and other commands do not.
-While the animations are off, an overlay's unstaged pixels show only the
-board's RGB player and turbo indicators. Going idle and waking each raise
-`STATE_CHANGED`.
+During the timeout, an overlay's unstaged pixels show only the board's RGB
+player and turbo indicators. Going idle and waking each raise `STATE_CHANGED`.
 
 **Page 2 - Input modes**, one record per value of `InputMode`, in `InputMode`
 order, the config mode excluded (`REBOOT` target 1 enters it). The records are
@@ -1275,9 +1274,9 @@ in these cases:
 A profile switch or `SET_KEYBOARD_MAPPING` can change the flag, and the state
 token with it. So can a D-pad mode change (State `+9`).
 
-One media key is sent at a time. A pending volume step of the Rotary Encoder
-add-on sends its own. Otherwise it is that of the last pressed button in field
-order with a code above 0xE7, and none when that code is not a media key.
+Media keys held together are sent together. A code above 0xE7 that is not a
+media key sends nothing. A pending volume step of the Rotary Encoder add-on
+sends its volume key with them.
 
 **Page 12 - Lights**, one record per light. A light is one entry of the board's
 LED layout, a run of LEDs with a kind and a grid position. A button or turbo
@@ -1823,7 +1822,7 @@ Versions are the Host Lighting Protocol version `HELLO` reports, not the
 GP2040-CE firmware version. A minor version adds capabilities (Compatibility
 and versioning).
 
-### v2.0 (unreleased)
+### v2.0
 
 First release in GP2040-CE. Version 1.x was an unmerged pre-release protocol
 on usage `0x004C`. 2.0 does not support it.
