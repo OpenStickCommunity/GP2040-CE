@@ -852,6 +852,9 @@ void NeoPicoLEDAddon::GenerateLights()
 			continue;
 		if(ledIndex + ledCount > FRAME_MAX)
 			ledCount = FRAME_MAX - ledIndex;
+		// A light with no LEDs would read past the end of an animation's fade times
+		if(ledCount == 0)
+			continue;
 		int posX = (lightClusterData[index].lightLocationData >> 16) & 0xFF;
 		int posY = (lightClusterData[index].lightLocationData >> 24) & 0xFF;
 		int gpioPin = (lightClusterData[index].lightTypeData) & 0xFF;
