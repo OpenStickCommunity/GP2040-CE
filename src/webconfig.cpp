@@ -1581,6 +1581,12 @@ std::string setAnimationButtonTestMode()
         overrideMaxBrightness = int(((float)checkedBrightnessMax * 2.55f) +  + 0.5f); //+0.5 to cause it to round to nearest number
         overrideMaxBrightness = std::clamp<uint32_t>(overrideMaxBrightness, 0, 255);
         overrideBrightness = std::clamp<uint32_t>(testOptions["overrideBrightness"].as<uint8_t>(), 0, AnimStation.getBrightnessSteps());
+
+        //Allow instant testing of custom colors without saving
+        JsonArray customColorsList = testOptions["overrideCustomColors"];
+        for(unsigned int customColorsIndex = 0; customColorsIndex < customColorsList.size(); ++customColorsIndex) {
+            AnimStation.SetTestCustomColor(customColorsIndex, customColorsList[customColorsIndex].as<uint32_t>());
+        }
     }
 
     AnimStation.SetTestMode(testMode, &testAnimProfile, overrideBrightness, overrideMaxBrightness);

@@ -275,6 +275,7 @@ const PreviewLedChanges = ({
 			profile,
 			values.AnimationOptions.brightness,
 			values.ledOptions.brightnessMaximum,
+			values.AnimationOptions.customColors,
 		);
 	}, [values, selectedProfile]);
 

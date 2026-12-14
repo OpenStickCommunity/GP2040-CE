@@ -214,6 +214,7 @@ void AnimationStation::UpdateTestMode()
             const AnimationOptions& animOptions = Storage::getInstance().getAnimationOptions();
             SetMaxBrightness(ledOptions.brightnessMaximum);
             SetBrightnessStepValue(animOptions.brightness);
+            InitSettings(); //Restore the saved custom colors
             SetMode(savedProfileIndex);
             break;
         }
@@ -661,6 +662,13 @@ void AnimationStation::SetTestPinState(int PinOrNonButtonIndex, bool IsNonButton
         if(uint8_t* slot = ButtonColorSlot(testProfile, TestModeInputSource, PinOrNonButtonIndex, false))
           *slot = 0x01; //White
     }
+}
+
+//Set a custom color for the preview without saving it. Core 1 reads customColors, so it must not be resized here
+void AnimationStation::SetTestCustomColor(uint32_t CustomColorIndex, RGB Color)
+{
+    if(CustomColorIndex < customColors.size())
+      customColors[CustomColorIndex] = Color;
 }
 
 void AnimationStation::ClearTestMode()

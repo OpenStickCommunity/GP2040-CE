@@ -29,13 +29,19 @@ const useLedsPreview = () => {
 	);
 
 	const activateLedsProfile = useCallback(
-		async (profile: AnimationProfile, bright: number, maxBright: number) => {
+		async (
+			profile: AnimationProfile,
+			bright: number,
+			maxBright: number,
+			customColors: number[],
+		) => {
 			WebApi.setAnimationButtonTestMode({
 				TestData: {
 					testMode: 4,
 					testProfile: profile,
 					overrideBrightness: bright,
 					overrideMaxBrightness: maxBright,
+					overrideCustomColors: customColors,
 				},
 			});
 		},

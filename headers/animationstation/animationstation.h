@@ -101,6 +101,7 @@ public:
   //Testing/webconfig
   void SetTestMode(AnimationStationTestMode TestType, const AnimationProfile* TestProfile, uint8_t overrideBrightness, uint8_t overrideMaxBrightness);
   void SetTestPinState(int PinOrNonButtonIndex, bool IsNonButtonLight, LightInputSource InputSource = LightInputSource::LightInputSource_GPIO);
+  void SetTestCustomColor(uint32_t CustomColorIndex, RGB Color);
   void ClearTestMode();
   void CopyTestProfile(const AnimationProfile* Profile);
   void SetTestModeLayout();
