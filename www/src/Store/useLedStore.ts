@@ -71,10 +71,15 @@ type State = {
 	ledOptions: LedOptions;
 	AnimationOptions: AnimationOptions;
 	Lights: Light[];
+	selectedProfile: number;
+	loading: boolean;
+	initialized: boolean;
 };
 
 type Actions = {
-	fetchLedOptions: () => Promise<void>;
+	fetchLedOptions: () => void;
+	clearLedOptions: () => void;
+	setSelectedProfile: (selectedProfile: number) => void;
 	saveAnimationOptions: (AnimationOptions: AnimationOptions) => Promise<object>;
 	saveLightOptions: (Lights: Light[]) => Promise<object>;
 	saveLedOptions: (ledOptions: LedOptions) => Promise<boolean>;
@@ -100,14 +105,22 @@ const INITIAL_STATE: State = {
 		profiles: [],
 	},
 	Lights: [],
+	selectedProfile: 0,
+	loading: false,
+	initialized: false,
 };
 
-const useLedStore = create<State & Actions>()((set) => ({
+const useLedStore = create<State & Actions>()((set, get) => ({
 	...INITIAL_STATE,
 	fetchLedOptions: async () => {
+		set({ loading: true });
+
 		const { AnimationOptions } = await WebApi.getAnimationOptions();
 		const { LightData } = await WebApi.getLightsDataOptions();
 		const ledOptions = await WebApi.getLedOptions();
+
+		// Cleared while loading, as the page was left
+		if (!get().loading) return;
 
 		set((state) => ({
 			...state,
@@ -125,8 +138,14 @@ const useLedStore = create<State & Actions>()((set) => ({
 				],
 			},
 			Lights: LightData?.Lights || [],
+			// The index is -1 while the LEDs are off
+			selectedProfile: Math.max(AnimationOptions.baseProfileIndex, 0),
+			loading: false,
+			initialized: true,
 		}));
 	},
+	clearLedOptions: () => set(INITIAL_STATE),
+	setSelectedProfile: (selectedProfile: number) => set({ selectedProfile }),
 	saveAnimationOptions: async (AnimationOptions: AnimationOptions) => {
 		return WebApi.setAnimationOptions({ AnimationOptions });
 	},
