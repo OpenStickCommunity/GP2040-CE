@@ -51,7 +51,7 @@ import {
 import LightCoordsSection from './LightCoordsSection';
 import ButtonLayoutPreview from './ButtonLayoutPreview';
 import ImportLayout from './ImportLayout';
-import { getProfileError } from './ledFormUtils';
+import { getProfileError, GRID_SIZE } from './ledFormUtils';
 
 const GPIO_PIN_LENGTH =
 	boards[import.meta.env.VITE_GP2040_BOARD as keyof typeof boards].maxPin + 1;
@@ -150,8 +150,22 @@ const schema = yup.object({
 					.number()
 					.min(1, 'Number of LEDs on Light must be at least 1')
 					.required('Number of LEDs on Light is required'),
-				xCoord: yup.number().required(),
-				yCoord: yup.number().required(),
+				xCoord: yup
+					.number()
+					.min(0, 'X coordinate must be at least 0')
+					.max(
+						GRID_SIZE - 1,
+						`X coordinate cannot be more than ${GRID_SIZE - 1}`,
+					)
+					.required('X coordinate is required'),
+				yCoord: yup
+					.number()
+					.min(0, 'Y coordinate must be at least 0')
+					.max(
+						GRID_SIZE - 1,
+						`Y coordinate cannot be more than ${GRID_SIZE - 1}`,
+					)
+					.required('Y coordinate is required'),
 			}),
 		)
 		// TODO: lookup how to make this better with yup
@@ -266,7 +280,7 @@ const PreviewLedChanges = ({
 		Lights: Light[];
 		ledOptions: LedOptions;
 	}>();
-	const { activateLedsProfile } = useLedsPreview();
+	const { activateLedsProfile, activateLedsLayout } = useLedsPreview();
 
 	useEffect(() => {
 		const profile = values.AnimationOptions.profiles[selectedProfile];
@@ -278,6 +292,13 @@ const PreviewLedChanges = ({
 			values.AnimationOptions.customColors,
 		);
 	}, [values, selectedProfile]);
+
+	// Sent on their own, as the LEDs restart for these
+	useEffect(() => {
+		// Only preview a layout that can be saved
+		if (!schema.pick(['Lights']).isValidSync(values)) return;
+		activateLedsLayout(values.Lights, values.ledOptions.ledFormat);
+	}, [values.Lights, values.ledOptions.ledFormat]);
 
 	return null;
 };

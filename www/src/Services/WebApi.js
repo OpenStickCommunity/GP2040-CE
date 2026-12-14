@@ -771,6 +771,13 @@ async function setAnimationButtonTestState(options) {
 		console.error(err);
 	}
 }
+async function setAnimationButtonTestLights(options) {
+	try {
+		await Http.post(`${baseUrl}/api/setAnimationButtonTestLights`, options);
+	} catch (error) {
+		console.error(error);
+	}
+}
 async function clearAnimationButtonTestMode(options) {
 	try {
 		await Http.post(`${baseUrl}/api/clearAnimationButtonTestMode`, options);
@@ -827,6 +834,7 @@ export default {
 	setSplashImage,
 	setAnimationButtonTestMode,
 	setAnimationButtonTestState,
+	setAnimationButtonTestLights,
 	clearAnimationButtonTestMode,
 	getUsedPins,
 	getHeldPins,

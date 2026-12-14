@@ -102,6 +102,8 @@ public:
   void SetTestMode(AnimationStationTestMode TestType, const AnimationProfile* TestProfile, uint8_t overrideBrightness, uint8_t overrideMaxBrightness);
   void SetTestPinState(int PinOrNonButtonIndex, bool IsNonButtonLight, LightInputSource InputSource = LightInputSource::LightInputSource_GPIO);
   void SetTestCustomColor(uint32_t CustomColorIndex, RGB Color);
+  LightCluster* GetTestLights();
+  void SetTestLights(uint32_t LightCount, LEDFormat Format);
   void ClearTestMode();
   void CopyTestProfile(const AnimationProfile* Profile);
   void SetTestModeLayout();
@@ -112,6 +114,9 @@ public:
   uint8_t getTestMode() { return TestMode; }
   bool getTestModeLightIsNonButton() { return TestModeLightIsNonButton; }
   int getTestModePinOrNonButtonIndex() { return TestModePinOrNonButtonIndex; }
+  bool IsTestLightsActive() { return bTestLightsActive; }
+  uint32_t GetTestLightCount() { return testLightCount; }
+  LEDFormat GetTestFormat() { return testFormat; }
 
   bool getRestartLeds() { return bRestartLeds; }
   void setRestartLeds(bool restartLeds) { bRestartLeds = restartLeds; }
@@ -180,6 +185,12 @@ private:
   int TestModePinOrNonButtonIndex;
   bool TestModeLightIsNonButton;
   LightInputSource TestModeInputSource;
+
+  //Unsaved lights and color format for the preview
+  bool bTestLightsActive = false;
+  LightCluster* testLights = nullptr;
+  uint32_t testLightCount = 0;
+  LEDFormat testFormat = LED_FORMAT_GRB;
 
 	//Webconfig/testing
 	bool bRestartLeds;

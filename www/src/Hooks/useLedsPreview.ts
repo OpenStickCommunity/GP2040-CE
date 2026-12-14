@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import WebApi from '../Services/WebApi';
-import { AnimationProfile } from '../Store/useLedStore';
+import { AnimationProfile, Light } from '../Store/useLedStore';
 
 const useLedsPreview = () => {
 	// Turn off LEDs when the hook unmounts
@@ -48,6 +48,15 @@ const useLedsPreview = () => {
 		[],
 	);
 
+	const activateLedsLayout = useCallback(
+		async (Lights: Light[], ledFormat: number) => {
+			WebApi.setAnimationButtonTestLights({
+				TestLights: { Lights, ledFormat },
+			});
+		},
+		[],
+	);
+
 	const activateLedsChase = useCallback(async () => {
 		WebApi.setAnimationButtonTestMode({
 			TestData: {
@@ -73,6 +82,7 @@ const useLedsPreview = () => {
 	return {
 		activateLedsOnId,
 		activateLedsProfile,
+		activateLedsLayout,
 		activateLedsChase,
 		turnOffLeds,
 		turnOffLedTestModes,

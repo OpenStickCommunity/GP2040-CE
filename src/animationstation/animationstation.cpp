@@ -671,6 +671,23 @@ void AnimationStation::SetTestCustomColor(uint32_t CustomColorIndex, RGB Color)
       customColors[CustomColorIndex] = Color;
 }
 
+//Space for FRAME_MAX lights. Allocated on first use so it only takes memory in the web configurator
+LightCluster* AnimationStation::GetTestLights()
+{
+    if(testLights == nullptr)
+      testLights = new LightCluster[FRAME_MAX]();
+    return testLights;
+}
+
+//Preview the lights in GetTestLights() without saving them
+void AnimationStation::SetTestLights(uint32_t LightCount, LEDFormat Format)
+{
+    testLightCount = LightCount;
+    testFormat = Format;
+    bTestLightsActive = true;
+    setRestartLeds(true);
+}
+
 void AnimationStation::ClearTestMode()
 {
   AnimationOptions & options = Storage::getInstance().getAnimationOptions();
@@ -679,6 +696,12 @@ void AnimationStation::ClearTestMode()
   LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
   SetMaxBrightness(ledOptions.brightnessMaximum);
   SetBrightnessStepValue(options.brightness);
+
+  //Go back to the saved lights
+  if(bTestLightsActive) {
+    bTestLightsActive = false;
+    setRestartLeds(true);
+  }
 }
 
 RGB AnimationStation::GetColorForIndex(uint32_t ColorIndex) {
