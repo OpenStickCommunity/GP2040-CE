@@ -49,7 +49,7 @@ static constexpr MaskKey maskKeys[] = {
 constexpr uint8_t KEYBOARD_MAPPING_FIELDS = 0 KeyboardMapping_FIELDLIST(KEYBOARD_MAPPING_FIELD, unused);
 #undef KEYBOARD_MAPPING_FIELD
 
-constexpr bool maskKeysInBitOrder() {
+static constexpr bool maskKeysInBitOrder() {
 	for (uint8_t i = 0; i < (sizeof(maskKeys) / sizeof(maskKeys[0])); i++) {
 		if (maskKeys[i].mask != (1UL << i))
 			return false;
