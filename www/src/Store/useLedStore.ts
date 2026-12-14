@@ -71,12 +71,10 @@ type State = {
 	ledOptions: LedOptions;
 	AnimationOptions: AnimationOptions;
 	Lights: Light[];
-	loading: boolean;
-	initialized: boolean;
 };
 
 type Actions = {
-	fetchLedOptions: () => void;
+	fetchLedOptions: () => Promise<void>;
 	saveAnimationOptions: (AnimationOptions: AnimationOptions) => Promise<object>;
 	saveLightOptions: (Lights: Light[]) => Promise<object>;
 	saveLedOptions: (ledOptions: LedOptions) => Promise<boolean>;
@@ -102,15 +100,11 @@ const INITIAL_STATE: State = {
 		profiles: [],
 	},
 	Lights: [],
-	loading: false,
-	initialized: false,
 };
 
 const useLedStore = create<State & Actions>()((set) => ({
 	...INITIAL_STATE,
 	fetchLedOptions: async () => {
-		set({ loading: true });
-
 		const { AnimationOptions } = await WebApi.getAnimationOptions();
 		const { LightData } = await WebApi.getLightsDataOptions();
 		const ledOptions = await WebApi.getLedOptions();
@@ -131,8 +125,6 @@ const useLedStore = create<State & Actions>()((set) => ({
 				],
 			},
 			Lights: LightData?.Lights || [],
-			loading: false,
-			initialized: true,
 		}));
 	},
 	saveAnimationOptions: async (AnimationOptions: AnimationOptions) => {

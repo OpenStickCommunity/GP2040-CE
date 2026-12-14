@@ -295,11 +295,8 @@ export default function LedConfigPage() {
 	const ledOptions = useLedStore((state) => state.ledOptions);
 	const AnimationOptions = useLedStore((state) => state.AnimationOptions);
 	const Lights = useLedStore((state) => state.Lights);
-	const loading = useLedStore((state) => state.loading);
-	const initialized = useLedStore((state) => state.initialized);
-	const [selectedProfile, setSelectedProfile] = useState(
-		AnimationOptions.baseProfileIndex,
-	);
+	const [loaded, setLoaded] = useState(false);
+	const [selectedProfile, setSelectedProfile] = useState(0);
 	const [layouteMode, setLayouteMode] = useState(false);
 	const [saveMessage, setSaveMessage] = useState('');
 
@@ -323,18 +320,24 @@ export default function LedConfigPage() {
 	};
 
 	useEffect(() => {
-		fetchLedOptions();
+		fetchLedOptions().then(() => {
+			const { baseProfileIndex } = useLedStore.getState().AnimationOptions;
+			// The index is -1 while the LEDs are off
+			setSelectedProfile(Math.max(baseProfileIndex, 0));
+			setLoaded(true);
+		});
 		fetchPresets();
 	}, []);
 
 	useEffect(() => {
-		if (!initialized) return;
+		if (!loaded) return;
 		if (Lights.length === 0) {
 			setLayouteMode(true);
 		}
-	}, [Lights, initialized]);
+	}, [Lights, loaded]);
 
-	if (loading && !initialized) {
+	// The page keeps the values it first shows, so wait for the board's
+	if (!loaded) {
 		return (
 			<div className="d-flex justify-content-center">
 				<span className="spinner-border"></span>
