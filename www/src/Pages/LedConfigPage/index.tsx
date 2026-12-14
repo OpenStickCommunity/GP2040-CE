@@ -280,7 +280,8 @@ const PreviewLedChanges = ({
 		Lights: Light[];
 		ledOptions: LedOptions;
 	}>();
-	const { activateLedsProfile, activateLedsLayout } = useLedsPreview();
+	const { activateLedsProfile, activateLedsLayout, turnOffLedTestModes } =
+		useLedsPreview();
 
 	useEffect(() => {
 		const profile = values.AnimationOptions.profiles[selectedProfile];
@@ -299,6 +300,9 @@ const PreviewLedChanges = ({
 		if (!schema.pick(['Lights']).isValidSync(values)) return;
 		activateLedsLayout(values.Lights, values.ledOptions.ledFormat);
 	}, [values.Lights, values.ledOptions.ledFormat]);
+
+	// Go back to the saved settings when leaving the page
+	useEffect(() => turnOffLedTestModes, []);
 
 	return null;
 };

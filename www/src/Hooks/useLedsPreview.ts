@@ -3,12 +3,6 @@ import WebApi from '../Services/WebApi';
 import { AnimationProfile, Light } from '../Store/useLedStore';
 
 const useLedsPreview = () => {
-	// Turn off LEDs when the hook unmounts
-	// Should we reset LEDs on unmount?
-	// useEffect(() => {
-	// 	return () => turnOffLeds();
-	// }, []);
-
 	const activateLedsOnId = useCallback(
 		async (pin: number, isCase: boolean = false, inputSource: number = 0) => {
 			await WebApi.setAnimationButtonTestMode({
