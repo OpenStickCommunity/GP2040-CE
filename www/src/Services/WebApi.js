@@ -761,14 +761,14 @@ async function setAnimationButtonTestMode(options) {
 	try {
 		await Http.post(`${baseUrl}/api/setAnimationButtonTestMode`, options);
 	} catch (error) {
-		console.error(err);
+		console.error(error);
 	}
 }
 async function setAnimationButtonTestState(options) {
 	try {
 		await Http.post(`${baseUrl}/api/setAnimationButtonTestState`, options);
 	} catch (error) {
-		console.error(err);
+		console.error(error);
 	}
 }
 async function setAnimationButtonTestLights(options) {
@@ -782,7 +782,7 @@ async function clearAnimationButtonTestMode(options) {
 	try {
 		await Http.post(`${baseUrl}/api/clearAnimationButtonTestMode`, options);
 	} catch (error) {
-		console.error(err);
+		console.error(error);
 	}
 }
 

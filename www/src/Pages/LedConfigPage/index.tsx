@@ -337,10 +337,15 @@ export default function LedConfigPage() {
 		try {
 			await saveAnimationOptions(AnimationOptions);
 			await saveLightOptions(Lights);
-			await saveLedOptions(ledOptions);
-			setSaveMessage(t('Common:saved-success-message'));
+			const success = await saveLedOptions(ledOptions);
+			setSaveMessage(
+				success
+					? t('Common:saved-success-message')
+					: t('Common:saved-error-message'),
+			);
 		} catch (error) {
 			console.error(error);
+			setSaveMessage(t('Common:saved-error-message'));
 		}
 	};
 
@@ -1239,7 +1244,12 @@ export default function LedConfigPage() {
 							)}
 						/>
 					</Section>
-					<Button className="mb-3" type="submit">
+					{/* The browser can refuse to submit, so clear the message on the click */}
+					<Button
+						className="mb-3"
+						type="submit"
+						onClick={() => setSaveMessage('')}
+					>
 						{t('Common:button-save-label')}
 					</Button>
 					{saveMessage && <Alert variant="info">{saveMessage}</Alert>}
