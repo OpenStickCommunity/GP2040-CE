@@ -43,6 +43,7 @@
 #include "addons/input_macro.h"
 #include "addons/he_trigger.h"
 #include "addons/turbo.h"
+#include "addons/reactiveleds.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -2429,7 +2430,7 @@ std::string getReactiveLEDs()
     DynamicJsonDocument doc(capacity);
     ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
 
-    for (uint16_t led = 0; led < 10; led++) {
+    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
         writeDoc(doc, "leds", led, "pin", ledInfo[led].pin);
         writeDoc(doc, "leds", led, "action", ledInfo[led].action);
         writeDoc(doc, "leds", led, "modeDown", ledInfo[led].modeDown);
@@ -2445,13 +2446,13 @@ std::string setReactiveLEDs()
 
     ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
 
-    for (uint16_t led = 0; led < 10; led++) {
+    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
         ledInfo[led].pin = doc["leds"][led]["pin"];
         ledInfo[led].action = doc["leds"][led]["action"];
         ledInfo[led].modeDown = doc["leds"][led]["modeDown"];
         ledInfo[led].modeUp = doc["leds"][led]["modeUp"];
     }
-    Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds_count = 10;
+    Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds_count = REACTIVE_LED_COUNT;
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
