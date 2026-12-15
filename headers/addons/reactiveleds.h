@@ -51,6 +51,8 @@ class ReactiveLEDAddon : public GPAddon
         };
 
         ReactiveLEDPinState ledPins[REACTIVE_LED_COUNT];
+        // The LEDs a live Host Lighting frame staged on the last pass
+        bool hostStaged[REACTIVE_LED_COUNT] = {};
 
         void setLEDByMode(ReactiveLEDPinState &ledState, bool pressed);
 };
