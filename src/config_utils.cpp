@@ -1626,6 +1626,88 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
 // something *other than* the board defaults
 // -----------------------------------------------------
 
+// Don't inline this function, a 64-bit shift at every pin in the list costs flash
+static Mask_t __attribute__((noinline)) pinToMask(Pin_t pin)
+{
+    return isValidPin(pin) ? (Mask_t{1} << pin) : 0;
+}
+
+// pins set in the LED and addon options, which are marked as assigned to an addon
+// in the GPIO mappings (the peripheral pins are handled in the migration below)
+Mask_t ConfigUtils::getAddonPinMask(const Config& config)
+{
+    const AddonOptions& addonOptions = config.addonOptions;
+    Mask_t addonPinMask = 0;
+
+    addonPinMask |= pinToMask(config.ledOptions.dataPin);
+    // check if PLED PINs are actually GPIOs or not
+    // pledPin used to be used for RGB indexes, so we should only mark the GPIO
+    // as assigned to addon if in PWM mode
+    if (config.ledOptions.pledType == PLEDType::PLED_TYPE_PWM)
+    {
+        // fields are being used for PWM, so they are GPIOs; reserve them
+        addonPinMask |= pinToMask(config.ledOptions.pledPin1);
+        addonPinMask |= pinToMask(config.ledOptions.pledPin2);
+        addonPinMask |= pinToMask(config.ledOptions.pledPin3);
+        addonPinMask |= pinToMask(config.ledOptions.pledPin4);
+    }
+    addonPinMask |= pinToMask(addonOptions.analogOptions.analogAdc1PinX);
+    addonPinMask |= pinToMask(addonOptions.analogOptions.analogAdc1PinY);
+    addonPinMask |= pinToMask(addonOptions.analogOptions.analogAdc2PinX);
+    addonPinMask |= pinToMask(addonOptions.analogOptions.analogAdc2PinY);
+    addonPinMask |= pinToMask(addonOptions.analogADS1256Options.csPin);
+    addonPinMask |= pinToMask(addonOptions.analogADS1256Options.drdyPin);
+    addonPinMask |= pinToMask(addonOptions.buzzerOptions.pin);
+    addonPinMask |= pinToMask(addonOptions.buzzerOptions.enablePin);
+    addonPinMask |= pinToMask(addonOptions.drv8833RumbleOptions.leftMotorPin);
+    addonPinMask |= pinToMask(addonOptions.drv8833RumbleOptions.rightMotorPin);
+    addonPinMask |= pinToMask(addonOptions.drv8833RumbleOptions.motorSleepPin);
+    addonPinMask |= pinToMask(addonOptions.turboOptions.ledPin);
+    addonPinMask |= pinToMask(addonOptions.turboOptions.shmupDialPin);
+    addonPinMask |= pinToMask(addonOptions.turboOptions.shmupBtn1Pin);
+    addonPinMask |= pinToMask(addonOptions.turboOptions.shmupBtn2Pin);
+    addonPinMask |= pinToMask(addonOptions.turboOptions.shmupBtn3Pin);
+    addonPinMask |= pinToMask(addonOptions.turboOptions.shmupBtn4Pin);
+    for (uint8_t toggleIndex = 0; toggleIndex < TURBO_TOGGLE_SLOT_COUNT; toggleIndex++) {
+        addonPinMask |= pinToMask(addonOptions.turboOptions.toggleSlots[toggleIndex].pin);
+    }
+    addonPinMask |= pinToMask(addonOptions.reverseOptions.ledPin);
+    addonPinMask |= pinToMask(addonOptions.rotaryOptions.encoderOne.pinA);
+    addonPinMask |= pinToMask(addonOptions.rotaryOptions.encoderOne.pinB);
+    addonPinMask |= pinToMask(addonOptions.rotaryOptions.encoderTwo.pinA);
+    addonPinMask |= pinToMask(addonOptions.rotaryOptions.encoderTwo.pinB);
+    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
+        addonPinMask |= pinToMask(addonOptions.reactiveLEDOptions.leds[led].pin);
+    }
+    addonPinMask |= pinToMask(addonOptions.snesOptions.clockPin);
+    addonPinMask |= pinToMask(addonOptions.snesOptions.latchPin);
+    addonPinMask |= pinToMask(addonOptions.snesOptions.dataPin);
+    addonPinMask |= pinToMask(addonOptions.tg16Options.oePin);
+    addonPinMask |= pinToMask(addonOptions.tg16Options.selectPin);
+    addonPinMask |= pinToMask(addonOptions.tg16Options.dataPin0);
+    addonPinMask |= pinToMask(addonOptions.tg16Options.dataPin1);
+    addonPinMask |= pinToMask(addonOptions.tg16Options.dataPin2);
+    addonPinMask |= pinToMask(addonOptions.tg16Options.dataPin3);
+
+    // Set our HE trigger options
+    if (addonOptions.heTriggerOptions.enabled) {
+        const HETriggerOptions& heOptions = addonOptions.heTriggerOptions;
+        addonPinMask |= pinToMask(heOptions.muxADCPin0);
+        addonPinMask |= pinToMask(heOptions.muxADCPin1);
+        addonPinMask |= pinToMask(heOptions.muxADCPin2);
+        addonPinMask |= pinToMask(heOptions.muxADCPin3);
+        int muxSelectRows = heOptions.separateSelectPins ? 4 : 1;
+        for (int m = 0; m < muxSelectRows; m++) {
+            addonPinMask |= pinToMask(heOptions.muxes[m].selectPin0);
+            addonPinMask |= pinToMask(heOptions.muxes[m].selectPin1);
+            addonPinMask |= pinToMask(heOptions.muxes[m].selectPin2);
+            addonPinMask |= pinToMask(heOptions.muxes[m].selectPin3);
+        }
+    }
+
+    return addonPinMask;
+}
+
 // convert core and addon pin mappings to GPIO mapping config
 // NOTE: this also handles initializations for a blank config! if/when the deprecated
 // pin mappings go away, the remainder of this code should go in there (there was no point
@@ -2056,59 +2138,10 @@ void gpioMappingsMigrationCore(Config& config)
         }
     }
 
-    markAddonPinIfUsed(config.ledOptions.dataPin);
-    // check if PLED PINs are actually GPIOs or not
-    // pledPin used to be used for RGB indexes, so we should only mark the GPIO
-    // as assigned to addon if in PWM mode
-    if (config.ledOptions.pledType == PLEDType::PLED_TYPE_PWM)
-    {
-        // fields are being used for PWM, so they are GPIOs; reserve them
-        markAddonPinIfUsed(config.ledOptions.pledPin1);
-        markAddonPinIfUsed(config.ledOptions.pledPin2);
-        markAddonPinIfUsed(config.ledOptions.pledPin3);
-        markAddonPinIfUsed(config.ledOptions.pledPin4);
-    }
-    markAddonPinIfUsed(config.addonOptions.analogOptions.analogAdc1PinX);
-    markAddonPinIfUsed(config.addonOptions.analogOptions.analogAdc1PinY);
-    markAddonPinIfUsed(config.addonOptions.analogOptions.analogAdc2PinX);
-    markAddonPinIfUsed(config.addonOptions.analogOptions.analogAdc2PinY);
-    markAddonPinIfUsed(config.addonOptions.buzzerOptions.pin);
-    markAddonPinIfUsed(config.addonOptions.buzzerOptions.enablePin);
-    markAddonPinIfUsed(config.addonOptions.turboOptions.ledPin);
-    markAddonPinIfUsed(config.addonOptions.turboOptions.shmupDialPin);
-    markAddonPinIfUsed(config.addonOptions.turboOptions.shmupBtn1Pin);
-    markAddonPinIfUsed(config.addonOptions.turboOptions.shmupBtn2Pin);
-    markAddonPinIfUsed(config.addonOptions.turboOptions.shmupBtn3Pin);
-    markAddonPinIfUsed(config.addonOptions.turboOptions.shmupBtn4Pin);
-    markAddonPinIfUsed(config.addonOptions.reverseOptions.ledPin);
-    markAddonPinIfUsed(config.addonOptions.snesOptions.clockPin);
-    markAddonPinIfUsed(config.addonOptions.snesOptions.latchPin);
-    markAddonPinIfUsed(config.addonOptions.snesOptions.dataPin);
-    markAddonPinIfUsed(config.addonOptions.tg16Options.oePin);
-    markAddonPinIfUsed(config.addonOptions.tg16Options.selectPin);
-    markAddonPinIfUsed(config.addonOptions.tg16Options.dataPin0);
-    markAddonPinIfUsed(config.addonOptions.tg16Options.dataPin1);
-    markAddonPinIfUsed(config.addonOptions.tg16Options.dataPin2);
-    markAddonPinIfUsed(config.addonOptions.tg16Options.dataPin3);
-
-    // Set our HE trigger options
-    if (config.addonOptions.heTriggerOptions.enabled) {
-        HETriggerOptions& heOptions = config.addonOptions.heTriggerOptions;
-        markAddonPinIfUsed(heOptions.muxADCPin0);
-        markAddonPinIfUsed(heOptions.muxADCPin1);
-        markAddonPinIfUsed(heOptions.muxADCPin2);
-        markAddonPinIfUsed(heOptions.muxADCPin3);
-        int muxSelectRows = heOptions.separateSelectPins ? 4 : 1;
-        for (int m = 0; m < muxSelectRows; m++) {
-            markAddonPinIfUsed(heOptions.muxes[m].selectPin0);
-            markAddonPinIfUsed(heOptions.muxes[m].selectPin1);
-            markAddonPinIfUsed(heOptions.muxes[m].selectPin2);
-            markAddonPinIfUsed(heOptions.muxes[m].selectPin3);
-        }
-    }
-
-
+    const Mask_t addonPinMask = ConfigUtils::getAddonPinMask(config);
     for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
+        if (addonPinMask & (Mask_t{1} << pin))
+            actions[pin] = GpioAction::ASSIGNED_TO_ADDON;
         config.gpioMappings.pins[pin].action = actions[pin];
     }
     // reminder that this must be set or else nanopb won't retain anything
