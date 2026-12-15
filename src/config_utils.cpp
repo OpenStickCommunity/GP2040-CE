@@ -1217,11 +1217,24 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
 
     // addonOptions.reactiveLEDOptions
     INIT_UNSET_PROPERTY(config.addonOptions.reactiveLEDOptions, enabled, !!REACTIVE_LED_ENABLED);
+    const Pin_t reactiveLEDPins[] = {
+        REACTIVE_LED_0_PIN, REACTIVE_LED_1_PIN, REACTIVE_LED_2_PIN, REACTIVE_LED_3_PIN, REACTIVE_LED_4_PIN,
+        REACTIVE_LED_5_PIN, REACTIVE_LED_6_PIN, REACTIVE_LED_7_PIN, REACTIVE_LED_8_PIN, REACTIVE_LED_9_PIN };
+    const GpioAction reactiveLEDActions[] = {
+        REACTIVE_LED_0_ACTION, REACTIVE_LED_1_ACTION, REACTIVE_LED_2_ACTION, REACTIVE_LED_3_ACTION, REACTIVE_LED_4_ACTION,
+        REACTIVE_LED_5_ACTION, REACTIVE_LED_6_ACTION, REACTIVE_LED_7_ACTION, REACTIVE_LED_8_ACTION, REACTIVE_LED_9_ACTION };
+    const ReactiveLEDMode reactiveLEDModesDown[] = {
+        REACTIVE_LED_0_MODE_DOWN, REACTIVE_LED_1_MODE_DOWN, REACTIVE_LED_2_MODE_DOWN, REACTIVE_LED_3_MODE_DOWN, REACTIVE_LED_4_MODE_DOWN,
+        REACTIVE_LED_5_MODE_DOWN, REACTIVE_LED_6_MODE_DOWN, REACTIVE_LED_7_MODE_DOWN, REACTIVE_LED_8_MODE_DOWN, REACTIVE_LED_9_MODE_DOWN };
+    const ReactiveLEDMode reactiveLEDModesUp[] = {
+        REACTIVE_LED_0_MODE_UP, REACTIVE_LED_1_MODE_UP, REACTIVE_LED_2_MODE_UP, REACTIVE_LED_3_MODE_UP, REACTIVE_LED_4_MODE_UP,
+        REACTIVE_LED_5_MODE_UP, REACTIVE_LED_6_MODE_UP, REACTIVE_LED_7_MODE_UP, REACTIVE_LED_8_MODE_UP, REACTIVE_LED_9_MODE_UP };
     for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
-        INIT_UNSET_PROPERTY(config.addonOptions.reactiveLEDOptions.leds[led], pin, -1);
-        INIT_UNSET_PROPERTY(config.addonOptions.reactiveLEDOptions.leds[led], action, GpioAction::NONE);
-        INIT_UNSET_PROPERTY(config.addonOptions.reactiveLEDOptions.leds[led], modeDown, REACTIVE_LED_STATIC_ON);
-        INIT_UNSET_PROPERTY(config.addonOptions.reactiveLEDOptions.leds[led], modeUp, REACTIVE_LED_STATIC_OFF);
+        ReactiveLEDInfo& ledInfo = config.addonOptions.reactiveLEDOptions.leds[led];
+        INIT_UNSET_PROPERTY(ledInfo, pin, reactiveLEDPins[led]);
+        INIT_UNSET_PROPERTY(ledInfo, action, reactiveLEDActions[led]);
+        INIT_UNSET_PROPERTY(ledInfo, modeDown, reactiveLEDModesDown[led]);
+        INIT_UNSET_PROPERTY(ledInfo, modeUp, reactiveLEDModesUp[led]);
     }
     // reminder that this must be set or else nanopb won't retain anything
     config.addonOptions.reactiveLEDOptions.leds_count = REACTIVE_LED_COUNT;
