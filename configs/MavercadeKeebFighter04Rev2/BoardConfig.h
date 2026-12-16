@@ -123,21 +123,21 @@
 #define LIGHT_DATA_SIZE_DEFAULT 15
 #define LIGHT_DATA_DEFAULT \
  /*  LED  Num    X    Y  GPIO  */ \
-       0,   1,   4,   0,   20, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / Up    / \
-       1,   1,   0,   3,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / LS    / \
-       2,   1,   2,   2,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / Left  / \
-       3,   1,   4,   2,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / Down  / \
-       4,   1,   6,   3,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / Right / \
-       5,   1,   8,   2,   16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / P1    / \
-       6,   1,  10,   1,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / P2    / \
-       7,   1,  12,   1,   15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / P3    / \
-       8,   1,  14,   2,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / RS    / \
-       9,   1,  12,   3,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / K3    / \
-      10,   1,  10,   3,   17, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / K2    / \
-      11,   1,   8,   4,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / K1    / \
-      12,   1,   9,   6,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / K4    / \
-      13,   1,   7,   7,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, / Up    / \
-      14,   1,   5,   6,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  / P4    */
+       0,   1,   4,   0,   20, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       1,   1,   0,   3,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* LS    */ \
+       2,   1,   2,   2,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       3,   1,   4,   2,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       4,   1,   6,   3,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       5,   1,   8,   2,   16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       6,   1,  10,   1,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+       7,   1,  12,   1,   15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       8,   1,  14,   2,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* RS    */ \
+       9,   1,  12,   3,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      10,   1,  10,   3,   17, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      11,   1,   8,   4,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+      12,   1,   9,   6,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K4    */ \
+      13,   1,   7,   7,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+      14,   1,   5,   6,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* P4    */
 
 #define DEFAULT_SPLASH \
   0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, \
