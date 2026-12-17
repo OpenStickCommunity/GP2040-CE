@@ -51,7 +51,7 @@ import {
 import LightCoordsSection from './LightCoordsSection';
 import ButtonLayoutPreview from './ButtonLayoutPreview';
 import ImportLayout from './ImportLayout';
-import { getProfileError } from './ledFormUtils';
+import { getProfileError, GRID_SIZE } from './ledFormUtils';
 
 const GPIO_PIN_LENGTH =
 	boards[import.meta.env.VITE_GP2040_BOARD as keyof typeof boards].maxPin + 1;
@@ -150,8 +150,22 @@ const schema = yup.object({
 					.number()
 					.min(1, 'Number of LEDs on Light must be at least 1')
 					.required('Number of LEDs on Light is required'),
-				xCoord: yup.number().required(),
-				yCoord: yup.number().required(),
+				xCoord: yup
+					.number()
+					.min(0, 'X coordinate must be at least 0')
+					.max(
+						GRID_SIZE - 1,
+						`X coordinate cannot be more than ${GRID_SIZE - 1}`,
+					)
+					.required('X coordinate is required'),
+				yCoord: yup
+					.number()
+					.min(0, 'Y coordinate must be at least 0')
+					.max(
+						GRID_SIZE - 1,
+						`Y coordinate cannot be more than ${GRID_SIZE - 1}`,
+					)
+					.required('Y coordinate is required'),
 			}),
 		)
 		// TODO: lookup how to make this better with yup
@@ -266,7 +280,8 @@ const PreviewLedChanges = ({
 		Lights: Light[];
 		ledOptions: LedOptions;
 	}>();
-	const { activateLedsProfile } = useLedsPreview();
+	const { activateLedsProfile, activateLedsLayout, turnOffLedTestModes } =
+		useLedsPreview();
 
 	useEffect(() => {
 		const profile = values.AnimationOptions.profiles[selectedProfile];
@@ -275,8 +290,19 @@ const PreviewLedChanges = ({
 			profile,
 			values.AnimationOptions.brightness,
 			values.ledOptions.brightnessMaximum,
+			values.AnimationOptions.customColors,
 		);
 	}, [values, selectedProfile]);
+
+	// Sent on their own, as the LEDs restart for these
+	useEffect(() => {
+		// Only preview a layout that can be saved
+		if (!schema.pick(['Lights']).isValidSync(values)) return;
+		activateLedsLayout(values.Lights, values.ledOptions.ledFormat);
+	}, [values.Lights, values.ledOptions.ledFormat]);
+
+	// Go back to the saved settings when leaving the page
+	useEffect(() => turnOffLedTestModes, []);
 
 	return null;
 };
@@ -285,6 +311,8 @@ export default function LedConfigPage() {
 	const { t } = useTranslation('');
 	const {
 		fetchLedOptions,
+		clearLedOptions,
+		setSelectedProfile,
 		saveAnimationOptions,
 		saveLightOptions,
 		saveLedOptions,
@@ -294,11 +322,9 @@ export default function LedConfigPage() {
 	const ledOptions = useLedStore((state) => state.ledOptions);
 	const AnimationOptions = useLedStore((state) => state.AnimationOptions);
 	const Lights = useLedStore((state) => state.Lights);
+	const selectedProfile = useLedStore((state) => state.selectedProfile);
 	const loading = useLedStore((state) => state.loading);
 	const initialized = useLedStore((state) => state.initialized);
-	const [selectedProfile, setSelectedProfile] = useState(
-		AnimationOptions.baseProfileIndex,
-	);
 	const [layouteMode, setLayouteMode] = useState(false);
 	const [saveMessage, setSaveMessage] = useState('');
 
@@ -314,16 +340,23 @@ export default function LedConfigPage() {
 		try {
 			await saveAnimationOptions(AnimationOptions);
 			await saveLightOptions(Lights);
-			await saveLedOptions(ledOptions);
-			setSaveMessage(t('Common:saved-success-message'));
+			const success = await saveLedOptions(ledOptions);
+			setSaveMessage(
+				success
+					? t('Common:saved-success-message')
+					: t('Common:saved-error-message'),
+			);
 		} catch (error) {
 			console.error(error);
+			setSaveMessage(t('Common:saved-error-message'));
 		}
 	};
 
 	useEffect(() => {
 		fetchLedOptions();
 		fetchPresets();
+		// Clear the values when leaving the page, so it never opens with old ones
+		return clearLedOptions;
 	}, []);
 
 	useEffect(() => {
@@ -333,7 +366,8 @@ export default function LedConfigPage() {
 		}
 	}, [Lights, initialized]);
 
-	if (loading && !initialized) {
+	// The page keeps the values it first shows, so wait for the board's
+	if (loading || !initialized) {
 		return (
 			<div className="d-flex justify-content-center">
 				<span className="spinner-border"></span>
@@ -1210,7 +1244,12 @@ export default function LedConfigPage() {
 							)}
 						/>
 					</Section>
-					<Button className="mb-3" type="submit">
+					{/* The browser can refuse to submit, so clear the message on the click */}
+					<Button
+						className="mb-3"
+						type="submit"
+						onClick={() => setSaveMessage('')}
+					>
 						{t('Common:button-save-label')}
 					</Button>
 					{saveMessage && <Alert variant="info">{saveMessage}</Alert>}
