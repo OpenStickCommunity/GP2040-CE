@@ -156,11 +156,11 @@ devices and match the top-level collection:
   Windows buffers are 65 bytes with a leading `0x00` report-ID byte.
 
 Then send `HELLO`. Require the `GPHL` magic (GP2040-CE Host Lighting) and
-protocol major version 2, and check that the reply lists the commands and pages
-the host uses. Bind a board persistently by the factory-unique board ID in the
-`HELLO` reply, never by device path. A device path changes with the USB port,
-and with the lighting interface's number, which moves when another USB function
-is turned on.
+protocol version 2.1 or a later 2.x. Check that the reply lists the commands
+and pages the host uses. Bind a board persistently by the factory-unique board
+ID in the `HELLO` reply, never by device path. A device path changes with the
+USB port, and with the lighting interface's number, which moves when another
+USB function is turned on.
 
 On Linux a board's hidraw node is open only to root until a udev rule grants
 access. The [gp2040ce-hostlighting][tools] README gives a rule for the lighting
@@ -205,7 +205,8 @@ The full flow adds the page reads, the claim that coordinates applications
 sharing a board, events and a clean shutdown.
 
 1. Discover by usage page and usage. Send `HELLO`. Require the `GPHL` magic and
-   major 2, check the capabilities the host uses, and bind by the board ID.
+   version 2.1 or a later 2.x, check the capabilities the host uses, and bind
+   by the board ID.
 2. Read page 8 with `GET_PAGE`. Read pages 0, 2-4 and 9-13 as the use case
    needs (table below).
 3. Send `CLAIM`. Make it exclusive to keep applications that do not claim from
@@ -284,7 +285,7 @@ their change counters, which start again at 0 with each boot.
 
 The wire protocol on this interface is HLP. The `GPHL` magic in `HELLO` replies
 and the `hlp-` prefix of the reference tools name it. This section describes
-HLP 2.0. Multi-byte fields are little-endian.
+HLP 2.1. Multi-byte fields are little-endian.
 
 In the Protocol reference and the sections after it, the words must, must not,
 should, should not and may have the meanings RFC 2119 gives them. They are
@@ -336,8 +337,8 @@ Each quantity has one width wherever it appears:
 | 8-bit | Pin, key, kind, grid coordinate, enumerated value, string byte; sequence, takeover number, versions, page, profile, brightness, animation speed, player, palette slot, button layout, keyboard code, change counter, reply queue limit; counts, offsets and strides within one report |
 | 16-bit | LED index and count, light ordinal and count, animation ordinal, record index and count, control instance and instances, grid size, render rate, time in ms |
 | 16-bit, signed | Action, page 3 value |
-| 32-bit | State token, host token, boot hold pin mask |
-| 64-bit | Board ID |
+| 32-bit | State token, host token |
+| 64-bit | Board ID, boot hold pin mask |
 | 1 bit per member | Bitmaps: request flags (bits 0-3 and 7), claim flags (8), addressing modes (16), pixel formats (16), events (16), pages (32), commands (128), field groups (16), `STAGE` and `UNSTAGE` outcome (32), authentication methods (8), device types (16) |
 | Per format | Pixel: 24, 32 or 16 bits (Pixel formats) |
 
@@ -664,10 +665,10 @@ the state token where they differ.
 `SET_ANIMATION` selects the on-board animation, which shows outside a takeover
 and under unstaged pixels in overlay. The index is a page 13 ordinal, or 0xFFFF
 for off. Off is the state GP2040-CE's animation hotkeys reach after the last
-enabled animation. In it no animation lights anything, and only the board's RGB
-player and turbo indicators still show. The choice is applied live and saved.
-The index of the animation shown changes nothing, and does not wake the
-animations from the idle timeout.
+enabled animation. In it the board's LEDs are dark, except RGB player lights
+that show the light bar colour a game sets in PS4 mode. The choice is applied
+live and saved. The index of the animation shown changes nothing, and does not
+wake the animations from the idle timeout.
 Any other index at or above the page's total, or of an animation not enabled
 (page 13 flag bit 0), is an invalid argument.
 
@@ -783,7 +784,7 @@ before it reboots. A host must confirm success by the device re-enumerating.
 | 12 | Lights | Every light: its LEDs, kind, owning pin and action, grid position, palette slot | For per-light effects and geometry |
 | 13 | Animations | The on-board animations: enabled, idle, pressed and case effects, and their speeds | To show or pick the idle animation (`SET_ANIMATION`) or set its speeds (`SET_ANIMATION_SPEED`) |
 | 14-15 | - | Free for configuration pages | - |
-| | **Diagnostics (16-23)** | None in 2.0 | - |
+| | **Diagnostics (16-23)** | None in 2.1 | - |
 | | **Reserved (24-31)** | For new groups (see Number spaces) | - |
 
 A host should cache the configuration pages. The state token changes whenever
@@ -915,9 +916,8 @@ Bit 2 is set while the animations' idle timeout
 of a lit control (page 10 flag bit 1), an animation hotkey, or `SET_ANIMATION`
 changing the animation to one other than off, wakes them and restarts the
 timeout. Frames, takeovers and other commands do not.
-While the animations are off, an overlay's unstaged pixels show only the
-board's RGB player and turbo indicators. Going idle and waking each raise
-`STATE_CHANGED`.
+During the timeout, an overlay's unstaged pixels show only the board's RGB
+player and turbo indicators. Going idle and waking each raise `STATE_CHANGED`.
 
 **Page 2 - Input modes**, one record per value of `InputMode`, in `InputMode`
 order, the config mode excluded (`REBOOT` target 1 enters it). The records are
@@ -1013,9 +1013,9 @@ order the board checks them. The records are fixed while the interface exists.
 | Bit | Group | Bytes |
 |---|---|---|
 | 0 | Target | 4 |
-| 1 | Hold | 11 |
+| 1 | Hold | 15 |
 
-All groups make a 15-byte record, three per reply. Bit 0 alone gives 12 per
+All groups make a 19-byte record, two per reply. Bit 0 alone gives 12 per
 reply.
 
 Target:
@@ -1033,7 +1033,7 @@ Hold:
 |---|---|
 | +0 | Source: 0 buttons, 1 GPIO pins |
 | +1..6 | Source 0: the actions of the buttons held, three signed 16-bit `GpioAction` values, 0x8000 in an unused slot. Source 1: 0x8000 in each |
-| +7..10 | Source 1: the pins held, bit n for GPIO pin n. Source 0: zero |
+| +7..14 | Source 1: the pins held, a 64-bit mask with bit n for GPIO pin n. Source 0: zero |
 
 With `BootModeOptions.enabled` the board reads pins: `usbModePinMask` (the UF2
 bootloader), `webConfigPinMask` (the web configurator), then each
@@ -1053,6 +1053,10 @@ record. A hold into the config mode (`INPUT_MODE_CONFIG`) is a web configurator
 hold, kind 1. The forced setup option's mode switch lock covers B1 to R2, and
 its web configurator lock covers S2. A host must treat a kind it does not know
 as unknown.
+
+An `inputModeMappings` entry can name no profile, or one that does not exist or
+is not enabled. The board then keeps the saved profile, and the record gives
+0xFF.
 
 **Page 8 - Summary**, one record in two field groups:
 
@@ -1275,9 +1279,9 @@ in these cases:
 A profile switch or `SET_KEYBOARD_MAPPING` can change the flag, and the state
 token with it. So can a D-pad mode change (State `+9`).
 
-One media key is sent at a time. A pending volume step of the Rotary Encoder
-add-on sends its own. Otherwise it is that of the last pressed button in field
-order with a code above 0xE7, and none when that code is not a media key.
+Media keys held together are sent together. A code above 0xE7 that is not a
+media key sends nothing. A pending volume step of the Rotary Encoder add-on
+sends its volume key with them.
 
 **Page 12 - Lights**, one record per light. A light is one entry of the board's
 LED layout, a run of LEDs with a kind and a grid position. A button or turbo
@@ -1507,7 +1511,7 @@ limit, and otherwise its count. Every write stays within that limit.
 ### Events
 
 `SUBSCRIBE` `[3..4]` is an event mask. Bit n enables event n, and event numbers
-run 0-15. HLP 2.0 defines event 0, `STATE_CHANGED`.
+run 0-15. HLP 2.1 defines event 0, `STATE_CHANGED`.
 
 - The subscription is shared, so `SUBSCRIBE` only adds events. None is enabled
   by default and no command disables one.
@@ -1589,7 +1593,7 @@ Each report is 64 bytes, and every byte not shown is zero.
 
     request  01 41 00                 HELLO, sequence 0x41, no flags
     reply    81 41 00                 its reply: sequence 0x41, status 0
-             47 50 48 4c 02 00        [3..8]   "GPHL", major 2, minor 0
+             47 50 48 4c 02 01        [3..8]   "GPHL", major 2, minor 1
              xx xx xx xx xx xx xx xx  [9..16]  board ID
              10 7f                    [17..18] queue limit 16; flags 0-3 and
                                                the claim generation
@@ -1721,10 +1725,12 @@ yet seen the change, and its next frame is refused:
   A host can tell the user that a board runs another major by matching the
   usage page alone. Pre-release firmware (protocol 1.x) used usage `0x004C`
   there.
-- A host must check `HELLO`'s capability bitmaps for what it uses and gate on
-  nothing else. The minor version counts additions, for display and support.
-  The major version changes only if the report framing or the meaning of a
-  `HELLO` byte changes.
+- A host must refuse a board that reports version 2.0, as its page 4 has a
+  different layout (Changelog).
+- From 2.1, a host must check `HELLO`'s capability bitmaps for what it uses and
+  gate on nothing else. The minor version counts additions, for display and
+  support. The major version changes only if the report framing or the meaning
+  of a `HELLO` byte changes.
 - A command ID, page number, field group and HLP-defined value keeps its
   meaning and layout for good. Additions are new commands, pages, field groups,
   request flags, values and trailing fields. A change of meaning or layout
@@ -1823,7 +1829,14 @@ Versions are the Host Lighting Protocol version `HELLO` reports, not the
 GP2040-CE firmware version. A minor version adds capabilities (Compatibility
 and versioning).
 
-### v2.0 (unreleased)
+### v2.1
+
+Page 4's pin mask is 64-bit, so it carries the boot hold pins from GPIO 32 up.
+The Hold group is 15 bytes instead of 11, a one-off exception to the fixed
+width of a field group. A host must require 2.1 or later (Compatibility and
+versioning).
+
+### v2.0
 
 First release in GP2040-CE. Version 1.x was an unmerged pre-release protocol
 on usage `0x004C`. 2.0 does not support it.

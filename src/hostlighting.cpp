@@ -35,7 +35,7 @@ namespace {
 // Wire constants, in the order of the tables in docs/host-lighting.md.
 
 constexpr uint8_t PROTOCOL_MAJOR = 2;
-constexpr uint8_t PROTOCOL_MINOR = 0;
+constexpr uint8_t PROTOCOL_MINOR = 1;
 constexpr uint8_t REPLY_FLAG = 0x80;
 constexpr uint8_t EVENT_MARKER = 0x80;
 
@@ -137,6 +137,9 @@ constexpr uint8_t PAGE_KEYBOARD_MAPPING = 11;
 constexpr uint8_t PAGE_LIGHTS = 12;
 constexpr uint8_t PAGE_ANIMATIONS = 13;
 
+// SUBSCRIBE request and reply
+constexpr uint8_t SUBSCRIBE_EVENTS = 3;
+
 // GET_PAGE request and the reply header
 constexpr uint8_t GET_PAGE_PAGE = 3;
 constexpr uint8_t GET_PAGE_START = 4;
@@ -158,7 +161,7 @@ constexpr uint8_t IDENTITY_STRING_MAX = 48;
 constexpr uint8_t STATE_GROUPS[] = { 10, HOLDER_SIZE, 4 };
 constexpr uint8_t INPUT_MODE_GROUPS[] = { 2, 22, 3, 3, 3 };
 constexpr uint8_t NAME_GROUPS[] = { 3, 40 };
-constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 11 };
+constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 15 };
 constexpr uint8_t SUMMARY_GROUPS[] = { 30, 8 };
 constexpr uint8_t PROFILE_GROUPS[] = { 18 };
 constexpr uint8_t CONTROL_GROUPS[] = { 4, 4, 6, 4 };
@@ -192,6 +195,7 @@ constexpr uint8_t PIXEL_RGB = 0;
 constexpr uint8_t PIXEL_RGBW = 1;
 constexpr uint8_t PIXEL_RGB565 = 2;
 constexpr uint8_t PIXEL_BYTES[] = { 3, 4, 2 };
+constexpr uint8_t STAGE_ADDRESSING = 3; // and the pixel format in bits 4-7
 constexpr uint8_t RUN_FIRST = 4;
 constexpr uint8_t RUN_COUNT = 6;
 constexpr uint8_t RUN_DATA = 7;
@@ -201,6 +205,14 @@ constexpr uint8_t OUTCOME_BITS = 32;
 constexpr uint8_t STAGE_APPLIED = 3;
 constexpr uint8_t STAGE_SKIPPED = 4;
 constexpr uint8_t STAGE_OUTCOME = 5;
+constexpr uint8_t FILL_FORMAT = 3; // in bits 4-7
+constexpr uint8_t FILL_PIXEL = 4;
+
+// SET_PROFILE request
+constexpr uint8_t SET_PROFILE_NUMBER = 3;
+
+// SET_ANIMATION request
+constexpr uint8_t SET_ANIMATION_INDEX = 3;
 
 // SET_ANIMATION_SPEED request; the three speeds are consecutive
 constexpr uint8_t SET_ANIMATION_SPEED_INDEX = 3;
@@ -219,6 +231,14 @@ constexpr uint8_t SET_KEYBOARD_MAPPING_PROFILE = 3;
 constexpr uint8_t SET_KEYBOARD_MAPPING_FIRST = 4;
 constexpr uint8_t SET_KEYBOARD_MAPPING_COUNT = 6;
 constexpr uint8_t SET_KEYBOARD_MAPPING_CODES = 7;
+
+// SET_INPUT_MODE and REBOOT requests, each with its magic
+constexpr uint8_t SET_INPUT_MODE_MODE = 3;
+constexpr uint8_t REBOOT_TARGET = 3;
+constexpr uint8_t REQUEST_MAGIC = 4;
+
+// A status 2 reply, the offset of the invalid argument
+constexpr uint8_t INVALID_OFFSET = 3;
 
 // Page 1 State flags
 constexpr uint8_t STATE_LIVE = 1 << 0;
@@ -245,8 +265,21 @@ constexpr uint8_t HOLD_ACTIONS = 3;
 constexpr uint8_t SUMMARY_WHITE_CHANNEL = 1 << 0;
 constexpr uint8_t SUMMARY_USB_HOST = 1 << 1;
 
+// Page 9 Profiles flags
+constexpr uint8_t PROFILE_ENABLED = 1 << 0;
+
+// Page 10 Controls flags
+constexpr uint8_t CONTROL_DUPLICATED = 1 << 0;
+constexpr uint8_t CONTROL_LIT = 1 << 1;
+
 // Page 11 Keyboard mapping flags
 constexpr uint8_t KEYBOARD_MAPPING_SENDS_KEY = 1 << 0;
+
+// Page 12 Lights flags
+constexpr uint8_t LIGHT_DUPLICATED = 1 << 0;
+
+// Page 13 Animations flags
+constexpr uint8_t ANIMATION_ENABLED = 1 << 0;
 
 // Events
 constexpr uint16_t EVENT_STATE_CHANGED = 1 << 0;
@@ -269,6 +302,10 @@ constexpr uint16_t ANIMATION_OFF = 0xFFFF;
 // flash write stops core 0 and core 1 for hundreds of milliseconds); it is
 // not counted toward the keepalive or the lease.
 constexpr uint32_t STALL_US = 20000;
+
+// The state token's hash, 32-bit FNV-1a
+constexpr uint32_t FNV_OFFSET_BASIS = 2166136261u;
+constexpr uint32_t FNV_PRIME = 16777619u;
 
 // While subscribed, page 1 fields changed outside the request path are
 // compared at this interval, so their event follows within it
@@ -631,7 +668,7 @@ static constexpr EnumName buttonLayoutRightNames[] = { ButtonLayoutRight_VALUELI
 static constexpr EnumName orientationNames[] = { ButtonLayoutOrientation_VALUELIST(HOST_LIGHTING_NAME) };
 static constexpr EnumName nonPressedEffectNames[] = { AnimationNonPressedEffects_VALUELIST(HOST_LIGHTING_NON_PRESSED_NAME) };
 static constexpr EnumName pressedEffectNames[] = { AnimationPressedEffects_VALUELIST(HOST_LIGHTING_PRESSED_NAME) };
-constexpr bool hasPrefix(const char* text, const char* prefix) {
+static constexpr bool hasPrefix(const char* text, const char* prefix) {
 	return (*prefix == 0) || ((*text == *prefix) && hasPrefix(text + 1, prefix + 1));
 }
 #define HOST_LIGHTING_KIND_PREFIX(name, value) \
@@ -752,6 +789,7 @@ struct HostLighting::Writer {
 	void u8(uint8_t v) { *p++ = v; }
 	void u16(uint16_t v) { put16(p, v); p += 2; }
 	void u32(uint32_t v) { put32(p, v); p += 4; }
+	void u64(uint64_t v) { u32((uint32_t)v); u32((uint32_t)(v >> 32)); }
 	void bytes(const void* src, uint8_t n) { memcpy(p, src, n); p += n; }
 	void text(const char* s, uint8_t size) {
 		size_t n = strnlen(s, size);
@@ -943,7 +981,7 @@ HostLighting::ControlCounts HostLighting::controlCounts() {
 			continue;
 		counts.total++;
 		// Lights follow GPIO pins and Hall-effect triggers
-		if ((k < NUM_BANK0_GPIOS) && (litPins & (1ull << k)))
+		if ((k < NUM_BANK0_GPIOS) && (litPins & (1ULL << k)))
 			counts.lit++;
 		else if ((k >= KEY_TRIGGER) && (k < KEY_EXPANDER) && (litTriggers & (1u << (k - KEY_TRIGGER))))
 			counts.lit++;
@@ -1149,7 +1187,7 @@ struct BootHold {
 	uint8_t flags;
 	uint8_t source;
 	int16_t actions[HOLD_ACTIONS];
-	uint32_t pins;
+	uint64_t pins;
 };
 
 // The boot holds written so far, in page order
@@ -1157,14 +1195,14 @@ struct BootHoldList {
 	BootHold* holds;
 	uint8_t n;
 
-	void add(uint8_t kind, uint8_t mode, uint8_t profile, bool locked, uint32_t pins,
+	void add(uint8_t kind, uint8_t mode, uint8_t profile, bool locked, uint64_t pins,
 			int16_t first, int16_t second = (int16_t)ACTION_NONE, int16_t third = (int16_t)ACTION_NONE) {
 		holds[n++] = { kind, mode, profile, (uint8_t)(locked ? HOLD_LOCKED : 0),
 			(pins != 0) ? HOLD_PINS : HOLD_BUTTONS, { first, second, third }, pins };
 	}
 
 	// A hold into the config mode boots the web configurator
-	void addMode(int32_t mode, uint8_t profile, bool locked, uint32_t pins, int16_t action) {
+	void addMode(int32_t mode, uint8_t profile, bool locked, uint64_t pins, int16_t action) {
 		if (mode == INPUT_MODE_CONFIG)
 			add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, profile, locked, pins, action);
 		else
@@ -1172,23 +1210,27 @@ struct BootHoldList {
 	}
 };
 
+// The profile a pin hold boots into. The board keeps the saved profile when the
+// mapping names none, or one Storage::setProfile() refuses.
+uint8_t bootProfile(uint32_t number) {
+	return (activeProfile(number) == number) ? (uint8_t)number : VALUE_NONE;
+}
+
 uint8_t bootHolds(BootHold* holds) {
 	Storage& storage = Storage::getInstance();
 	const BootModeOptions& boot = storage.getBootModeOptions();
 	const int16_t none = (int16_t)ACTION_NONE;
 	BootHoldList list = { holds, 0 };
 	if (boot.enabled) {
-		// Pins held exactly. A mask of zero or below is unset, the web
-		// configurator storing -1 for no pins in these uint32 fields.
-		if ((int32_t)boot.usbModePinMask > 0)
+		// Pins held exactly. A mask of zero, or a mapping's below zero, is unset
+		if (boot.usbModePinMask != 0)
 			list.add(HOLD_UF2_BOOTLOADER, VALUE_NONE, VALUE_NONE, false, boot.usbModePinMask, none);
-		if ((int32_t)boot.webConfigPinMask > 0)
+		if (boot.webConfigPinMask != 0)
 			list.add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, VALUE_NONE, false, boot.webConfigPinMask, none);
 		for (size_t i = 0; (i < boot.inputModeMappings_count) && (list.n < BOOT_HOLDS_MAX); i++) {
 			const InputModeMapping& mapping = boot.inputModeMappings[i];
 			if (mapping.pinMask > 0)
-				list.addMode(mapping.inputMode, (mapping.profileNumber > 0) ? (uint8_t)mapping.profileNumber : VALUE_NONE,
-					false, (uint32_t)mapping.pinMask, none);
+				list.addMode(mapping.inputMode, bootProfile(mapping.profileNumber), false, (uint64_t)mapping.pinMask, none);
 		}
 		return list.n;
 	}
@@ -1228,7 +1270,7 @@ void HostLighting::bootHoldRecord(uint16_t index, uint16_t groups, Writer& w) {
 		w.u8(hold.source);
 		for (int16_t action : hold.actions)
 			w.u16((uint16_t)action);
-		w.u32(hold.pins);
+		w.u64(hold.pins);
 	}
 }
 
@@ -1268,7 +1310,7 @@ void HostLighting::controlRecord(uint16_t index, uint16_t groups, Writer& w) {
 	if (groups & (1 << 0)) {
 		w.u8((uint8_t)key);
 		w.u16((uint16_t)(int16_t)action);
-		w.u8((uint8_t)(((instances > 1) ? 0x01 : 0) | ((count > 0) ? 0x02 : 0)));
+		w.u8((uint8_t)(((instances > 1) ? CONTROL_DUPLICATED : 0) | ((count > 0) ? CONTROL_LIT : 0)));
 	}
 	if (groups & (1 << 1)) {
 		w.u16(instance);
@@ -1319,7 +1361,7 @@ void HostLighting::lightRecord(uint16_t index, uint16_t groups, Writer& w) {
 	}
 	if (groups & (1 << 1)) {
 		w.u8((uint8_t)light.Type);
-		w.u8((instances > 1) ? 0x01 : 0x00);
+		w.u8((instances > 1) ? LIGHT_DUPLICATED : 0);
 	}
 	if (groups & (1 << 2)) {
 		w.u8((pin >= 0) ? (uint8_t)pin : PIN_NONE);
@@ -1374,7 +1416,7 @@ void HostLighting::profileRecord(uint16_t index, uint16_t groups, Writer& w) {
 	const GpioMappings& mapping = (index == 0)
 		? storage.getGpioMappings() : storage.getProfileOptions().gpioMappingsSets[index - 1];
 	w.u8((uint8_t)(index + 1));
-	w.u8(((index == 0) || mapping.enabled) ? 0x01 : 0x00);
+	w.u8(((index == 0) || mapping.enabled) ? PROFILE_ENABLED : 0);
 	w.text(mapping.profileLabel, PROFILE_LABEL_SIZE);
 }
 
@@ -1382,7 +1424,7 @@ void HostLighting::profileRecord(uint16_t index, uint16_t groups, Writer& w) {
 void HostLighting::animationRecord(uint16_t index, uint16_t groups, Writer& w) {
 	const AnimationProfile& profile = Storage::getInstance().getAnimationOptions().profiles[index];
 	if (groups & (1 << 0)) {
-		w.u8(profile.bEnabled ? 0x01 : 0x00);
+		w.u8(profile.bEnabled ? ANIMATION_ENABLED : 0);
 		w.u8((uint8_t)profile.baseNonPressedEffect);
 		w.u8((uint8_t)profile.basePressedEffect);
 		w.u8((uint8_t)profile.baseCaseEffect);
@@ -1470,15 +1512,15 @@ uint32_t HostLighting::currentToken() {
 			continue;
 		const uint16_t groups = (page.number == PAGE_SUMMARY) ? 1 : (uint16_t)((1u << page.groupCount) - 1);
 		uint16_t total = (this->*page.total)();
-		uint32_t hash = 2166136261u;
-		hash = (hash ^ (total & 0xFF)) * 16777619u;
-		hash = (hash ^ (total >> 8)) * 16777619u;
+		uint32_t hash = FNV_OFFSET_BASIS;
+		hash = (hash ^ (total & 0xFF)) * FNV_PRIME;
+		hash = (hash ^ (total >> 8)) * FNV_PRIME;
 		for (uint16_t i = 0; i < total; i++) {
 			uint8_t record[RECORD_AREA];
 			Writer w = { record };
 			(this->*page.record)(i, groups, w);
 			for (const uint8_t* b = record; b < w.p; b++)
-				hash = (hash ^ *b) * 16777619u;
+				hash = (hash ^ *b) * FNV_PRIME;
 		}
 		const uint8_t slot = (uint8_t)(page.number - PAGE_SUMMARY);
 		if (pagesHashed && (hash != pageHashes[slot]))
@@ -1486,10 +1528,10 @@ uint32_t HostLighting::currentToken() {
 		pageHashes[slot] = hash;
 	}
 	pagesHashed = true;
-	uint32_t hash = 2166136261u;
+	uint32_t hash = FNV_OFFSET_BASIS;
 	for (uint8_t slot = 0; slot < CONFIGURATION_PAGES; slot++) {
 		for (uint8_t shift = 0; shift < 32; shift += 8)
-			hash = (hash ^ ((pageHashes[slot] >> shift) & 0xFF)) * 16777619u;
+			hash = (hash ^ ((pageHashes[slot] >> shift) & 0xFF)) * FNV_PRIME;
 	}
 	stateToken = (hash != 0) ? hash : 1;
 	return stateToken;
@@ -1502,7 +1544,7 @@ void HostLighting::buildPage(uint8_t* reply, uint8_t number, uint16_t start, uin
 	put32(&reply[HEADER_TOKEN], currentToken());
 
 	if (number == PAGE_IDENTITY) {
-		uint16_t wanted = mask ? (mask & ((1u << IDENTITY_GROUPS) - 1)) : ((1u << IDENTITY_GROUPS) - 1);
+		uint16_t wanted = (mask != 0) ? (mask & ((1u << IDENTITY_GROUPS) - 1)) : ((1u << IDENTITY_GROUPS) - 1);
 		put16(&reply[HEADER_TOTAL], 1);
 		// Past the one record the groups and stride are echoed as for it,
 		// with no record, as on every other page
@@ -1518,7 +1560,7 @@ void HostLighting::buildPage(uint8_t* reply, uint8_t number, uint16_t start, uin
 			used += width;
 			returned |= (uint16_t)(1u << g);
 		}
-		reply[HEADER_COUNT] = ((start == 0) && returned) ? 1 : 0;
+		reply[HEADER_COUNT] = ((start == 0) && (returned != 0)) ? 1 : 0;
 		reply[HEADER_STRIDE] = used;
 		put16(&reply[HEADER_GROUPS], returned);
 		return;
@@ -1526,7 +1568,7 @@ void HostLighting::buildPage(uint8_t* reply, uint8_t number, uint16_t start, uin
 
 	const PageDef* page = findPage(number);
 	uint16_t defined = (uint16_t)((1u << page->groupCount) - 1);
-	uint16_t groups = mask ? (mask & defined) : defined;
+	uint16_t groups = (mask != 0) ? (mask & defined) : defined;
 	uint8_t stride = 0;
 	for (uint8_t g = 0; g < page->groupCount; g++) {
 		if (groups & (1u << g))
@@ -1625,15 +1667,15 @@ void HostLighting::drain() {
 // Commands
 
 static uint8_t invalid(uint8_t* reply, uint8_t offset) {
-	reply[3] = offset;
+	reply[INVALID_OFFSET] = offset;
 	return STATUS_INVALID;
 }
 
 // Offset of the first byte of magic that differs, 0 when all match
 static uint8_t magicMismatch(const uint8_t* req, const char* magic) {
 	for (uint8_t i = 0; i < 4; i++) {
-		if (req[4 + i] != (uint8_t)magic[i])
-			return (uint8_t)(4 + i);
+		if (req[REQUEST_MAGIC + i] != (uint8_t)magic[i])
+			return (uint8_t)(REQUEST_MAGIC + i);
 	}
 	return 0;
 }
@@ -1740,25 +1782,25 @@ void HostLighting::watchState() {
 }
 
 uint8_t HostLighting::cmdSubscribe(const uint8_t* req, uint8_t* reply) {
-	uint16_t added = (uint16_t)(get16(&req[3]) & EVENTS_DEFINED);
-	if (subscription == 0 && added != 0)
+	uint16_t added = (uint16_t)(get16(&req[SUBSCRIBE_EVENTS]) & EVENTS_DEFINED);
+	if ((subscription == 0) && (added != 0))
 		noteState();
 	subscription |= added;
-	put16(&reply[3], subscription);
+	put16(&reply[SUBSCRIBE_EVENTS], subscription);
 	return STATUS_OK;
 }
 
-// STAGE and UNSTAGE (pixel == nullptr). Everything is validated before
-// anything is staged, so an invalid request changes nothing.
+// STAGE and UNSTAGE. Everything is validated before anything is staged, so
+// an invalid request changes nothing.
 uint8_t HostLighting::stageCommand(const uint8_t* req, uint8_t* reply, bool unstage) {
-	uint8_t addressing = req[3] & 0x0F;
-	uint8_t format = unstage ? 0 : (uint8_t)(req[3] >> 4);
+	uint8_t addressing = req[STAGE_ADDRESSING] & 0x0F;
+	uint8_t format = unstage ? 0 : (uint8_t)(req[STAGE_ADDRESSING] >> 4);
 	uint8_t pixelBytes = 0;
 	if (!(ADDRESSING_DEFINED & (1u << addressing)))
-		return invalid(reply, 3);
+		return invalid(reply, STAGE_ADDRESSING);
 	if (!unstage) {
 		if (format > PIXEL_RGB565)
-			return invalid(reply, 3);
+			return invalid(reply, STAGE_ADDRESSING);
 		pixelBytes = PIXEL_BYTES[format];
 	}
 	const bool white = whiteChain();
@@ -1768,7 +1810,7 @@ uint8_t HostLighting::stageCommand(const uint8_t* req, uint8_t* reply, bool unst
 	if ((addressing == ADDRESSING_LED_RUN) || (addressing == ADDRESSING_LIGHT_RUN)) {
 		uint16_t first = get16(&req[RUN_FIRST]);
 		uint8_t count = req[RUN_COUNT];
-		uint8_t capacity = pixelBytes ? (uint8_t)((REPORT_SIZE - RUN_DATA) / pixelBytes) : OUTCOME_BITS;
+		uint8_t capacity = (pixelBytes != 0) ? (uint8_t)((REPORT_SIZE - RUN_DATA) / pixelBytes) : OUTCOME_BITS;
 		capacity = std::min(capacity, OUTCOME_BITS);
 		bool ledRun = (addressing == ADDRESSING_LED_RUN);
 		if (ledRun && (first >= LED_LIMIT))
@@ -1843,10 +1885,10 @@ uint8_t HostLighting::cmdStage(const uint8_t* req, uint8_t* reply) { return stag
 uint8_t HostLighting::cmdUnstage(const uint8_t* req, uint8_t* reply) { return stageCommand(req, reply, true); }
 
 uint8_t HostLighting::cmdFill(const uint8_t* req, uint8_t* reply) {
-	uint8_t format = (uint8_t)(req[3] >> 4);
+	uint8_t format = (uint8_t)(req[FILL_FORMAT] >> 4);
 	if (format > PIXEL_RGB565)
-		return invalid(reply, 3);
-	uint32_t pixel = decodePixel(&req[4], format, whiteChain());
+		return invalid(reply, FILL_FORMAT);
+	uint32_t pixel = decodePixel(&req[FILL_PIXEL], format, whiteChain());
 	for (uint16_t led = 0; led < LED_LIMIT; led++)
 		stageLed(led, &pixel);
 	return STATUS_OK;
@@ -1869,10 +1911,10 @@ uint8_t HostLighting::cmdRelease(const uint8_t*, uint8_t*) {
 
 uint8_t HostLighting::cmdSetProfile(const uint8_t* req, uint8_t* reply) {
 	Storage& storage = Storage::getInstance();
-	if (req[3] == activeProfile(storedProfile()))
+	if (req[SET_PROFILE_NUMBER] == activeProfile(storedProfile()))
 		return STATUS_OK;
-	if (!storage.setProfile(req[3]))
-		return invalid(reply, 3);
+	if (!storage.setProfile(req[SET_PROFILE_NUMBER]))
+		return invalid(reply, SET_PROFILE_NUMBER);
 	// Saved as the profile hotkeys save. State +2, the pin map, the token and
 	// the event follow at the next main-loop pass, after the reinit
 	// (GP2040::getReinitGamepad)
@@ -1881,11 +1923,11 @@ uint8_t HostLighting::cmdSetProfile(const uint8_t* req, uint8_t* reply) {
 }
 
 uint8_t HostLighting::cmdSetAnimation(const uint8_t* req, uint8_t* reply) {
-	uint16_t index = get16(&req[3]);
+	uint16_t index = get16(&req[SET_ANIMATION_INDEX]);
 	int8_t value = -1;
 	if (index != ANIMATION_OFF) {
 		if ((index >= animationTotal()) || !Storage::getInstance().getAnimationOptions().profiles[index].bEnabled)
-			return invalid(reply, 3);
+			return invalid(reply, SET_ANIMATION_INDEX);
 		value = (int8_t)index;
 	}
 	if (value != currentAnimation()) {
@@ -1992,12 +2034,12 @@ uint8_t HostLighting::cmdSetKeyboardMapping(const uint8_t* req, uint8_t* reply) 
 }
 
 uint8_t HostLighting::cmdSetInputMode(const uint8_t* req, uint8_t* reply) {
-	InputMode mode = (InputMode)req[3];
+	InputMode mode = (InputMode)req[SET_INPUT_MODE_MODE];
 	const InputModeAttributes* attributes = inputModeAttributes(mode);
 	if ((attributes == nullptr) || !acceptedInputMode(*attributes))
-		return invalid(reply, 3);
+		return invalid(reply, SET_INPUT_MODE_MODE);
 	uint8_t bad = magicMismatch(req, "MODE");
-	if (bad)
+	if (bad != 0)
 		return invalid(reply, bad);
 	// Saved and rebooted from the main loop, after the reply has been queued
 	GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
@@ -2012,10 +2054,10 @@ uint8_t HostLighting::cmdSetInputMode(const uint8_t* req, uint8_t* reply) {
 
 uint8_t HostLighting::cmdReboot(const uint8_t* req, uint8_t* reply) {
 	System::BootMode bootMode;
-	if (!rebootModeToBootMode(req[3], bootMode))
-		return invalid(reply, 3);
+	if (!rebootModeToBootMode(req[REBOOT_TARGET], bootMode))
+		return invalid(reply, REBOOT_TARGET);
 	uint8_t bad = magicMismatch(req, "BOOT");
-	if (bad)
+	if (bad != 0)
 		return invalid(reply, bad);
 	EventManager::getInstance().triggerEvent(new GPRestartEvent(bootMode));
 	return STATUS_OK;
@@ -2195,9 +2237,9 @@ void HostLighting::registerLights(const Lights& layout, uint16_t rateHz) {
 		if (light.InputKey < 0)
 			continue;
 		if (light.InputSource == LightInputSource::LightInputSource_HallEffect)
-			triggers |= (light.InputIndex < 32) ? (1u << light.InputIndex) : 0;
+			triggers |= (light.InputIndex < HETRIGGER_COUNT) ? (1u << light.InputIndex) : 0;
 		else if (light.InputIndex < NUM_BANK0_GPIOS)
-			pins |= 1ull << light.InputIndex;
+			pins |= 1ULL << light.InputIndex;
 	}
 	ledExtent = extent;
 	gridWidth = width;
