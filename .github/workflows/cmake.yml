@@ -16,8 +16,6 @@ on:
         options:
           - ""
           - ARCController
-          - ASiLVLABC
-          - ASiLVLWASD
           - Blank
           - Pico
           - PicoW
@@ -106,6 +104,7 @@ on:
           - SparkFunProMicro
           - SparkFunProMicroRP2350
           - SpeedyLabsSplitFoxHE
+          - SpeedyLabsLightFox
           - WaveshareZero
           - WaveshareRP2350BPlusW
           - SGFDevices

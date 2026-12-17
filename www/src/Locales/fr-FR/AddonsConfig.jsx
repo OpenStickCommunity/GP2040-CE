@@ -31,6 +31,38 @@ export default {
 	'inner-deadzone-size': 'Taille de la zone morte interne (%)',
 	'outer-deadzone-size': 'Taille de la zone morte externe (%)',
 	'analog-auto-calibrate': 'Calibration automatique',
+	'analog-calibrate-stick-1-button': 'Calibrer le stick 1',
+	'analog-calibrate-stick-2-button': 'Calibrer le stick 2',
+	'analog-calibration-title': 'Calibration analogique',
+	'analog-calibration-rotation-overview':
+		"Lancez la calibration et balayez lentement toute l'amplitude plusieurs fois. Sélectionnez « Capturer le centre au repos », puis lâchez le stick sans le toucher jusqu'à la fin de la calibration. Enregistrez la configuration et redémarrez pour l'appliquer.",
+	'analog-calibration-rotate':
+		'Faites tourner lentement le stick sur toute son amplitude plusieurs fois, ou faites parcourir toute sa course à un axe connecté individuellement. Sélectionnez ensuite « Capturer le centre au repos ».',
+	'analog-calibration-done-rotating': 'Capturer le centre au repos',
+	'analog-calibration-release':
+		'Lâchez le stick et ne le touchez plus. Le centre sera capturé automatiquement dès que les mesures seront stables.',
+	'analog-calibration-cancel': 'Annuler',
+	'analog-calibration-connection-timeout':
+		"La manette n'a pas répondu. Vérifiez la connexion et réessayez.",
+	'analog-calibration-rest-timeout':
+		"Le stick ne s'est pas stabilisé en position de repos. Relâchez-le complètement, puis relancez la calibration.",
+	'analog-calibration-select-pins':
+		'Sélectionnez au moins une broche ADC analogique et enregistrez la configuration avant de lancer la calibration.',
+	'analog-calibration-save-pins':
+		'Enregistrez les broches analogiques sélectionnées avant de lancer la calibration.',
+	'analog-manual-calibration-mode-stick-1':
+		'Mode de calibration manuelle du stick 1',
+	'analog-manual-calibration-mode-stick-2':
+		'Mode de calibration manuelle du stick 2',
+	'analog-auto-calibration-enabled-stick-1':
+		'Calibration automatique activée pour le stick 1',
+	'analog-auto-calibration-enabled-stick-2':
+		'Calibration automatique activée pour le stick 2',
+	'analog-calibration-failed': 'Échec de la calibration : {{error}}',
+	'analog-calibration-save-notice':
+		'Veuillez enregistrer la configuration pour appliquer les valeurs de calibration.',
+	'analog-calibration-auto-mode-instruction':
+		'Le système lira automatiquement la valeur centrale du stick {{stick}} au démarrage. Pour effectuer une calibration manuelle, veuillez d’abord désactiver l’option "Calibration automatique".',
 	'analog-smoothing': 'Lissage analogique',
 	'smoothing-factor': 'Facteur de lissage',
 	'analog-error-label': "Taux d'erreur",
@@ -38,8 +70,13 @@ export default {
 	'turbo-led-pin-label': 'Broche GPIO de la LED Turbo',
 	'turbo-available-pins-text': 'Broches ADC disponibles: {{pins}}',
 	'turbo-shmup-dial-pin-label': 'Potentiomètre Turbo (ADC SEULEMENT)',
+	'turbo-dial-label': 'Potentiomètre Turbo ADC',
 	'turbo-shot-count-label': 'Nombre de tirs Turbo',
+	'turbo-hold-to-clear-label': 'Maintenir pour effacer',
+	'turbo-hold-to-clear-time-label': 'Durée de maintien (secondes)',
 	'turbo-shmup-mode-label': 'MODE SHMUP',
+	'turbo-shmup-description':
+		"Le mode SHMUP permet de définir un ou plusieurs boutons en Turbo permanent et, si nécessaire, d'attribuer une broche GPIO distincte pour activer la fonction de tir chargé.",
 	'turbo-shmup-always-on-1-label': 'Turbo toujours activé 1',
 	'turbo-shmup-always-on-2-label': 'Turbo toujours activé 2',
 	'turbo-shmup-always-on-3-label': 'Turbo toujours activé 3',
@@ -49,10 +86,16 @@ export default {
 	'turbo-shmup-button-3-label': 'Broche GPIO du bouton de charge 3',
 	'turbo-shmup-button-4-label': 'Broche GPIO du bouton de charge 4',
 	'turbo-shmup-mix-mode-label': 'Mode de priorité simultanée',
+	'turbo-led-label': 'LED Turbo',
 	'turbo-led-type-label': 'Type de LED Turbo',
 	'turbo-led-type-label-off': 'Éteint',
 	'turbo-led-type-label-pwm': 'PWM',
 	'turbo-led-type-label-rgb': 'RGB',
+	'turbo-toggle-header': 'Interrupteurs Turbo GPIO',
+	'turbo-toggle-description':
+		"Configurez jusqu'à huit interrupteurs Turbo sur GPIO. Tant que l'interrupteur est activé, le bouton choisi est en Turbo. Le désactiver coupe le Turbo pour ce bouton.",
+	'turbo-toggle-pin-label': "Broche GPIO de l'interrupteur {{index}}",
+	'turbo-toggle-button-label': "Bouton de l'interrupteur {{index}}",
 	'input-reverse-header-text': "Inversion de l'entrée",
 	'input-reverse-led-pin-label': "Broche GPIO de la LED d'entrée inversée",
 	'input-reverse-action-up-label': 'Inverser Haut',
@@ -62,6 +105,7 @@ export default {
 	'reverse-action-disable-label': 'Désactiver',
 	'reverse-action-enable-label': 'Activer',
 	'reverse-action-neutral-label': 'Neutre',
+	'i2c-analog-ads1115-header-text': 'Analogique I2C ADS1115',
 	'i2c-analog-ads1219-header-text': 'Convertisseur Analogique I²C ADS1219',
 	'dual-directional-input-header-text': 'Double Entrée Directionnelle (DDI)',
 	'dual-directional-input-dpad-mode-label': 'Mode double croix directionnelle',
@@ -82,6 +126,7 @@ export default {
 	'buzzer-speaker-pin-label': 'Broche GPIO du buzzer',
 	'buzzer-speaker-enable-pin-label': "Broche GPIO d'activation du buzzer",
 	'buzzer-speaker-volume-label': 'Volume du buzzer',
+	'buzzer-song-pattern-label': 'Mélodie (format RTTTL)',
 	'player-number-header-text': 'Numéro du joueur (X-INPUT SEULEMENT)',
 	'player-number-sub-header': 'Avertissement',
 	'player-number-sub-header-text':
@@ -100,6 +145,30 @@ export default {
 	'snes-extension-data-pin-label': 'Broche GPIO de données',
 	'snes-extension-desc-header': 'Mappage des extensions SNES',
 	'focus-mode-header-text': 'Configuration du mode Focus',
+	'host-lighting-header-text': "Configuration de l'éclairage piloté par l'hôte",
+	'host-lighting-sub-header-text':
+		"Pour les applications compatibles avec le pilotage de l'éclairage par l'hôte. Elles contrôlent les LED RGB(W) via une interface USB dédiée dans les modes XInput, Clavier, HID générique et SInput. Elles peuvent également lire les informations de la carte et modifier ses paramètres. Les animations intégrées reprennent automatiquement lorsque l'application libère le contrôle ou cesse de communiquer. Le module Rapport d'éclairage n'est pas nécessaire : il est destiné à un contrôle de l'éclairage plus simple.",
+	'host-lighting-xinput-mode-label': 'Éclairage en XInput',
+	'host-lighting-xinput-mode-off':
+		"Désactivé (identité d'origine, compatible consoles)",
+	'host-lighting-xinput-mode-on': 'Toujours activé (identité PC uniquement)',
+	'host-lighting-xinput-mode-auto': 'Auto (console détectée au branchement)',
+	'host-lighting-xinput-mode-help':
+		"Comment le mode XInput présente le Host Lighting. Désactivé conserve l'identité de manette d'origine dont les consoles ont besoin. Toujours activé le présente dès le démarrage, sur PC uniquement. Auto le présente dès que la carte détecte un PC au branchement. Les modes Clavier, HID générique et SInput le présentent toujours.",
+	'host-lighting-allow-keyboard-mapping-changes-label':
+		'Autoriser les applications Host Lighting à modifier le mappage clavier',
+	'host-lighting-allow-keyboard-mapping-changes-help':
+		"Les modifications ne s'appliquent qu'au profil d'entrée actif.",
+	'lighting-report-header-text': "Configuration du rapport d'éclairage",
+	'lighting-report-sub-header-text':
+		"Pour les logiciels d'éclairage qui pilotent les LED à l'aide des valeurs de sortie HID standard. Ajoute une valeur rouge, verte et bleue pour chaque LED dans les modes XInput, Clavier, HID générique et SInput. Chaque valeur est identifiée par la LED et le canal correspondants, par exemple B1 R. La carte conserve les valeurs du premier rapport reçu jusqu'à la mise en veille ou à la réinitialisation de l'USB. Le module Host Lighting n'est pas nécessaire : il est destiné à un contrôle de l'éclairage plus avancé.",
+	'lighting-report-xinput-mode-label': 'Éclairage en XInput',
+	'lighting-report-xinput-mode-off':
+		"Désactivé (identité d'origine, compatible consoles)",
+	'lighting-report-xinput-mode-on': 'Toujours activé (identité PC uniquement)',
+	'lighting-report-xinput-mode-auto': 'Auto (console détectée au branchement)',
+	'lighting-report-xinput-mode-help':
+		"Comment le mode XInput présente le rapport d'éclairage. Désactivé conserve l'identité de manette d'origine dont les consoles ont besoin. Toujours activé le présente dès le démarrage, sur PC uniquement. Auto le présente dès que la carte détecte un PC au branchement. Les modes Clavier, HID générique et SInput le présentent toujours.",
 	'keyboard-host-header-text': "Configuration de l'hôte clavier/souris",
 	'keyboard-host-sub-header-text': 'Boutons du clavier',
 	'keyboard-host-mouse-header-text': 'Boutons de la souris',
@@ -111,6 +180,11 @@ export default {
 	'keyboard-host-mouse-movement-none': 'Aucun',
 	'keyboard-host-mouse-movement-left-analog': 'Analogique gauche',
 	'keyboard-host-mouse-movement-right-analog': 'Analogique droit',
+	'keyboard-host-boot-delay-label':
+		"Utiliser le clavier pour les modes d'entrée au démarrage",
+	'keyboard-host-boot-delay-help':
+		"Attend le clavier à la mise sous tension pour que les touches maintenues puissent choisir le mode d'entrée ou ouvrir la configuration web. Démarre dès que le clavier est prêt, dans la limite du temps d'attente maximum. Un clavier branché derrière un hub peut demander plus de temps.",
+	'keyboard-host-boot-delay-ms-label': 'Attente maximum (ms)',
 	'pin-config-moved-to-core-text':
 		'Remarque : les broches GPIO de ce module complémentaire sont maintenant configurées sur la page de mappage des broches GPIO.',
 	'input-history-length-label': "Longueur de l'historique (caractères)",
@@ -137,7 +211,7 @@ export default {
 	'profile-slider-position-label': 'Profil pour la Position {{position}}',
 	'tilt-socd-mode-0': 'Priorité Haut',
 	'tilt-socd-mode-1': 'Neutre',
-	'tilt-socd-mode-2': 'Dernier gagne',
+	'tilt-socd-mode-2': 'Le dernier l\'emporte',
 	'drv8833-rumble-header-text': 'Configuration de la vibration DRV8833',
 	'drv8833-rumble-left-motor-pin-label': 'Broche GPIO du moteur gauche',
 	'drv8833-rumble-right-motor-pin-label': 'Broche GPIO du moteur droite',
