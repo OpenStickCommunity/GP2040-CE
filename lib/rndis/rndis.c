@@ -171,10 +171,12 @@ bool tud_network_recv_cb(const uint8_t *src, uint16_t size)
 
       /* store away the pointer for service_traffic() to later handle */
       received_frame = p;
+      return true;
     }
   }
 
-  return true;
+  /* nothing was stored, so TinyUSB must ask for the next packet itself */
+  return false;
 }
 
 uint16_t tud_network_xmit_cb(uint8_t *dst, void *ref, uint16_t arg)
@@ -191,12 +193,14 @@ static void service_traffic(void)
   /* handle any packet received by tud_network_recv_cb() */
   if (received_frame)
   {
-    err_t ret = ethernet_input(received_frame, &netif_data);
-    pbuf_free(received_frame);
+    struct pbuf *p = received_frame;
     received_frame = NULL;
-    if ( ret == ERR_OK ) {
-      tud_network_recv_renew();
-    }
+
+    /* lwip frees every packet it accepts */
+    if (ethernet_input(p, &netif_data) != ERR_OK)
+      pbuf_free(p);
+
+    tud_network_recv_renew();
   }
 
   sys_check_timeouts();
