@@ -103,6 +103,7 @@ on:
           - SeeedXIAORP2040
           - SparkFunProMicro
           - SparkFunProMicroRP2350
+          - SpeedyLabsLightFox
           - WaveshareZero
           - WaveshareRP2350BPlusW
           - SGFDevices
