@@ -66,21 +66,22 @@ on:
           - Haute42COSMOXXAnalog
           - Haute42COSMOXXMove
           - Liatris
-          - MavercadeKeebBrawler01
-          - MavercadeKeebBrawler02MX
-          - MavercadeKeebBrawler02MXRev3
-          - MavercadeKeebBrawler03MX
-          - MavercadeKeebBrawler03MXRev3
-          - MavercadeKeebBrawler04MX
-          - MavercadeKeebBrawler04MXRev3
-          - MavercadeKeebBrawler05
-          - MavercadeKeebFighter02
-          - MavercadeKeebFighter03
-          - MavercadeKeebFighter04
-          - MavercadeKeebFighterPlusS3
-          - MavercadeKeebFighterPlusS3Rev3
-          - MavercadeKeebFighterPlusS4
-          - MavercadeKeebFighterPlusS4Rev3
+          - MavercadeKeebBrawler02MXRRev2
+          - MavercadeKeebBrawler02MXRev2
+          - MavercadeKeebBrawler03MXRev2
+          - MavercadeKeebBrawler04MXRev2
+          - MavercadeKeebBrawler04Rev3
+          - MavercadeKeebBrawler05Rev3
+          - MavercadeKeebFighter02Rev2
+          - MavercadeKeebFighter03Rev2
+          - MavercadeKeebFighter04Rev2
+          - MavercadeKeebFighter04Rev3
+          - MavercadeKeebFighterPlusS3Rev2
+          - MavercadeKeebFighterPlusS4Rev2
+          - MavercadeKeebFighterS3Rev3
+          - MavercadeKeebFighterS4Rev3
+          - MavercadeKeebFighterS5Rev3
+          - MavercadeNanoFighter
           - MavercadeRev1
           - MiSTercadeV2
           - OpenCore0
