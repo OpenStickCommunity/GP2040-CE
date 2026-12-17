@@ -7,6 +7,8 @@ export default {
 	'saved-success-message': 'Enregistré ! Veuillez redémarrer votre appareil',
 	'saved-error-message': "Impossible d'enregistrer",
 	'switch-enabled': 'Activé',
+	'status-enabled': 'Activé',
+	'status-disabled': 'Désactivé',
 	'lock-macro': 'Verrouiller la macro',
 	'lock-buttons': 'Verrouiller les boutons',
 	'loading-text': 'Chargement...',

@@ -325,7 +325,11 @@ const Turbo = ({
 						checked={ledEnabled}
 						onChange={(e) => {
 							setShowLed(e.target.checked);
-							if (!e.target.checked) setFieldValue('turboLedType', -1);
+							if (!e.target.checked)
+							{
+								setFieldValue('turboLedType', -1);
+								setFieldValue('turboPinLED', -1);
+							} 
 							else if (Number(values.turboLedType) === -1)
 								setFieldValue('turboLedType', 0);
 						}}

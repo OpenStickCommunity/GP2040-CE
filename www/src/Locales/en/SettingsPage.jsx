@@ -101,7 +101,7 @@ export default {
 		auto: 'Auto (console detected at plug-in)',
 	},
 	'keyboard-interface-xinput-mode-help':
-		'How XInput mode presents the keyboard interface. Off keeps the stock controller identity that consoles need. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC at plug-in. Generic HID and SInput modes always present it.',
+		'How XInput mode presents the keyboard interface. Off leaves it out. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC, about 4 seconds after plug-in when no console requests authentication. Generic HID and SInput modes always present it. On a console, set every USB function (XInput Lighting and XInput Keyboard) to Off or Auto.',
 	'keyboard-interface-send-key-text':
 		'Switch Send Key on for each button that should send its key instead of its controller input. The other buttons stay on the controller. With D-Pad Mode set to Left Analog or Right Analog, the directions stay on the controller and send no key.',
 	'switch-pro-controller-type-label': 'Controller Type',

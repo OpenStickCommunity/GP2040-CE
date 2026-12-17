@@ -60,6 +60,9 @@ protected:
     int MinYCoord = 0;
     int MaxXCoord = 0;
     int MaxYCoord = 0;
+
+    std::vector<FGridEntry> OneLineGrid;
+    std::vector<std::vector<FGridEntry>> FullGrid;
 };
 
 #endif
