@@ -10,6 +10,7 @@
 
 #include "pico/platform.h"
 #include "pico/unique_id.h"
+#include "hardware/pwm.h"
 #include "device/dcd.h"
 
 #include "BoardConfig.h"
@@ -35,7 +36,7 @@ namespace {
 // Wire constants, in the order of the tables in docs/host-lighting.md.
 
 constexpr uint8_t PROTOCOL_MAJOR = 2;
-constexpr uint8_t PROTOCOL_MINOR = 1;
+constexpr uint8_t PROTOCOL_MINOR = 2;
 constexpr uint8_t REPLY_FLAG = 0x80;
 constexpr uint8_t EVENT_MARKER = 0x80;
 
@@ -136,6 +137,7 @@ constexpr uint8_t PAGE_CONTROLS = 10;
 constexpr uint8_t PAGE_KEYBOARD_MAPPING = 11;
 constexpr uint8_t PAGE_LIGHTS = 12;
 constexpr uint8_t PAGE_ANIMATIONS = 13;
+constexpr uint8_t PAGE_REACTIVE_LEDS = 14;
 
 // SUBSCRIBE request and reply
 constexpr uint8_t SUBSCRIBE_EVENTS = 3;
@@ -162,12 +164,13 @@ constexpr uint8_t STATE_GROUPS[] = { 10, HOLDER_SIZE, 4 };
 constexpr uint8_t INPUT_MODE_GROUPS[] = { 2, 22, 3, 3, 3 };
 constexpr uint8_t NAME_GROUPS[] = { 3, 40 };
 constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 15 };
-constexpr uint8_t SUMMARY_GROUPS[] = { 30, 8 };
+constexpr uint8_t SUMMARY_GROUPS[] = { 30, 8, 2 };
 constexpr uint8_t PROFILE_GROUPS[] = { 18 };
 constexpr uint8_t CONTROL_GROUPS[] = { 4, 4, 6, 4 };
 constexpr uint8_t KEYBOARD_MAPPING_GROUPS[] = { 3, 1 };
 constexpr uint8_t LIGHT_GROUPS[] = { 4, 2, 3, 4, 2, 1 };
 constexpr uint8_t ANIMATION_GROUPS[] = { 4, 3 };
+constexpr uint8_t REACTIVE_LED_GROUPS[] = { 4, 2 };
 constexpr uint8_t INPUT_MODE_NAME_SIZE = 22;
 constexpr uint8_t NAME_SIZE = 40;
 // Page 3 enums
@@ -181,6 +184,7 @@ constexpr uint8_t NAMES_BUTTON_LAYOUT_RIGHT = 6;
 constexpr uint8_t NAMES_BUTTON_LAYOUT_ORIENTATION = 7;
 constexpr uint8_t NAMES_NON_PRESSED_EFFECT = 8;
 constexpr uint8_t NAMES_PRESSED_EFFECT = 9;
+constexpr uint8_t NAMES_REACTIVE_LED_MODE = 10;
 constexpr uint8_t PROFILE_LABEL_SIZE = 16;
 
 // Staging
@@ -190,7 +194,9 @@ constexpr uint8_t ADDRESSING_LIGHT = 4;
 constexpr uint8_t ADDRESSING_PIN = 5;
 constexpr uint8_t ADDRESSING_ACTION = 6;
 constexpr uint8_t ADDRESSING_KIND = 7;
-constexpr uint16_t ADDRESSING_DEFINED = (1 << 0) | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7);
+constexpr uint8_t ADDRESSING_REACTIVE_LED = 8;
+constexpr uint8_t ADDRESSING_REACTIVE_LED_ACTION = 9;
+constexpr uint16_t ADDRESSING_DEFINED = (1 << 0) | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9);
 constexpr uint8_t PIXEL_RGB = 0;
 constexpr uint8_t PIXEL_RGBW = 1;
 constexpr uint8_t PIXEL_RGB565 = 2;
@@ -280,6 +286,9 @@ constexpr uint8_t LIGHT_DUPLICATED = 1 << 0;
 
 // Page 13 Animations flags
 constexpr uint8_t ANIMATION_ENABLED = 1 << 0;
+
+// Page 14 Reactive LEDs flags
+constexpr uint8_t REACTIVE_LED_SHARED = 1 << 0;
 
 // Events
 constexpr uint16_t EVENT_STATE_CHANGED = 1 << 0;
@@ -404,9 +413,31 @@ bool HostLighting::stageLight(uint16_t ordinal, const uint32_t* pixel) {
 	return true;
 }
 
+// A page 14 reactive LED, at the brightest channel of the stored pixel. False
+// past the page's total. Not inlined, as each of stageCommand's loops would
+// copy it.
+bool __attribute__((noinline)) HostLighting::stageReactiveLED(uint16_t ordinal, const uint32_t* pixel) {
+	if (ordinal >= reactiveLEDCount)
+		return false;
+	const uint8_t led = reactiveLEDs[ordinal];
+	if (pixel != nullptr) {
+		uint8_t level = 0;
+		for (unsigned shift = 0; shift < 32; shift += 8)
+			level = std::max(level, (uint8_t)(*pixel >> shift));
+		stagedLevels[led] = level;
+		stagedLevelBits[led / 32] |= 1u << (led % 32);
+	} else {
+		stagedLevels[led] = 0;
+		stagedLevelBits[led / 32] &= ~(1u << (led % 32));
+	}
+	return true;
+}
+
 void HostLighting::clearStaged() {
 	memset(stagedPixels, 0, sizeof(stagedPixels));
 	memset(stagedBits, 0, sizeof(stagedBits));
+	memset(stagedLevels, 0, sizeof(stagedLevels));
+	memset(stagedLevelBits, 0, sizeof(stagedLevelBits));
 }
 
 // ---------------------------------------------------------------------------
@@ -431,6 +462,8 @@ void HostLighting::publish() {
 	__mem_fence_release();
 	memcpy(livePixels, stagedPixels, sizeof(livePixels));
 	memcpy(liveBits, stagedBits, sizeof(liveBits));
+	memcpy(liveLevels, stagedLevels, sizeof(liveLevels));
+	memcpy(liveLevelBits, stagedLevelBits, sizeof(liveLevelBits));
 	__mem_fence_release();
 	liveSeq = liveSeq + 1;
 	if (!liveActive) {
@@ -668,6 +701,7 @@ static constexpr EnumName buttonLayoutRightNames[] = { ButtonLayoutRight_VALUELI
 static constexpr EnumName orientationNames[] = { ButtonLayoutOrientation_VALUELIST(HOST_LIGHTING_NAME) };
 static constexpr EnumName nonPressedEffectNames[] = { AnimationNonPressedEffects_VALUELIST(HOST_LIGHTING_NON_PRESSED_NAME) };
 static constexpr EnumName pressedEffectNames[] = { AnimationPressedEffects_VALUELIST(HOST_LIGHTING_PRESSED_NAME) };
+static constexpr EnumName reactiveLEDModeNames[] = { ReactiveLEDMode_VALUELIST(HOST_LIGHTING_NAME) };
 static constexpr bool hasPrefix(const char* text, const char* prefix) {
 	return (*prefix == 0) || ((*text == *prefix) && hasPrefix(text + 1, prefix + 1));
 }
@@ -711,6 +745,7 @@ static constexpr EnumNames nameEnums[] = {
 	HOST_LIGHTING_ENUM_NAMES(NAMES_BUTTON_LAYOUT_ORIENTATION, orientationNames),
 	HOST_LIGHTING_ENUM_NAMES(NAMES_NON_PRESSED_EFFECT, nonPressedEffectNames),
 	HOST_LIGHTING_ENUM_NAMES(NAMES_PRESSED_EFFECT, pressedEffectNames),
+	HOST_LIGHTING_ENUM_NAMES(NAMES_REACTIVE_LED_MODE, reactiveLEDModeNames),
 };
 #undef HOST_LIGHTING_ENUM_NAMES
 
@@ -1407,6 +1442,8 @@ void HostLighting::summaryRecord(uint16_t, uint16_t groups, Writer& w) {
 	}
 	if (groups & (1 << 1))
 		w.bytes(pageChanges, sizeof(pageChanges));
+	if (groups & (1 << 2))
+		w.u16(reactiveLEDTotal());
 }
 
 void HostLighting::profileRecord(uint16_t index, uint16_t groups, Writer& w) {
@@ -1436,6 +1473,23 @@ void HostLighting::animationRecord(uint16_t index, uint16_t groups, Writer& w) {
 	}
 }
 
+// Page 14 - Reactive LEDs, the add-on's LEDs with a pin in its order
+uint16_t HostLighting::reactiveLEDTotal() { return reactiveLEDCount; }
+
+void HostLighting::reactiveLEDRecord(uint16_t index, uint16_t groups, Writer& w) {
+	const ReactiveLEDInfo& led = reactiveLEDInfo[reactiveLEDs[index]];
+	if (groups & (1 << 0)) {
+		const bool shared = (reactiveLEDSharedBits[index / 32] >> (index % 32)) & 1;
+		w.u8((uint8_t)led.pin);
+		w.u16((uint16_t)(int16_t)led.action);
+		w.u8(shared ? REACTIVE_LED_SHARED : 0);
+	}
+	if (groups & (1 << 1)) {
+		w.u8((uint8_t)led.modeDown);
+		w.u8((uint8_t)led.modeUp);
+	}
+}
+
 const HostLighting::PageDef HostLighting::pages[] = {
 	{ PAGE_STATE, STATE_GROUPS, sizeof(STATE_GROUPS), &HostLighting::oneRecord, &HostLighting::stateRecord },
 	{ PAGE_INPUT_MODES, INPUT_MODE_GROUPS, sizeof(INPUT_MODE_GROUPS), &HostLighting::inputModeTotal, &HostLighting::inputModeRecord },
@@ -1447,6 +1501,7 @@ const HostLighting::PageDef HostLighting::pages[] = {
 	{ PAGE_KEYBOARD_MAPPING, KEYBOARD_MAPPING_GROUPS, sizeof(KEYBOARD_MAPPING_GROUPS), &HostLighting::keyboardMappingTotal, &HostLighting::keyboardMappingRecord },
 	{ PAGE_LIGHTS, LIGHT_GROUPS, sizeof(LIGHT_GROUPS), &HostLighting::lightCount, &HostLighting::lightRecord },
 	{ PAGE_ANIMATIONS, ANIMATION_GROUPS, sizeof(ANIMATION_GROUPS), &HostLighting::animationTotal, &HostLighting::animationRecord },
+	{ PAGE_REACTIVE_LEDS, REACTIVE_LED_GROUPS, sizeof(REACTIVE_LED_GROUPS), &HostLighting::reactiveLEDTotal, &HostLighting::reactiveLEDRecord },
 };
 
 const HostLighting::PageDef* HostLighting::findPage(uint8_t number) {
@@ -1483,11 +1538,11 @@ bool HostLighting::speedsChanged() {
 // counter. The token is the hash of the page hashes, so the same
 // configuration gives the same token.
 // Recomputed on the next use after a change of the inputs, which are the
-// lights and add-on inputs (fixed per boot), the pin map and keyboard mapping
-// (profile switch), the keyboard mapping's codes (SET_KEYBOARD_MAPPING) and
-// the buttons the keyboard interface sends as keys (D-pad mode). A change of
-// those buttons alone rehashes page 11 alone, as a D-pad mode change can come
-// during play.
+// lights, reactive LEDs and add-on inputs (fixed per boot), the pin map and
+// keyboard mapping (profile switch), the keyboard mapping's codes
+// (SET_KEYBOARD_MAPPING) and the buttons the keyboard interface sends as keys
+// (D-pad mode). A change of those buttons alone rehashes page 11 alone, as a
+// D-pad mode change can come during play.
 uint32_t HostLighting::currentToken() {
 	if (speedsChanged())
 		tokenStale = true;
@@ -1510,7 +1565,8 @@ uint32_t HostLighting::currentToken() {
 			continue;
 		if (keysOnly && (page.number != PAGE_KEYBOARD_MAPPING))
 			continue;
-		const uint16_t groups = (page.number == PAGE_SUMMARY) ? 1 : (uint16_t)((1u << page.groupCount) - 1);
+		const uint16_t groups = (page.number == PAGE_SUMMARY) ? (uint16_t)((1 << 0) | (1 << 2))
+			: (uint16_t)((1u << page.groupCount) - 1);
 		uint16_t total = (this->*page.total)();
 		uint32_t hash = FNV_OFFSET_BASIS;
 		hash = (hash ^ (total & 0xFF)) * FNV_PRIME;
@@ -1835,7 +1891,8 @@ uint8_t HostLighting::stageCommand(const uint8_t* req, uint8_t* reply, bool unst
 			}
 		}
 	} else {
-		uint8_t addressBytes = ((addressing == ADDRESSING_PIN) || (addressing == ADDRESSING_KIND)) ? 1 : 2;
+		uint8_t addressBytes = ((addressing == ADDRESSING_PIN) || (addressing == ADDRESSING_KIND) ||
+			(addressing == ADDRESSING_REACTIVE_LED)) ? 1 : 2;
 		uint8_t n = req[ENTRY_COUNT];
 		uint8_t capacity = (uint8_t)((REPORT_SIZE - ENTRY_DATA) / (addressBytes + pixelBytes));
 		capacity = std::min(capacity, OUTCOME_BITS);
@@ -1852,6 +1909,14 @@ uint8_t HostLighting::stageCommand(const uint8_t* req, uint8_t* reply, bool unst
 			bool ok = false;
 			if (addressing == ADDRESSING_LIGHT) {
 				ok = stageLight(address, value);
+			} else if (addressing == ADDRESSING_REACTIVE_LED) {
+				ok = stageReactiveLED(address, value);
+			} else if (addressing == ADDRESSING_REACTIVE_LED_ACTION) {
+				for (uint16_t i = 0; i < reactiveLEDCount; i++) {
+					const ReactiveLEDInfo& led = reactiveLEDInfo[reactiveLEDs[i]];
+					if (((uint16_t)(int16_t)led.action == address) && stageReactiveLED(i, value))
+						ok = true;
+				}
 			} else {
 				for (uint16_t i = 0; i < total; i++) {
 					const Light& light = lights->AllLights[i];
@@ -2251,6 +2316,52 @@ void HostLighting::registerLights(const Lights& layout, uint16_t rateHz) {
 	__mem_fence_release();
 	lights = &layout;
 	ledsActive = true;
+}
+
+void HostLighting::registerReactiveLEDs(uint16_t count) {
+	static_assert(REACTIVE_LED_LIMIT <= 256, "every reactive LED has an 8-bit page 14 ordinal");
+	reactiveLEDInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
+	count = std::min(count, REACTIVE_LED_LIMIT);
+	uint16_t n = 0;
+	for (uint16_t led = 0; led < count; led++) {
+		if (isValidPin(reactiveLEDInfo[led].pin))
+			reactiveLEDs[n++] = (uint8_t)led;
+	}
+	reactiveLEDCount = n;
+	// The add-on writes its LEDs in order, so a PWM output two LEDs share
+	// shows the later one's level
+	memset(reactiveLEDSharedBits, 0, sizeof(reactiveLEDSharedBits));
+	for (uint16_t later = 1; later < n; later++) {
+		const unsigned pin = (unsigned)reactiveLEDInfo[reactiveLEDs[later]].pin;
+		for (uint16_t earlier = 0; earlier < later; earlier++) {
+			const unsigned other = (unsigned)reactiveLEDInfo[reactiveLEDs[earlier]].pin;
+			if ((pwm_gpio_to_slice_num(other) == pwm_gpio_to_slice_num(pin)) &&
+				(pwm_gpio_to_channel(other) == pwm_gpio_to_channel(pin))) {
+				reactiveLEDSharedBits[later / 32] |= 1u << (later % 32);
+				break;
+			}
+		}
+	}
+	tokenStale = true;
+}
+
+void HostLighting::reactiveLevels(uint8_t* levels, bool* staged, uint16_t count) {
+	memset(staged, 0, count * sizeof(bool));
+	if (!liveActive)
+		return;
+	count = std::min(count, REACTIVE_LED_LIMIT);
+	uint32_t bits[(REACTIVE_LED_LIMIT + 31) / 32];
+	uint32_t before, after;
+	do {
+		before = liveSeq;
+		__mem_fence_acquire();
+		memcpy(levels, liveLevels, count);
+		memcpy(bits, liveLevelBits, sizeof(bits));
+		__mem_fence_acquire();
+		after = liveSeq;
+	} while ((before != after) || (before & 1));
+	for (uint16_t led = 0; led < count; led++)
+		staged[led] = (bits[led / 32] >> (led % 32)) & 1;
 }
 
 void HostLighting::render(AnimationStation& station, uint32_t* frame, int format) {
