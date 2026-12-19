@@ -104,7 +104,7 @@ const useProfilesStore = create<State & Actions>()((set, get) => ({
 					...state.profiles,
 					{
 						...state.profiles[0],
-						profileLabel: `Profile ${state.profiles.length + 1}`,
+						profileLabel: '',
 						enabled: true,
 					},
 				],
