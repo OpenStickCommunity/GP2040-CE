@@ -279,6 +279,7 @@ src/usbhostmanager.cpp
 src/config_legacy.cpp
 src/config_utils.cpp
 src/webconfig.cpp
+src/addons/absolute_analog.cpp
 src/addons/analog.cpp
 src/addons/board_led.cpp
 src/addons/bootsel_button.cpp
@@ -349,6 +350,7 @@ ADS1115
 ADS1219
 ADS1256
 NeoPico
+Noisy
 QuadratureEncoder
 ArduinoJson
 rndis

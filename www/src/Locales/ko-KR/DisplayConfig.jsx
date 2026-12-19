@@ -10,8 +10,12 @@ export default {
 		'layout-header': '레이아웃 옵션',
 		'mode-header': '모드 옵션',
 		'button-layout-header': '버튼 레이아웃',
+		'custom-layout-header': '사용자 레이아웃 (고급)',
 		'status-layout-header': '상태 바 레이아웃',
 		'history-layout-header': '입력 기록 레이아웃',
+		'splash-image-header': '스플래시 이미지',
+		'splash-text-header': '스플래시 텍스트',
+		'display-saver-header': '화면 보호기',
 	},
 	table: {
 		header:
@@ -30,9 +34,28 @@ export default {
 		'button-layout-label': '버튼 레이아웃 (좌)',
 		'button-layout-right-label': '버튼 레이아웃 (우)',
 		'button-layout-orientation': '버튼 레이아웃 방향',
+		'custom-layout-description':
+			'사용자 레이아웃을 JSON 형태로 입력합니다. 정확한 형식와 예제는 문서를 참고해주세요.',
+		'custom-layout-preview-tip':
+			'컨트롤러의 {{button}} 버튼을 눌러 실시간 미리보기를 확인해주세요.',
+		'custom-layout-left-label': '사용자 레이아웃 코드 (왼쪽)',
+		'custom-layout-right-label': '사용자 레이아웃 코드 (오른쪽)',
+		'custom-layout-element-count': '{{count}}개 항목 확인됨',
+		'custom-layout-empty': '설정된 사용자 레이아웃 없음',
+		'custom-layout-format-button': '형식',
 		'splash-mode-label': '스플래시 모드',
 		'splash-duration-label': '스플래시 표시 시간 (초, 항상표시는 0)',
+		'splash-text-lines-label': '스플래시 문자 라인',
+		'splash-text-duration-label':
+			'스플래시 문자 표시 시간 (초, 0은 항상 표시)',
+		'splash-text-line-label': '라인 {{line}}',
+		'splash-text-help':
+			'각 행은 최대 {{max}}자까지 입력 가능하며 화면 중앙으로 정렬됩니다.',
+		'splash-text-preview-help':
+			'웹 설정 모드에서 {{button}} 버튼을 누르면 미리 볼 수 있습니다.',
 		'display-saver-timeout-label': '화면 보호기 동작 시간 (분, 꺼짐은 0)',
+		'display-saver-timeout-short-label':
+			'화면 보호기 동작 시간 (분, 꺼짐은 0)',
 		'screen-saver-mode-label': '화면 보호기 모드',
 		'inverted-label': '반전',
 		'power-management-header': '전원 관리',
@@ -51,6 +74,10 @@ export default {
 		},
 		'splash-modes': {
 			enabled: '사용 (사용자 스플래시 화면)',
+			'image-only': '사용 (스플래시 이미지)',
+			'text-only': '사용 (스플래시 텍스트)',
+			'image-then-text': '사용 (스플래시 이미지 -> 텍스트)',
+			'text-then-image': '사용 (스플래시 텍스트 -> 이미지)',
 			'close-in': '로고 클로즈인',
 			'close-in-custom': '사용자 로고 클로즈인',
 			disabled: '사용안함',

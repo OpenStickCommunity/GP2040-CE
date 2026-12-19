@@ -40,7 +40,7 @@
 #define PS5_JOYSTICK_MID 0x80
 #define PS5_JOYSTICK_MAX 0xFF
 
-// Touchpad range (matches the existing PS4/P5General drivers)
+// Touchpad range (matches the PS4 driver and the old P5General driver)
 #define PS5_TP_X_MIN 0
 #define PS5_TP_X_MAX 1920
 #define PS5_TP_Y_MIN 0
@@ -146,7 +146,7 @@ static const uint8_t ps5tp_device_descriptor[] =
     0x01,        // bNumConfigurations 1
 };
 
-// Third-party PS5 report descriptor (from the P5General driver). Declares
+// Third-party PS5 report descriptor (from the old P5General driver). Declares
 // input 0x01, output 0x02, feature 0x03 (definition), 0xE0, and F0/F1/F2.
 static const uint8_t ps5tp_report_descriptor[] =
 {

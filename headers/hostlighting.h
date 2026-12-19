@@ -10,13 +10,14 @@
 
 #include "tusb.h"
 #include "enums.pb.h"
+#include "config.pb.h"
 #include "gpusbfunction.h"
 
-// Host Lighting Protocol (HLP) 2.0, a vendor HID interface through which a
-// host drives the board's RGB LEDs and reads its layout and state. Exposed
-// beside the input interface in XInput, Keyboard, Generic and SInput modes
-// when HostLightingOptions enables it, as a USB function (GPUSBFunction). See
-// docs/host-lighting.md.
+// Host Lighting Protocol (HLP) 2.2, a vendor HID interface through which a
+// host drives the board's RGB LEDs and reactive LEDs and reads its layout and
+// state. Exposed beside the input interface in XInput, Keyboard, Generic and
+// SInput modes when HostLightingOptions enables it, as a USB function
+// (GPUSBFunction). See docs/host-lighting.md.
 
 // Default for HostLightingOptions.enabled; overridable per board config.
 // While disabled, every mode presents its stock USB descriptors.
@@ -91,6 +92,16 @@ public:
 	// lighting report's values and a live host frame.
 	void render(AnimationStation& station, uint32_t* frame, int format);
 
+	// Reactive LED add-on (core 1), from its setup, before core 0 starts USB.
+	// Publishes the first count LEDs of ReactiveLEDOptions, of which page 14
+	// lists those with a pin.
+	void registerReactiveLEDs(uint16_t count);
+
+	// Reactive LED add-on (core 1), each pass. Sets staged for each of the
+	// first count LEDs of ReactiveLEDOptions that a live host frame stages,
+	// and writes its level. None is staged outside a takeover.
+	void reactiveLevels(uint8_t* levels, bool* staged, uint16_t count);
+
 	// The lights for the lighting report (core 0), after registerLights(). A
 	// light's name is its control's button, numbered when several controls
 	// share the button, else its kind (Turbo, Case n, Player n) or Light n, as
@@ -132,6 +143,9 @@ private:
 	// Addressable LED limit (Summary +2..3), the render pipeline's frame
 	// (FRAME_MAX). Every frame buffer here is sized from it.
 	static constexpr uint16_t LED_LIMIT = 100;
+	// The reactive LEDs the config saves (ReactiveLEDOptions.leds max_count).
+	// Every reactive LED array here is sized from it.
+	static constexpr uint16_t REACTIVE_LED_LIMIT = sizeof(ReactiveLEDOptions::leds) / sizeof(ReactiveLEDInfo);
 	// MAX_ANIMATION_PROFILES, the profiles with speeds the token follows
 	static constexpr uint8_t ANIMATION_PROFILES = 4;
 
@@ -140,6 +154,7 @@ private:
 	bool lightLeds(const Light& light, uint16_t& first, uint16_t& end);
 	void stageLed(uint16_t led, const uint32_t* pixel);
 	bool stageLight(uint16_t ordinal, const uint32_t* pixel);
+	bool stageReactiveLED(uint16_t ordinal, const uint32_t* pixel);
 	void clearStaged();
 	void renderReport(AnimationStation& station, uint32_t* frame, int format);
 
@@ -204,6 +219,8 @@ private:
 	void summaryRecord(uint16_t index, uint16_t groups, Writer& w);
 	void profileRecord(uint16_t index, uint16_t groups, Writer& w);
 	void animationRecord(uint16_t index, uint16_t groups, Writer& w);
+	uint16_t reactiveLEDTotal();
+	void reactiveLEDRecord(uint16_t index, uint16_t groups, Writer& w);
 	bool speedsChanged();
 	uint32_t currentToken();
 	void buildPage(uint8_t* reply, uint8_t number, uint16_t start, uint16_t mask);
@@ -263,9 +280,21 @@ private:
 	uint32_t scannedTriggers = 0;
 	uint8_t expanderKeys = 0;
 
-	// Stored pixels are 0xWWRRGGBB. The staged frame is core 0 only.
+	// The reactive LEDs with a pin, by page 14 ordinal: each one's index in
+	// ReactiveLEDOptions.leds (reactiveLEDInfo) and whether an earlier one is
+	// on the same PWM output. Written by registerReactiveLEDs() before core 0
+	// starts USB, so fixed while the interface exists and read without a lock.
+	const ReactiveLEDInfo* reactiveLEDInfo = nullptr;
+	uint8_t reactiveLEDs[REACTIVE_LED_LIMIT] = {};
+	uint16_t reactiveLEDCount = 0;
+	uint32_t reactiveLEDSharedBits[(REACTIVE_LED_LIMIT + 31) / 32] = {};
+
+	// Stored pixels are 0xWWRRGGBB. The staged frame is core 0 only. Reactive
+	// LED levels are by ReactiveLEDOptions index.
 	uint32_t stagedPixels[LED_LIMIT] = {};
 	uint32_t stagedBits[(LED_LIMIT + 31) / 32] = {};
+	uint8_t stagedLevels[REACTIVE_LED_LIMIT] = {};
+	uint32_t stagedLevelBits[(REACTIVE_LED_LIMIT + 31) / 32] = {};
 
 	// Live frame for core 1, under a sequence lock. Core 0 makes liveSeq odd,
 	// writes, makes it even; core 1 retries its copy until it reads the same
@@ -273,6 +302,8 @@ private:
 	volatile uint32_t liveSeq = 0;
 	uint32_t livePixels[LED_LIMIT] = {};
 	uint32_t liveBits[(LED_LIMIT + 31) / 32] = {};
+	uint8_t liveLevels[REACTIVE_LED_LIMIT] = {};
+	uint32_t liveLevelBits[(REACTIVE_LED_LIMIT + 31) / 32] = {};
 	volatile bool liveActive = false;
 	volatile uint8_t takeoverMode = TAKEOVER_WHOLE_FRAME;
 	volatile bool applyBrightness = true;

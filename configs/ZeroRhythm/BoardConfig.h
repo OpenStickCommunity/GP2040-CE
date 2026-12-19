@@ -64,20 +64,23 @@
 #define BOARD_LEDS_PIN 0
 #define LED_BRIGHTNESS_MAXIMUM 100
 #define LED_FORMAT LED_FORMAT_GRB
-#define LEDS_PER_PIXEL 1
 
-#define LEDS_DPAD_UP     0
-#define LEDS_BUTTON_L2   1
-#define LEDS_DPAD_LEFT   2
-#define LEDS_DPAD_DOWN   3
-#define LEDS_DPAD_RIGHT  4
-#define LEDS_BUTTON_L1   5
-#define LEDS_BUTTON_R1   6
-#define LEDS_BUTTON_B3   7
-#define LEDS_BUTTON_B1   8
-#define LEDS_BUTTON_B2   9
-#define LEDS_BUTTON_R2   10
-#define LEDS_BUTTON_B4   11
+#define LIGHT_DATA_NAME_DEFAULT "Zero_Rhythm"
+#define LIGHT_DATA_SIZE_DEFAULT 12
+#define LIGHT_DATA_DEFAULT \
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   1,   7,   1,   26, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       1,   1,   2,   1,   28, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K4    */ \
+       2,   1,   4,   2,   27, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       3,   1,   6,   3,   15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       4,   1,   8,   4,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       5,   1,   9,   6,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+       6,   1,  13,   6,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       7,   1,  14,   4,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       8,   1,  16,   3,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+       9,   1,  18,   2,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      10,   1,  20,   1,    1, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      11,   1,  15,   1,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* P2    */
 
 #define HAS_I2C_DISPLAY 1
 #define I2C0_ENABLED 1
@@ -89,29 +92,29 @@
 #define SPLASH_MODE SPLASH_MODE_STATIC
 #define SPLASH_DURATION 3000
 
-#define DEFAULT_BOARD_LAYOUT_A_NAME "Zero_Rhythm Default"
+#define DEFAULT_BOARD_LAYOUT_A_NAME "Zero_Rhythm"
 #define DEFAULT_BOARD_LAYOUT_A {\
-    {GP_ELEMENT_PIN_BUTTON, {5, 17, 12, 33, 1, 1, 28, GP_SHAPE_SQUARE,24}},\
-    {GP_ELEMENT_PIN_BUTTON, {19, 23, 26, 30, 1, 1, 27, GP_SHAPE_SQUARE,22}},\
-    {GP_ELEMENT_PIN_BUTTON, {27, 27, 34, 34, 1, 1, 15, GP_SHAPE_SQUARE,22}},\
-    {GP_ELEMENT_PIN_BUTTON, {31, 19, 38, 26, 1, 1, 26, GP_SHAPE_SQUARE,22}},\
-    {GP_ELEMENT_PIN_BUTTON, {35, 31, 42, 38, 1, 1, 14, GP_SHAPE_SQUARE,22}},\
-    {GP_ELEMENT_PIN_BUTTON, {42, 42, 49, 59, 1, 1, 11, GP_SHAPE_SQUARE,24}},\
-    {GP_ELEMENT_PIN_BUTTON, {52, 27, 3, 3, 1, 1, 10, GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {60, 27, 3, 3, 1, 1, 9, GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {50, 18, 3, 3, 1, 1, 29, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {5,  17, 12, 33, 1, 1, 28, GP_SHAPE_SQUARE, 24}},\
+     {GP_ELEMENT_PIN_BUTTON, {19, 23, 26, 30, 1, 1, 27, GP_SHAPE_SQUARE, 22}},\
+     {GP_ELEMENT_PIN_BUTTON, {27, 27, 34, 34, 1, 1, 15, GP_SHAPE_SQUARE, 22}},\
+     {GP_ELEMENT_PIN_BUTTON, {31, 19, 38, 26, 1, 1, 26, GP_SHAPE_SQUARE, 22}},\
+     {GP_ELEMENT_PIN_BUTTON, {35, 31, 42, 38, 1, 1, 14, GP_SHAPE_SQUARE, 22}},\
+     {GP_ELEMENT_PIN_BUTTON, {42, 42, 49, 59, 1, 1, 11, GP_SHAPE_SQUARE, 24}},\
+     {GP_ELEMENT_PIN_BUTTON, {52, 27, 3,  3,  1, 1, 10, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {60, 27, 3,  3,  1, 1, 9,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {50, 18, 3,  3,  1, 1, 29, GP_SHAPE_ELLIPSE}}\
 }
 
-#define DEFAULT_BOARD_LAYOUT_B_NAME "Zero_Rhythm Default"
+#define DEFAULT_BOARD_LAYOUT_B_NAME "Zero_Rhythm"
 #define DEFAULT_BOARD_LAYOUT_B {\
-    {GP_ELEMENT_PIN_BUTTON, {115, 17, 122, 33, 1, 1, 1, GP_SHAPE_SQUARE,156}},\
-    {GP_ELEMENT_PIN_BUTTON, {101, 23, 108, 30, 1, 1, 2, GP_SHAPE_SQUARE,68}},\
-    {GP_ELEMENT_PIN_BUTTON, {93, 27, 100, 34, 1, 1, 4, GP_SHAPE_SQUARE,68}},\
-    {GP_ELEMENT_PIN_BUTTON, {89, 19, 96, 26, 1, 1, 3, GP_SHAPE_SQUARE,68}},\
-    {GP_ELEMENT_PIN_BUTTON, {85, 31, 92, 38, 1, 1, 5, GP_SHAPE_SQUARE,68}},\
-    {GP_ELEMENT_PIN_BUTTON, {78, 42, 85, 59, 1, 1, 6, GP_SHAPE_SQUARE,156}},\
-    {GP_ELEMENT_PIN_BUTTON, {68, 27, 3, 3, 1, 1, 8, GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {76, 27, 3, 3, 1, 1, 7, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {115, 17, 122, 33, 1, 1, 1, GP_SHAPE_SQUARE, 156}},\
+     {GP_ELEMENT_PIN_BUTTON, {101, 23, 108, 30, 1, 1, 2, GP_SHAPE_SQUARE, 68}},\
+     {GP_ELEMENT_PIN_BUTTON, {93,  27, 100, 34, 1, 1, 4, GP_SHAPE_SQUARE, 68}},\
+     {GP_ELEMENT_PIN_BUTTON, {89,  19, 96,  26, 1, 1, 3, GP_SHAPE_SQUARE, 68}},\
+     {GP_ELEMENT_PIN_BUTTON, {85,  31, 92,  38, 1, 1, 5, GP_SHAPE_SQUARE, 68}},\
+     {GP_ELEMENT_PIN_BUTTON, {78,  42, 85,  59, 1, 1, 6, GP_SHAPE_SQUARE, 156}},\
+     {GP_ELEMENT_PIN_BUTTON, {68,  27, 3,   3,  1, 1, 8, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {76,  27, 3,   3,  1, 1, 7, GP_SHAPE_ELLIPSE}}\
 }
 
 #endif

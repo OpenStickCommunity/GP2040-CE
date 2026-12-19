@@ -4,6 +4,7 @@
 #include <vector>
 #include <string>
 #include "gpaddon.h"
+#include "noisy_rtttl.h"
 
 #ifndef BUZZER_ENABLED
 #define BUZZER_ENABLED 0
@@ -147,10 +148,20 @@ private:
     uint8_t buzzerPinSlice;
     uint8_t buzzerPinChannel;
     uint8_t buzzerVolume;
+    std::string songPattern;
     uint32_t startedSongMils;
     Song *currentSong;
     bool introPlayed;
     bool isSpeakerOn = false;
+
+    void playRtttl(const char *tune);
+    void processRtttl();
+    std::string          rtttlString;
+    noisy::NoisyRTTTL    rtttlParser{nullptr};    // {nullptr} = idle until a tune starts
+    uint32_t             noteEndMils = 0;
+    bool                 rtttlActive = false;
+    uint32_t             toneOffMils = 0;
+    bool                 toneActive  = false;
 };
 
 #endif

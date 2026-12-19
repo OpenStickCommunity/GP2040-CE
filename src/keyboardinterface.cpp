@@ -27,7 +27,7 @@ static_assert((GAMEPAD_MASK_DPAD << DIRECTION_SHIFT) == DIRECTION_BUTTONS, "dire
 // KeyboardMapping field for each mask bit, in bit order
 struct MaskKey {
 	uint32_t mask;
-	uint32_t KeyboardMapping::* code;
+	uint8_t KeyboardMapping::* code;
 };
 
 #define BUTTON_KEY(button) { GAMEPAD_MASK_##button, &KeyboardMapping::keyButton##button }
@@ -49,7 +49,7 @@ static constexpr MaskKey maskKeys[] = {
 constexpr uint8_t KEYBOARD_MAPPING_FIELDS = 0 KeyboardMapping_FIELDLIST(KEYBOARD_MAPPING_FIELD, unused);
 #undef KEYBOARD_MAPPING_FIELD
 
-constexpr bool maskKeysInBitOrder() {
+static constexpr bool maskKeysInBitOrder() {
 	for (uint8_t i = 0; i < (sizeof(maskKeys) / sizeof(maskKeys[0])); i++) {
 		if (maskKeys[i].mask != (1UL << i))
 			return false;
@@ -185,7 +185,7 @@ uint32_t KeyboardInterface::sentButtons() const {
 	return buttonsSentIn(buttonMask, Storage::getInstance().GetGamepad()->getActiveDpadMode());
 }
 
-bool KeyboardInterface::sendsKey(uint32_t KeyboardMapping::* code) const {
+bool KeyboardInterface::sendsKey(uint8_t KeyboardMapping::* code) const {
 	const uint32_t sent = sentButtons();
 	for (const MaskKey& key : maskKeys) {
 		if (key.code == code)
@@ -236,7 +236,7 @@ void KeyboardInterface::buildReport() {
 	}
 
 	// Directions first, then B1-A4 and E1-E12: KeyboardMapping field order, as
-	// KeyboardDriver presses them, so the same media key wins
+	// KeyboardDriver presses them
 	report.releaseAllKeys();
 	for (uint32_t part : { keys & DIRECTION_BUTTONS, keys & ~DIRECTION_BUTTONS })
 		for (uint32_t bits = part; bits != 0; bits &= bits - 1)

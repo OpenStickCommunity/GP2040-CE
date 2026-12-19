@@ -70,20 +70,22 @@
 
 #define BOARD_LEDS_PIN 7
 #define LED_BRIGHTNESS_MAXIMUM 255
-#define LEDS_PER_PIXEL 2
-
-#define LEDS_DPAD_LEFT   0
-#define LEDS_DPAD_DOWN   1
-#define LEDS_DPAD_RIGHT  2
-#define LEDS_BUTTON_B3   3
-#define LEDS_BUTTON_B4   4
-#define LEDS_BUTTON_R1   5
-#define LEDS_BUTTON_L1   6
-#define LEDS_BUTTON_L2   7
-#define LEDS_BUTTON_R2   8
-#define LEDS_BUTTON_B2   9
-#define LEDS_BUTTON_B1   10
-#define LEDS_DPAD_UP     11
+#define LIGHT_DATA_NAME_DEFAULT "SGF Devices"
+#define LIGHT_DATA_SIZE_DEFAULT 12
+#define LIGHT_DATA_DEFAULT \
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   2,   0,   2,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       2,   2,   2,   2,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       4,   2,   4,   3,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       6,   2,   6,   2,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       8,   2,   8,   1,   25, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+      10,   2,  10,   1,   27, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+      12,   2,  12,   1,   29, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+      14,   2,  12,   3,   28, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K4    */ \
+      16,   2,  10,   3,   26, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      18,   2,   8,   3,   24, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      20,   2,   6,   4,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+      22,   2,   5,   6,   16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* Up    */
 
 #define HAS_I2C_DISPLAY 0 //This needs to be defined or the LEDs will not work
 

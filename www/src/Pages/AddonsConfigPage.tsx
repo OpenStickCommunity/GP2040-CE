@@ -87,6 +87,10 @@ import HETrigger, {
 	HETriggerScheme,
 	HETriggerState,
 } from '../Addons/HETrigger';
+import AbsoluteAnalog, {
+	absoluteAnalogScheme,
+	absoluteAnalogState,
+} from '../Addons/AbsoluteAnalog';
 
 export type AddonPropTypes = {
 	values: typeof DEFAULT_VALUES;
@@ -120,6 +124,7 @@ const schema = yup.object().shape({
 	...reactiveLEDScheme,
 	...gamepadUSBHostScheme,
 	...HETriggerScheme,
+	...absoluteAnalogScheme,
 	...amiiboScheme,
 	...nfcReaderScheme,
 });
@@ -150,6 +155,7 @@ export const DEFAULT_VALUES = {
 	...reactiveLEDState,
 	...gamepadUSBHostState,
 	...HETriggerState,
+	...absoluteAnalogState,
 	...amiiboState,
 	...nfcReaderState,
 } as const;
@@ -182,6 +188,7 @@ const ADDONS = [
 	NFCReader,
 	Amiibo,
 	HETrigger,
+	AbsoluteAnalog,
 ];
 
 const FormContext = ({ setStoredData }) => {

@@ -926,6 +926,7 @@ public:
     void configModeProcess();
     // Number of multiplexers scanned (HETRIGGER_COUNT / muxChannels, at most HETRIGGER_MUX_COUNT)
     static int getMuxCount(int32_t muxChannels);
+    static bool isValidMuxChannels(int32_t muxChannels);
     // True if the trigger is on a scanned multiplexer with an ADC pin
     static bool isTriggerScanned(const HETriggerOptions & options, uint32_t index);
 private:
@@ -936,7 +937,6 @@ private:
     int selectPins;
     Pin_t muxPinArray[HETRIGGER_MUX_COUNT];
     Pin_t selectPinArray[HETRIGGER_MUX_COUNT][4]; // Select pins indexed by [mux][selectBit]
-    Pin_t lastADCSelected;
 
     uint16_t emaSmoothingReads[32];
     HERapidTriggerState triggerState[32];

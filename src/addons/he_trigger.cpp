@@ -16,7 +16,13 @@ static Pin_t getMuxADCPin(const HETriggerOptions & options, uint32_t mux) {
     }
 }
 
+bool HETriggerAddon::isValidMuxChannels(int32_t muxChannels) {
+    return muxChannels == 1 || muxChannels == 4 || muxChannels == 8 || muxChannels == 16;
+}
+
 int HETriggerAddon::getMuxCount(int32_t muxChannels) {
+    if (!isValidMuxChannels(muxChannels))
+        return 0;
     int count = HETRIGGER_COUNT / muxChannels;
     return count > HETRIGGER_MUX_COUNT ? HETRIGGER_MUX_COUNT : count;
 }
@@ -79,13 +85,12 @@ void HETriggerAddon::setup() {
         }
     }
 
-    lastADCSelected = -1;
-
     for(int i = 0; i < 32; i++) {
         heRapidTriggerReset(triggerState[i]);
     }
 
     if ( options.emaSmoothing == 1 ) {
+        Pin_t lastADCSelected = -1;
         // Read all ADC values once
         for(int i = 0; i < 32; i++) {
             // Ignore triggers with no actions
@@ -128,13 +133,14 @@ void HETriggerAddon::preprocess() {
 
 // Web config skips core0 add-ons, so only track sensor state for LEDs and the display
 void HETriggerAddon::configModeProcess() {
-    lastADCSelected = -1; // calibration reads may have switched the ADC input
     scan(false);
 }
 
 void HETriggerAddon::scan(bool applyActions) {
     Gamepad * gamepad = Storage::getInstance().GetGamepad();
     HETriggerOptions & options = Storage::getInstance().getAddonOptions().heTriggerOptions;
+    // Other ADC users can change the selected input between scans.
+    Pin_t lastADCSelected = ADC_BASE_PIN + adc_get_selected_input();
     gamepad->state.heTriggers = 0;
     for (uint8_t he = 0; he < 32; he++) {
         // Ignore triggers with no actions
@@ -182,10 +188,10 @@ void HETriggerAddon::scan(bool applyActions) {
             if (!applyActions)
                 continue;
             switch (options.triggers[he].action) {
-                case GpioAction::BUTTON_PRESS_UP: gamepad->state.dpad |= GAMEPAD_MASK_UP; break;
-                case GpioAction::BUTTON_PRESS_DOWN: gamepad->state.dpad |= GAMEPAD_MASK_DOWN; break;
-                case GpioAction::BUTTON_PRESS_LEFT: gamepad->state.dpad |= GAMEPAD_MASK_LEFT; break;
-                case GpioAction::BUTTON_PRESS_RIGHT: gamepad->state.dpad |= GAMEPAD_MASK_RIGHT; break;
+                case GpioAction::BUTTON_PRESS_UP: gamepad->pressDpad(GAMEPAD_MASK_UP); break;
+                case GpioAction::BUTTON_PRESS_DOWN: gamepad->pressDpad(GAMEPAD_MASK_DOWN); break;
+                case GpioAction::BUTTON_PRESS_LEFT: gamepad->pressDpad(GAMEPAD_MASK_LEFT); break;
+                case GpioAction::BUTTON_PRESS_RIGHT: gamepad->pressDpad(GAMEPAD_MASK_RIGHT); break;
                 case GpioAction::BUTTON_PRESS_B1: gamepad->state.buttons |= GAMEPAD_MASK_B1; break;
                 case GpioAction::BUTTON_PRESS_B2: gamepad->state.buttons |= GAMEPAD_MASK_B2; break;
                 case GpioAction::BUTTON_PRESS_B3: gamepad->state.buttons |= GAMEPAD_MASK_B3; break;

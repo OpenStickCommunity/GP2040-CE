@@ -18,5 +18,6 @@ export default {
 	},
 	'keyboard-mapper': {
 		'key-header': 'キー',
+		'send-key-header': 'キー送信',
 	},
 };

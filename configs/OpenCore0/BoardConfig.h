@@ -88,55 +88,55 @@
 #define PLED_COLOR 6
 #define TURBO_LED_TYPE PLED_TYPE_RGB
 
-#define LIGHT_DATA_NAME_DEFAULT "OpenCore0" 
+#define LIGHT_DATA_NAME_DEFAULT "Open_Core0"
 #define LIGHT_DATA_SIZE_DEFAULT 37
 #define LIGHT_DATA_DEFAULT \
-0,  2, 2,  3, 9,  LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-2,  2, 4,  3, 10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-4,  2, 6,  4, 11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-6,  2, 8,  3, 17, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-8,  2, 10, 2, 18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-10, 2, 12, 2, 19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-12, 2, 14, 2, 20, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-14, 2, 14, 4, 16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-16, 2, 12, 4, 15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-18, 2, 10, 4, 14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-20, 2, 8,  5, 13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-22, 2, 6,  7, 12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, \
-24, 1, 10, 0, 31, LightType::LightType_Player1Light, LightInputSource::LightInputSource_GPIO, \
-25, 1, 11, 0, 31, LightType::LightType_Player2Light, LightInputSource::LightInputSource_GPIO, \
-26, 1, 12, 0, 31, LightType::LightType_Player3Light, LightInputSource::LightInputSource_GPIO, \
-27, 1, 13, 0, 31, LightType::LightType_Player4Light, LightInputSource::LightInputSource_GPIO, \
-28, 1, 14, 0, 27, LightType::LightType_Turbo, LightInputSource::LightInputSource_GPIO, \
-29, 1, 16, 0, 0,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-30, 1, 16, 1, 1,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-31, 1, 16, 2, 2,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-32, 1, 16, 3, 3,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-33, 1, 16, 4, 4,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-34, 1, 16, 5, 5,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-35, 1, 16, 6, 6,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-36, 1, 16, 7, 7,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-37, 1, 16, 8, 8,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-38, 1, 16, 9, 9,  LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-39, 1, 0,  9, 10, LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-40, 1, 0,  8, 11, LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-41, 1, 0,  7, 12, LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-42, 1, 0,  6, 13 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-43, 1, 0,  5, 14 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-44, 1, 0,  4, 15 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-45, 1, 0,  3, 16 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-46, 1, 0,  2, 17 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-47, 1, 0,  1, 18 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO, \
-48, 1, 0,  0, 19 ,LightType::LightType_Case, LightInputSource::LightInputSource_GPIO
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   2,   2,   3,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       2,   2,   4,   3,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       4,   2,   6,   4,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       6,   2,   8,   3,   17, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       8,   2,  10,   2,   18, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+      10,   2,  12,   2,   19, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+      12,   2,  14,   2,   20, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+      14,   2,  14,   4,   16, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K4    */ \
+      16,   2,  12,   4,   15, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      18,   2,  10,   4,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      20,   2,   8,   5,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+      22,   2,   7,   7,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+      24,   1,  10,   0,   31, LightType::LightType_Player1Light, LightInputSource::LightInputSource_GPIO, /* PLED1 */ \
+      25,   1,  11,   0,   31, LightType::LightType_Player2Light, LightInputSource::LightInputSource_GPIO, /* PLED2 */ \
+      26,   1,  12,   0,   31, LightType::LightType_Player3Light, LightInputSource::LightInputSource_GPIO, /* PLED3 */ \
+      27,   1,  13,   0,   31, LightType::LightType_Player4Light, LightInputSource::LightInputSource_GPIO, /* PLED4 */ \
+      28,   1,  14,   0,   27, LightType::LightType_Turbo,        LightInputSource::LightInputSource_GPIO, /* Turbo */ \
+      29,   1,  16,   0,    0, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      30,   1,  16,   1,    1, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      31,   1,  16,   2,    2, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      32,   1,  16,   3,    3, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      33,   1,  16,   4,    4, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      34,   1,  16,   5,    5, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      35,   1,  16,   6,    6, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      36,   1,  16,   7,    7, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      37,   1,  16,   8,    8, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      38,   1,  16,   9,    9, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      39,   1,   0,   9,   10, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      40,   1,   0,   8,   11, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      41,   1,   0,   7,   12, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      42,   1,   0,   6,   13, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      43,   1,   0,   5,   14, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      44,   1,   0,   4,   15, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      45,   1,   0,   3,   16, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      46,   1,   0,   2,   17, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      47,   1,   0,   1,   18, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO, /* Case  */ \
+      48,   1,   0,   0,   19, LightType::LightType_Case,         LightInputSource::LightInputSource_GPIO  /* Case  */
 
 // LED Profile 0
 #define LEDS_PROFILE0_ENABLED 1
 #define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_SYNCED
 #define LEDS_PROFILE0_PRESSED_ANIMATION_INDEX AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR
-#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_SYNCED
 #define LEDS_PROFILE0_STATIC_COLOR_UNPRESSED ColorIndexRed
 #define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
-#define LEDS_PROFILE0_STATIC_COLOR_CASE ColorIndexGreen
 #define LEDS_PROFILE0_USE_CASE_IN_PRESSED true
 
 #define HAS_I2C_DISPLAY 1
@@ -151,33 +151,33 @@
 #define SPLASH_MODE SPLASH_MODE_STATIC
 #define SPLASH_DURATION 3000
 
-#define DEFAULT_BOARD_LAYOUT_A_NAME "Open_Core0 Default"
+#define DEFAULT_BOARD_LAYOUT_A_NAME "Open_Core0"
 #define DEFAULT_BOARD_LAYOUT_A {\
-    {GP_ELEMENT_PIN_BUTTON, {12, 25, 7, 7, 1, 1, 9,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {28, 25, 7, 7, 1, 1, 10,   GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {42, 32, 7, 7, 1, 1, 11,   GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {47, 55, 7, 7, 1, 1, 12,   GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {2, 12, 2, 2, 1, 1, 7,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {9, 12, 2, 2, 1, 1, 6,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {16, 12, 2, 2, 1, 1, 5,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {23, 12, 2, 2, 1, 1, 4,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {30, 12, 2, 2, 1, 1, 3,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {37, 12, 2, 2, 1, 1, 2,    GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {55, 12, 2, 2, 1, 1, 27,   GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {62, 12, 2, 2, 1, 1, 26,   GP_SHAPE_ELLIPSE}}\
-  }
-  
-#define DEFAULT_BOARD_LAYOUT_B_NAME "Open_Core0 Default"
+     {GP_ELEMENT_PIN_BUTTON, {12, 25, 7, 7, 1, 1, 9,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {28, 25, 7, 7, 1, 1, 10, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {42, 32, 7, 7, 1, 1, 11, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {47, 55, 7, 7, 1, 1, 12, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {2,  12, 2, 2, 1, 1, 7,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {9,  12, 2, 2, 1, 1, 6,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {16, 12, 2, 2, 1, 1, 5,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {23, 12, 2, 2, 1, 1, 4,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {30, 12, 2, 2, 1, 1, 3,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {37, 12, 2, 2, 1, 1, 2,  GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {55, 12, 2, 2, 1, 1, 27, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {62, 12, 2, 2, 1, 1, 26, GP_SHAPE_ELLIPSE}}\
+}
+
+#define DEFAULT_BOARD_LAYOUT_B_NAME "Open_Core0"
 #define DEFAULT_BOARD_LAYOUT_B {\
-    {GP_ELEMENT_PIN_BUTTON, {56,  25, 7, 7, 1, 1, 17,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {72,  22, 7, 7, 1, 1, 18,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {88,  22, 7, 7, 1, 1, 19,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {104, 25, 7, 7, 1, 1, 20,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {56,  41, 7, 7, 1, 1, 13,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {72,  38, 7, 7, 1, 1, 14,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {88,  38, 7, 7, 1, 1, 15,  GP_SHAPE_ELLIPSE}},\
-    {GP_ELEMENT_PIN_BUTTON, {104, 41, 7, 7, 1, 1, 16,  GP_SHAPE_ELLIPSE}}\
-  }
+     {GP_ELEMENT_PIN_BUTTON, {56,  25, 7, 7, 1, 1, 17, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {72,  22, 7, 7, 1, 1, 18, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {88,  22, 7, 7, 1, 1, 19, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {104, 25, 7, 7, 1, 1, 20, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {56,  41, 7, 7, 1, 1, 13, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {72,  38, 7, 7, 1, 1, 14, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {88,  38, 7, 7, 1, 1, 15, GP_SHAPE_ELLIPSE}},\
+     {GP_ELEMENT_PIN_BUTTON, {104, 41, 7, 7, 1, 1, 16, GP_SHAPE_ELLIPSE}}\
+}
 
 #define FOCUS_MODE_ENABLED 1
 #define FOCUS_MODE_BUTTON_MASK GAMEPAD_MASK_S1 | GAMEPAD_MASK_S2 | GAMEPAD_MASK_A1 | GAMEPAD_MASK_A2 | GAMEPAD_MASK_L3 | GAMEPAD_MASK_R3

@@ -5,15 +5,16 @@ import "enums.proto";
 
 message InputModeMapping {
 	// negative if mapping disabled
-    optional int32 pinMask = 1;
+    optional int64 pinMask = 1;
     optional InputMode inputMode = 2;
     optional uint32 profileNumber = 3;
 }
 
 message BootModeOptions {
     optional bool enabled = 1;
-    optional uint32 webConfigPinMask = 2;
-    optional uint32 usbModePinMask = 3;
+    // 0 if no pins are set
+    optional uint64 webConfigPinMask = 2;
+    optional uint64 usbModePinMask = 3;
     repeated InputModeMapping inputModeMappings = 4 [(nanopb).max_count = 8];
 }
 
@@ -100,6 +101,8 @@ message GamepadOptions
 
 message KeyboardMapping
 {
+    option (nanopb_msgopt).int_size = IS_8;
+
     optional uint32 keyDpadUp = 1;
     optional uint32 keyDpadDown = 2;
     optional uint32 keyDpadLeft = 3;
@@ -226,18 +229,18 @@ message GpioMappingInfo
 {
     optional GpioAction action = 1;
     optional GpioDirection direction = 2;
-    optional uint32 customDpadMask = 3;
+    optional uint32 customDpadMask = 3 [(nanopb).int_size = IS_8];
     optional uint32 customButtonMask = 4;
 }
 
 message GpioMappings
 {
-    repeated GpioMappingInfo pins = 1 [(nanopb).max_count = 48];
+    repeated GpioMappingInfo pins = 1;
     optional string profileLabel = 2 [(nanopb).max_length = 16];
     optional bool enabled = 3 [default = false];
     optional KeyboardMapping keyboardMapping = 4;
     optional bool pinInversionEnabled = 5;
-    repeated uint32 invertedPins = 6 [(nanopb).max_count = 48];
+    optional bytes invertedPins = 6 [(nanopb).max_size = 8];
     optional bool socdModeOverride = 7;
     optional SOCDMode socdMode = 8;
     optional uint32 keyboardButtonMask = 9;
@@ -469,6 +472,12 @@ message AnalogOptions
     optional uint32 joystick_max_y2 = 35;
 }
 
+message TurboToggleSlot
+{
+    optional int32 pin = 1;
+    optional uint32 buttonMask = 2;
+}
+
 message TurboOptions
 {
     optional bool enabled = 1;
@@ -498,6 +507,7 @@ message TurboOptions
     optional uint32 turboLedColor = 22 [deprecated = true];
     optional bool holdToClear = 23;
     optional uint32 holdToClearTime = 24;
+    repeated TurboToggleSlot toggleSlots = 25 [(nanopb).max_count = 8];
 }
 
 message SliderOptions
@@ -642,6 +652,7 @@ message BuzzerOptions
     optional int32 pin = 2;
     optional uint32 volume = 3;
     optional int32 enablePin = 4;
+    optional string songPattern = 5 [(nanopb).max_length = 255];
 }
 
 message ExtraButtonOptions
@@ -835,6 +846,8 @@ message KeyboardHostOptions
     optional uint32 mouseRight = 7;
     optional uint32 mouseSensitivity = 8;
     optional MouseMovementMode movementMode = 9;
+    optional bool bootDelayEnabled = 10;
+    optional uint32 bootDelayMs = 11;
 }
 
 message GamepadUSBHostOptions
@@ -1001,6 +1014,21 @@ message LightingReportOptions
     optional LightingReportXInputMode xinputMode = 2;
 }
 
+message AbsoluteAnalogEntry
+{
+    optional bool enabled = 1;
+    optional AbsoluteAnalogStick stick = 2;
+    // -255 to 255, scaled to the gamepad axis range at runtime
+    optional int32 x = 3;
+    optional int32 y = 4;
+}
+
+message AbsoluteAnalogOptions
+{
+    optional bool enabled = 1;
+    repeated AbsoluteAnalogEntry entries = 2 [(nanopb).max_count = 9];
+}
+
 message AmiiboOptions
 {
     optional bool enabled = 1;
@@ -1058,8 +1086,9 @@ message AddonOptions
     optional AnalogADS1115Options analogADS1115Options = 32;
     optional HostLightingOptions hostLightingOptions = 33;
     optional LightingReportOptions lightingReportOptions = 34;
-    optional AmiiboOptions amiiboOptions = 35;
-    optional NFCReaderOptions nfcReaderOptions = 36;
+    optional AbsoluteAnalogOptions absoluteAnalogOptions = 35;
+    optional AmiiboOptions amiiboOptions = 36;
+    optional NFCReaderOptions nfcReaderOptions = 37;
 }
 
 message MigrationHistory
