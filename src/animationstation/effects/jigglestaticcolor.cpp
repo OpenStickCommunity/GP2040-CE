@@ -2,29 +2,37 @@
 #include "staticcolor.h"
 #include "storagemanager.h"
 
-#define JIGGLE_CYCLE_MAX         300
-#define JIGGLE_CYCLE_MIN         50
+#define JIGGLE_CYCLE_MAX         50
+#define JIGGLE_CYCLE_MIN         6
 
-JiggleStaticColor::JiggleStaticColor(Lights& InRGBLights, EButtonCaseEffectType InButtonCaseEffectType) : StaticColor(InRGBLights, InButtonCaseEffectType) 
+#define JIGGLE_SPEED_MIN         0.5f
+#define JIGGLE_SPEED_MAX         1.5f
+
+JiggleStaticColor::JiggleStaticColor(Lights& InRGBLights, EButtonCaseEffectType InButtonCaseEffectType) : StaticColor(InRGBLights, InButtonCaseEffectType)
 {
-  for(int index = 0; index < FRAME_MAX; ++index)
-  {
-    JitterVal[index] = 0;
-    JitterReverse[index] = false;
-  }
-
+  RandomizeJitter();
   CycleParameterChange();
 }
 
-JiggleStaticColor::JiggleStaticColor(Lights& InRGBLights, std::vector<int32_t> &InPressedPins) : StaticColor(InRGBLights, InPressedPins) 
+JiggleStaticColor::JiggleStaticColor(Lights& InRGBLights, std::vector<int32_t> &InPressedPins) : StaticColor(InRGBLights, InPressedPins)
+{
+  RandomizeJitter();
+  CycleParameterChange();
+}
+
+static float RandomJiggleSpeed()
+{
+  return JIGGLE_SPEED_MIN + ((float)(rand() % 101) / 100.0f) * (JIGGLE_SPEED_MAX - JIGGLE_SPEED_MIN);
+}
+
+void JiggleStaticColor::RandomizeJitter()
 {
   for(int index = 0; index < FRAME_MAX; ++index)
   {
-    JitterVal[index] = 0;
-    JitterReverse[index] = false;
+    JitterVal[index] = (float)(rand() % 101);
+    JitterReverse[index] = (rand() % 2) == 0;
+    JitterSpeed[index] = RandomJiggleSpeed();
   }
-
-  CycleParameterChange();
 }
 
 RGB JiggleStaticColor::AdjustColor(int ledIndex, RGB InColor, LightType lightType)
@@ -37,7 +45,7 @@ RGB JiggleStaticColor::AdjustColor(int ledIndex, RGB InColor, LightType lightTyp
 
   return AdvanceColor(ledIndex, outColor, InColor);
 }
- 
+
 RGB JiggleStaticColor::AdvanceColor(int ledIndex, RGB InColor, RGB DestColor)
 {
   int SafeLightIndex = ledIndex % FRAME_MAX;
@@ -45,20 +53,22 @@ RGB JiggleStaticColor::AdvanceColor(int ledIndex, RGB InColor, RGB DestColor)
   //Advance Jitter values
   if(!JitterReverse[SafeLightIndex])
   {
-    JitterVal[SafeLightIndex] += ((((float)(rand() % 100)) * cycleTime) / 100.0f);
+    JitterVal[SafeLightIndex] += ((((float)(rand() % 100)) * cycleTime * JitterSpeed[SafeLightIndex]) / 100.0f);
     if(JitterVal[SafeLightIndex] > 100)
     {
       JitterVal[SafeLightIndex] = 100;
       JitterReverse[SafeLightIndex] = true;
+      JitterSpeed[SafeLightIndex] = RandomJiggleSpeed();
     }
   }
   else
   {
-    JitterVal[SafeLightIndex] -= ((((float)(rand() % 100)) * cycleTime) / 100.0f);
+    JitterVal[SafeLightIndex] -= ((((float)(rand() % 100)) * cycleTime * JitterSpeed[SafeLightIndex]) / 100.0f);
     if(JitterVal[SafeLightIndex] < 0)
     {
       JitterVal[SafeLightIndex] = 0;
       JitterReverse[SafeLightIndex] = false;
+      JitterSpeed[SafeLightIndex] = RandomJiggleSpeed();
     }
   }
 
@@ -84,10 +94,10 @@ RGB JiggleStaticColor::AdvanceColor(int ledIndex, RGB InColor, RGB DestColor)
   return outColor;
 }
 
-void JiggleStaticColor::CycleParameterChange() 
+void JiggleStaticColor::CycleParameterChange()
 {
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
-  
+
     int16_t cycleStep;
     if(isButtonAnimation)
       cycleStep = options.profiles[options.baseProfileIndex].basePressedCycleTime;
