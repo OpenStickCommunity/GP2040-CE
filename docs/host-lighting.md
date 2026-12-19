@@ -157,17 +157,17 @@ in a board config.
 Do not match VID:PID. It varies by input mode and user override. Enumerate HID
 devices and match the top-level collection:
 
-- Usage page `0xFF47`, usage `0x0002`. The usage is the protocol major version
+- Usage page `0xFF47`, usage `0x0001`. The usage is the protocol major version
   (Compatibility and versioning).
 - One 64-byte input report and one 64-byte output report, with no report IDs.
   Windows buffers are 65 bytes with a leading `0x00` report-ID byte.
 
 Then send `HELLO`. Require the `GPHL` magic (GP2040-CE Host Lighting) and
-protocol version 2.1 or a later 2.x. Check that the reply lists the commands
-and pages the host uses. Bind a board persistently by the factory-unique board
-ID in the `HELLO` reply, never by device path. A device path changes with the
-USB port, and with the lighting interface's number, which moves when another
-USB function is turned on.
+protocol major version 1. Check that the reply lists the commands and pages the
+host uses. Bind a board persistently by the factory-unique board ID in the
+`HELLO` reply, never by device path. A device path changes with the USB port,
+and with the lighting interface's number, which moves when another USB function
+is turned on.
 
 On Linux a board's hidraw node is open only to root until a udev rule grants
 access. The [gp2040ce-hostlighting][tools] README gives a rule for the lighting
@@ -214,8 +214,8 @@ The full flow adds the page reads, the claim that coordinates applications
 sharing a board, events and a clean shutdown.
 
 1. Discover by usage page and usage. Send `HELLO`. Require the `GPHL` magic and
-   version 2.1 or a later 2.x, check the capabilities the host uses, and bind
-   by the board ID.
+   major version 1, check the capabilities the host uses, and bind by the board
+   ID.
 2. Read page 8 with `GET_PAGE`. Read pages 0, 2-4 and 9-14 as the use case
    needs (table below).
 3. Send `CLAIM`. Make it exclusive to keep applications that do not claim from
@@ -295,7 +295,7 @@ their change counters, which start again at 0 with each boot.
 
 The wire protocol on this interface is HLP. The `GPHL` magic in `HELLO` replies
 and the `hlp-` prefix of the reference tools name it. This section describes
-HLP 2.2. Multi-byte fields are little-endian.
+HLP 1.0. Multi-byte fields are little-endian.
 
 In the Protocol reference and the sections after it, the words must, must not,
 should, should not and may have the meanings RFC 2119 gives them. They are
@@ -797,7 +797,7 @@ before it reboots. A host must confirm success by the device re-enumerating.
 | 13 | Animations | The on-board animations: enabled, idle, pressed and case effects, and their speeds | To show or pick the idle animation (`SET_ANIMATION`) or set its speeds (`SET_ANIMATION_SPEED`) |
 | 14 | Reactive LEDs | Every reactive LED: its GPIO pin, action and modes | To light the reactive LEDs one by one, or show them |
 | 15 | - | Free for configuration pages | - |
-| | **Diagnostics (16-23)** | None in 2.2 | - |
+| | **Diagnostics (16-23)** | None in 1.0 | - |
 | | **Reserved (24-31)** | For new groups (see Number spaces) | - |
 
 A host should cache the configuration pages. The state token changes whenever
@@ -1577,7 +1577,7 @@ limit, and otherwise its count. Every write stays within that limit.
 ### Events
 
 `SUBSCRIBE` `[3..4]` is an event mask. Bit n enables event n, and event numbers
-run 0-15. HLP 2.2 defines event 0, `STATE_CHANGED`.
+run 0-15. HLP 1.0 defines event 0, `STATE_CHANGED`.
 
 - The subscription is shared, so `SUBSCRIBE` only adds events. None is enabled
   by default and no command disables one.
@@ -1661,7 +1661,7 @@ Each report is 64 bytes, and every byte not shown is zero.
 
     request  01 41 00                 HELLO, sequence 0x41, no flags
     reply    81 41 00                 its reply: sequence 0x41, status 0
-             47 50 48 4c 02 02        [3..8]   "GPHL", major 2, minor 2
+             47 50 48 4c 01 00        [3..8]   "GPHL", major 1, minor 0
              xx xx xx xx xx xx xx xx  [9..16]  board ID
              10 7f                    [17..18] queue limit 16; flags 0-3 and
                                                the claim generation
@@ -1788,18 +1788,15 @@ yet seen the change, and its next frame is refused:
 
 ## Compatibility and versioning
 
-- The top-level usage is the protocol major version. A 2.x board presents usage
-  `0x0002` on usage page `0xFF47`, and a later major presents its own number,
+- The top-level usage is the protocol major version. A 1.x board presents usage
+  `0x0001` on usage page `0xFF47`, and a later major presents its own number,
   so a host finds only boards of a major it speaks. `HELLO` `[7]` confirms it.
   A host can tell the user that a board runs another major by matching the
-  usage page alone. Pre-release firmware (protocol 1.x) used usage `0x004C`
-  there.
-- A host must refuse a board that reports version 2.0, as its page 4 has a
-  different layout (Changelog).
-- From 2.1, a host must check `HELLO`'s capability bitmaps for what it uses and
-  gate on nothing else. The minor version counts additions, for display and
-  support. The major version changes only if the report framing or the meaning
-  of a `HELLO` byte changes.
+  usage page alone.
+- A host must check `HELLO`'s capability bitmaps for what it uses and gate on
+  nothing else. The minor version counts additions, for display and support.
+  The major version changes only if the report framing or the meaning of a
+  `HELLO` byte changes.
 - A command ID, page number, field group and HLP-defined value keeps its
   meaning and layout for good. Additions are new commands, pages, field groups,
   request flags, values and trailing fields. A change of meaning or layout
@@ -1898,20 +1895,6 @@ Versions are the Host Lighting Protocol version `HELLO` reports, not the
 GP2040-CE firmware version. A minor version adds capabilities (Compatibility
 and versioning).
 
-### v2.2
+### v1.0
 
-A host can light the reactive LEDs. Page 14 lists them, and `STAGE` and
-`UNSTAGE` reach them by addressing 8 and 9. The Summary's Reactive LEDs group
-gives their total, and page 3 names `ReactiveLEDMode`.
-
-### v2.1
-
-Page 4's pin mask is 64-bit, so it carries the boot hold pins from GPIO 32 up.
-The Hold group is 15 bytes instead of 11, a one-off exception to the fixed
-width of a field group. A host must require 2.1 or later (Compatibility and
-versioning).
-
-### v2.0
-
-First release in GP2040-CE. Version 1.x was an unmerged pre-release protocol
-on usage `0x004C`. 2.0 does not support it.
+First release, in GP2040-CE v0.8.0.
