@@ -2356,16 +2356,17 @@ void HostLighting::reactiveLevels(uint8_t* levels, bool* staged, uint16_t count)
 	if (!liveActive)
 		return;
 	count = std::min(count, REACTIVE_LED_LIMIT);
-	uint32_t bits[(REACTIVE_LED_LIMIT + 31) / 32];
+	uint32_t bits[REACTIVE_LED_BITS_SIZE];
 	uint32_t before, after;
 	do {
-		before = liveSeq;
+		while ((before = liveSeq) & 1)
+			tight_loop_contents();
 		__mem_fence_acquire();
 		memcpy(levels, liveLevels, count);
 		memcpy(bits, liveLevelBits, sizeof(bits));
 		__mem_fence_acquire();
 		after = liveSeq;
-	} while ((before != after) || (before & 1));
+	} while (before != after);
 	for (uint16_t led = 0; led < count; led++)
 		staged[led] = (bits[led / 32] >> (led % 32)) & 1;
 }
@@ -2441,7 +2442,8 @@ void HostLighting::render(AnimationStation& station, uint32_t* frame, int format
 	if (rescaled || (liveSeq != convertedSeq) || (format != convertedFormat)) {
 		uint32_t before, after;
 		do {
-			before = liveSeq;
+			while ((before = liveSeq) & 1)
+				tight_loop_contents();
 			__mem_fence_acquire();
 			for (uint16_t i = 0; i < extent; i++) {
 				uint32_t p = livePixels[i];
@@ -2452,7 +2454,7 @@ void HostLighting::render(AnimationStation& station, uint32_t* frame, int format
 			memcpy(convertedBits, liveBits, sizeof(convertedBits));
 			__mem_fence_acquire();
 			after = liveSeq;
-		} while ((before != after) || (before & 1));
+		} while (before != after);
 		convertedSeq = after;
 		convertedFormat = format;
 	}
@@ -2476,7 +2478,8 @@ void HostLighting::renderReport(AnimationStation& station, uint32_t* frame, int 
 	const uint16_t count = std::min(report.getLightCount(), lightCount());
 	uint32_t before, after;
 	do {
-		before = report.getSequence();
+		while ((before = report.getSequence()) & 1)
+			tight_loop_contents();
 		__mem_fence_acquire();
 		for (uint16_t light = 0; light < count; light++) {
 			uint16_t first, end;
@@ -2490,7 +2493,7 @@ void HostLighting::renderReport(AnimationStation& station, uint32_t* frame, int 
 		}
 		__mem_fence_acquire();
 		after = report.getSequence();
-	} while ((before != after) || (before & 1));
+	} while (before != after);
 }
 
 // ---------------------------------------------------------------------------
