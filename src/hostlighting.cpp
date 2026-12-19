@@ -576,7 +576,10 @@ static uint8_t speedByte(int32_t speed) {
 int8_t HostLighting::currentAnimation() {
 	if (!ledsActive)
 		return -1;
-	return (animationRequests != animationApplied) ? animationRequest : (int8_t)Storage::getInstance().getAnimationOptions().baseProfileIndex;
+	if (animationRequests != animationApplied)
+		return animationRequest;
+	__mem_fence_acquire();
+	return (int8_t)Storage::getInstance().getAnimationOptions().baseProfileIndex;
 }
 
 // A step to save that core 1 has not applied yet, else BRIGHTNESS_SAVED
@@ -590,6 +593,7 @@ uint8_t __not_in_flash_func(HostLighting::savedBrightness)() {
 	uint8_t save = pendingSave();
 	if (save != BRIGHTNESS_SAVED)
 		return save;
+	__mem_fence_acquire();
 	// Stored unclamped; the step shown is clamped to the steps
 	uint32_t saved = Storage::getInstance().getAnimationOptions().brightness;
 	return (uint8_t)std::min<uint32_t>(saved, brightnessSteps());
@@ -602,6 +606,7 @@ uint8_t __not_in_flash_func(HostLighting::shownBrightness)() {
 		uint8_t show = (uint8_t)brightnessRequest;
 		return (show == BRIGHTNESS_SAVED) ? savedBrightness() : show;
 	}
+	__mem_fence_acquire();
 	return AnimationStation::getInstance().GetBrightnessStepValue();
 }
 
@@ -1047,15 +1052,18 @@ static uint8_t dpadMode() {
 
 void HostLighting::stateRecord(uint16_t, uint16_t groups, Writer& w) {
 	if (groups & (1 << 0)) {
-		w.u8((uint8_t)((liveActive ? STATE_LIVE : 0) | (brightnessUnsaved() ? STATE_UNSAVED : 0) |
+		// Read once each, so the unsaved flag matches the two steps
+		const uint8_t shown = shownBrightness();
+		const uint8_t saved = savedBrightness();
+		w.u8((uint8_t)((liveActive ? STATE_LIVE : 0) | ((shown != saved) ? STATE_UNSAVED : 0) |
 			(animationsIdle() ? STATE_IDLE : 0)));
 		w.u8((uint8_t)DriverManager::getInstance().getInputMode());
 		w.u8(activeProfile(appliedProfile()));
 		w.u8(playerNumber());
 		w.u16(animationIndex());
-		w.u8(shownBrightness());
+		w.u8(shown);
 		w.u8(takeoverNumber);
-		w.u8(savedBrightness());
+		w.u8(saved);
 		w.u8(dpadMode());
 	}
 	if (groups & (1 << 1)) {
@@ -1673,19 +1681,17 @@ bool HostLighting::noteState() {
 	uint16_t animation = animationIndex();
 	uint8_t brightness = shownBrightness();
 	uint8_t saved = savedBrightness();
-	bool unsaved = brightnessUnsaved();
 	bool idle = animationsIdle();
 	uint8_t dpad = dpadMode();
 	uint32_t token = currentToken();
 	bool changed = (profile != seenProfile) || (player != seenPlayer) || (animation != seenAnimation) ||
-		(brightness != seenBrightness) || (saved != seenSaved) || (unsaved != seenUnsaved) || (idle != seenIdle) ||
+		(brightness != seenBrightness) || (saved != seenSaved) || (idle != seenIdle) ||
 		(dpad != seenDpadMode) || (token != seenToken);
 	seenProfile = profile;
 	seenPlayer = player;
 	seenAnimation = animation;
 	seenBrightness = brightness;
 	seenSaved = saved;
-	seenUnsaved = unsaved;
 	seenIdle = idle;
 	seenDpadMode = dpad;
 	seenToken = token;
@@ -2367,22 +2373,24 @@ void HostLighting::reactiveLevels(uint8_t* levels, bool* staged, uint16_t count)
 void HostLighting::render(AnimationStation& station, uint32_t* frame, int format) {
 	static_assert(LED_LIMIT == FRAME_MAX, "the frame buffers hold the render pipeline's frame");
 	// Host requests. Core 1 owns the animations. Applied as the hotkeys
-	// apply them; OptionsChanged() has AnimationStation save a change a
-	// second later. An animation picked wakes them from the idle timeout
-	// first, so SetMode() builds them awake; off leaves them idle.
+	// apply them. OptionsChanged() has AnimationStation save a change a
+	// second later. Marked applied after they apply, so core 0 never reads
+	// the old animation or steps as current. An animation picked wakes them
+	// from the idle timeout first, so SetMode() builds them awake. Off
+	// leaves them idle.
 	uint32_t requested = animationRequests;
 	if (requested != animationApplied) {
 		__mem_fence_acquire();
 		int8_t value = animationRequest;
-		animationApplied = requested;
 		if (value >= 0)
 			station.WakeFromIdle();
 		station.SetMode(value);
 		station.OptionsChanged();
+		__mem_fence_release();
+		animationApplied = requested;
 	}
 	// Only a step to save reaches options.brightness, the value
-	// AnimationStation saves. Marked applied after it applies, so core 0
-	// never reads the old steps as current.
+	// AnimationStation saves
 	requested = brightnessRequests;
 	if (requested != brightnessApplied) {
 		__mem_fence_acquire();

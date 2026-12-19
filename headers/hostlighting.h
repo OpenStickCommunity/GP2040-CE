@@ -373,14 +373,13 @@ private:
 	uint8_t queueCount = 0;
 
 	// Page 1 fields that change outside the request path (profile, player,
-	// animation, brightness steps, the unsaved and idle flags, the D-pad mode)
-	// and the token, as page 1 last showed them
+	// animation, brightness steps, the idle flag, the D-pad mode) and the
+	// token, as page 1 last showed them
 	uint8_t seenProfile = 0;
 	uint8_t seenPlayer = 0;
 	uint16_t seenAnimation = 0;
 	uint8_t seenBrightness = 0;
 	uint8_t seenSaved = 0;
-	bool seenUnsaved = false;
 	bool seenIdle = false;
 	uint8_t seenDpadMode = 0;
 	uint32_t seenToken = 0;
