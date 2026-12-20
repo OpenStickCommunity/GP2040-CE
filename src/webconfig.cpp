@@ -1215,6 +1215,28 @@ LightInputSource helperGetLightInputSource(JsonObject& light)
     return LightInputSource::LightInputSource_GPIO;
 }
 
+// Returns the number of lights read. lightClusterData must have space for FRAME_MAX entries
+uint32_t helperGetLightsFromJsonArray(LightCluster* lightClusterData, JsonArray lightsList)
+{
+    uint32_t lightCount = 0;
+    for (JsonObject light : lightsList)
+    {
+        lightClusterData[lightCount].lightLocationData = light["firstLedIndex"].as<uint8_t>();
+        lightClusterData[lightCount].lightLocationData += ((int)light["numLedsOnLight"].as<uint8_t>()) << 8;
+        lightClusterData[lightCount].lightLocationData += ((int)light["xCoord"].as<uint8_t>()) << 16;
+        lightClusterData[lightCount].lightLocationData += ((int)light["yCoord"].as<uint8_t>()) << 24;
+        lightClusterData[lightCount].lightTypeData = light["GPIOPinOrNonButtonIndex"].as<uint8_t>();
+        lightClusterData[lightCount].lightTypeData += ((int)light["lightType"].as<uint8_t>()) << 8;
+        lightClusterData[lightCount].lightTypeData += ((uint32_t)helperGetLightInputSource(light)) << 16;
+
+        lightCount++;
+
+        if(lightCount >= FRAME_MAX) //100 entries total
+            break;
+    }
+    return lightCount;
+}
+
 std::string setLightsDataOptions()
 {
     DynamicJsonDocument doc = get_post_data();
@@ -1223,25 +1245,8 @@ std::string setLightsDataOptions()
 
     JsonObject docJson = doc.as<JsonObject>();
     JsonObject AnimOptions = docJson["LightData"];
-    JsonArray lightsList = AnimOptions["Lights"];
-    options.lightClusterData_count = 0;
     options.lightClusterDataInitialised = true;
-    for (JsonObject light : lightsList)
-    {
-        int thisEntryIndex = options.lightClusterData_count;
-        options.lightClusterData[thisEntryIndex].lightLocationData = light["firstLedIndex"].as<uint8_t>();
-        options.lightClusterData[thisEntryIndex].lightLocationData += ((int)light["numLedsOnLight"].as<uint8_t>()) << 8;
-        options.lightClusterData[thisEntryIndex].lightLocationData += ((int)light["xCoord"].as<uint8_t>()) << 16;
-        options.lightClusterData[thisEntryIndex].lightLocationData += ((int)light["yCoord"].as<uint8_t>()) << 24;
-        options.lightClusterData[thisEntryIndex].lightTypeData = light["GPIOPinOrNonButtonIndex"].as<uint8_t>();
-        options.lightClusterData[thisEntryIndex].lightTypeData += ((int)light["lightType"].as<uint8_t>()) << 8;
-        options.lightClusterData[thisEntryIndex].lightTypeData += ((uint32_t)helperGetLightInputSource(light)) << 16;
-
-        options.lightClusterData_count++;
-
-        if(options.lightClusterData_count >= FRAME_MAX) //100 entries total
-            break;
-    }
+    options.lightClusterData_count = helperGetLightsFromJsonArray(options.lightClusterData, AnimOptions["Lights"]);
 
     AnimationStation::getInstance().setRestartLeds(true);
 
@@ -1581,6 +1586,12 @@ std::string setAnimationButtonTestMode()
         overrideMaxBrightness = int(((float)checkedBrightnessMax * 2.55f) +  + 0.5f); //+0.5 to cause it to round to nearest number
         overrideMaxBrightness = std::clamp<uint32_t>(overrideMaxBrightness, 0, 255);
         overrideBrightness = std::clamp<uint32_t>(testOptions["overrideBrightness"].as<uint8_t>(), 0, AnimStation.getBrightnessSteps());
+
+        //Allow instant testing of custom colors without saving
+        JsonArray customColorsList = testOptions["overrideCustomColors"];
+        for(unsigned int customColorsIndex = 0; customColorsIndex < customColorsList.size(); ++customColorsIndex) {
+            AnimStation.SetTestCustomColor(customColorsIndex, customColorsList[customColorsIndex].as<uint32_t>());
+        }
     }
 
     AnimStation.SetTestMode(testMode, &testAnimProfile, overrideBrightness, overrideMaxBrightness);
@@ -1602,6 +1613,22 @@ std::string setAnimationButtonTestState()
     AnimStation.SetTestPinState(testButton, testIsNonButtonLight, testSource);
 
     return serialize_json(doc);
+}
+
+// Preview the lights and color format without saving them
+std::string setAnimationButtonTestLights()
+{
+    AnimationStation & AnimStation = AnimationStation::getInstance();
+    DynamicJsonDocument doc = get_post_data();
+
+    JsonObject docJson = doc.as<JsonObject>();
+    JsonObject testOptions = docJson["TestLights"];
+
+    uint32_t lightCount = helperGetLightsFromJsonArray(AnimStation.GetTestLights(), testOptions["Lights"]);
+    AnimStation.SetTestLights(lightCount, static_cast<LEDFormat>(testOptions["ledFormat"].as<uint32_t>()));
+
+    // Returning the lights as well could use up the board's memory
+    return "{\"success\":true}";
 }
 
 std::string clearAnimationButtonTestMode()
@@ -3645,6 +3672,7 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/setLedOptions", setLedOptions },
     { "/api/setAnimationButtonTestMode", setAnimationButtonTestMode },
     { "/api/setAnimationButtonTestState", setAnimationButtonTestState },
+    { "/api/setAnimationButtonTestLights", setAnimationButtonTestLights },
     { "/api/clearAnimationButtonTestMode", clearAnimationButtonTestMode },
     { "/api/setAnimationProtoOptions", setAnimationProtoOptions },
     { "/api/getAnimationProtoOptions", getAnimationProtoOptions },

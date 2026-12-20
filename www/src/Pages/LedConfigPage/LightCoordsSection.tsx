@@ -42,9 +42,8 @@ import boards from '../../Data/Boards.json';
 import { rgbIntToHex } from '../../Services/Utilities';
 import ColorSelector from './ColorSelector';
 import { LightIndicator } from './LightIndicator';
-import { getLightError, LedFormValues } from './ledFormUtils';
+import { getLightError, GRID_SIZE, LedFormValues } from './ledFormUtils';
 
-const GRID_SIZE = 30;
 const GPIO_PIN_LENGTH =
 	boards[import.meta.env.VITE_GP2040_BOARD as keyof typeof boards].maxPin + 1;
 
