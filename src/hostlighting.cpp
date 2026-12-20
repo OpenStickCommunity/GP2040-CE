@@ -35,8 +35,8 @@ namespace {
 
 // Wire constants, in the order of the tables in docs/host-lighting.md.
 
-constexpr uint8_t PROTOCOL_MAJOR = 2;
-constexpr uint8_t PROTOCOL_MINOR = 2;
+constexpr uint8_t PROTOCOL_MAJOR = 1;
+constexpr uint8_t PROTOCOL_MINOR = 0;
 constexpr uint8_t REPLY_FLAG = 0x80;
 constexpr uint8_t EVENT_MARKER = 0x80;
 
