@@ -21,9 +21,11 @@ public:
 protected:
 
   RGB AdvanceColor(int ledIndex, RGB InColor, RGB DestColor);
+  void RandomizeJitter();
 
   float JitterVal[FRAME_MAX];
   bool JitterReverse[FRAME_MAX];
+  float JitterSpeed[FRAME_MAX];
 };
 
 #endif

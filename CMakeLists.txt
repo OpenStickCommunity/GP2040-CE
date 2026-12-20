@@ -199,6 +199,7 @@ src/addonmanager.cpp
 src/playerleds.cpp
 src/drivers/shared/USBReportScheduler.cpp
 src/drivers/shared/InputReportPolicy.cpp
+src/drivers/shared/switchidentity.cpp
 src/drivers/shared/xinput_host.cpp
 src/drivers/shared/xgip_protocol.cpp
 src/drivers/shared/xsm3/excrypt_des.c
@@ -266,14 +267,19 @@ src/display/GPGFX_UI.cpp
 src/drivermanager.cpp
 src/eventmanager.cpp
 src/layoutmanager.cpp
+src/hostlighting.cpp
+src/keyboardinterface.cpp
+src/lightingreport.cpp
 src/peripheralmanager.cpp
 src/storagemanager.cpp
 src/system.cpp
 src/usbdriver.cpp
+src/usbfunctionmanager.cpp
 src/usbhostmanager.cpp
 src/config_legacy.cpp
 src/config_utils.cpp
 src/webconfig.cpp
+src/addons/absolute_analog.cpp
 src/addons/analog.cpp
 src/addons/board_led.cpp
 src/addons/bootsel_button.cpp
@@ -341,6 +347,8 @@ ADS1115
 ADS1219
 ADS1256
 NeoPico
+Noisy
+QuadratureEncoder
 ArduinoJson
 rndis
 hardware_adc

@@ -52,11 +52,11 @@ type APIResponseData = {
 
 function maskToSet(mask: number, maxPins: number) {
 	let s = new Set<number>();
-	if (mask === -1) {
+	if (!(mask > 0)) {
 		return s;
 	}
 	for (let i = 0; i < maxPins; i++) {
-		if ((1 << i) & mask) {
+		if (Math.floor(mask / 2 ** i) % 2 === 1) {
 			s.add(i);
 		}
 	}
@@ -67,7 +67,7 @@ function setToMask(pins: Set<number>) {
 	if (pins.size == 0) {
 		return -1;
 	}
-	return [...pins].reduce((mask, v) => mask | (1 << v), 0);
+	return [...pins].reduce((mask, v) => mask + 2 ** v, 0);
 }
 
 function findDuplicates(bootModes: { [key: string]: BootModeMapping }) {
@@ -294,7 +294,7 @@ export const useBootModeStore = create<State & { actions: Actions }>()(
 						valid = mode.pins.size > 0;
 					}
 					if (!valid) {
-						set({ errorMessage: errorMessage });
+						set({ errorMessage: errorMessage, saveAttempted: true });
 						return false;
 					}
 				}

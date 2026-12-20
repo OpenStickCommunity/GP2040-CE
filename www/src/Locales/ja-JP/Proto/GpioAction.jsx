@@ -124,4 +124,13 @@ export default {
 	SUSTAIN_PROFILE_SLIDER_POSITION_6: 'プロフィールスライダーポジション 6',
 	SUSTAIN_PROFILE_SLIDER_POSITION_7: 'プロフィールスライダーポジション 7',
 	SUSTAIN_PROFILE_SLIDER_POSITION_8: 'プロフィールスライダーポジション 8',
+	ABSOLUTE_ANALOG_1: 'アナログ絶対値 1',
+	ABSOLUTE_ANALOG_2: 'アナログ絶対値 2',
+	ABSOLUTE_ANALOG_3: 'アナログ絶対値 3',
+	ABSOLUTE_ANALOG_4: 'アナログ絶対値 4',
+	ABSOLUTE_ANALOG_5: 'アナログ絶対値 5',
+	ABSOLUTE_ANALOG_6: 'アナログ絶対値 6',
+	ABSOLUTE_ANALOG_7: 'アナログ絶対値 7',
+	ABSOLUTE_ANALOG_8: 'アナログ絶対値 8',
+	ABSOLUTE_ANALOG_9: 'アナログ絶対値 9',
 };

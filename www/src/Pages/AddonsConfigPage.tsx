@@ -54,6 +54,14 @@ import FocusMode, {
 	focusModeScheme,
 	focusModeState,
 } from '../Addons/FocusMode';
+import HostLighting, {
+	hostLightingScheme,
+	hostLightingState,
+} from '../Addons/HostLighting';
+import LightingReport, {
+	lightingReportScheme,
+	lightingReportState,
+} from '../Addons/LightingReport';
 import Keyboard, { keyboardScheme, keyboardState } from '../Addons/Keyboard';
 import GamepadUSBHost, {
 	gamepadUSBHostScheme,
@@ -74,6 +82,10 @@ import HETrigger, {
 	HETriggerScheme,
 	HETriggerState,
 } from '../Addons/HETrigger';
+import AbsoluteAnalog, {
+	absoluteAnalogScheme,
+	absoluteAnalogState,
+} from '../Addons/AbsoluteAnalog';
 
 export type AddonPropTypes = {
 	values: typeof DEFAULT_VALUES;
@@ -98,6 +110,8 @@ const schema = yup.object().shape({
 	...profileSliderScheme,
 	...wiiScheme,
 	...focusModeScheme,
+	...hostLightingScheme,
+	...lightingReportScheme,
 	...keyboardScheme,
 	...rotaryScheme,
 	...pcf8575Scheme,
@@ -105,6 +119,7 @@ const schema = yup.object().shape({
 	...reactiveLEDScheme,
 	...gamepadUSBHostScheme,
 	...HETriggerScheme,
+	...absoluteAnalogScheme,
 });
 
 export const DEFAULT_VALUES = {
@@ -124,6 +139,8 @@ export const DEFAULT_VALUES = {
 	...snesState,
 	...tg16State,
 	...focusModeState,
+	...hostLightingState,
+	...lightingReportState,
 	...keyboardState,
 	...rotaryState,
 	...pcf8575State,
@@ -131,6 +148,7 @@ export const DEFAULT_VALUES = {
 	...reactiveLEDState,
 	...gamepadUSBHostState,
 	...HETriggerState,
+	...absoluteAnalogState,
 } as const;
 
 const ADDONS = [
@@ -150,6 +168,8 @@ const ADDONS = [
 	SNES,
 	TG16,
 	FocusMode,
+	HostLighting,
+	LightingReport,
 	Keyboard,
 	GamepadUSBHost,
 	Rotary,
@@ -157,6 +177,7 @@ const ADDONS = [
 	DRV8833Rumble,
 	ReactiveLED,
 	HETrigger,
+	AbsoluteAnalog,
 ];
 
 const FormContext = ({ setStoredData }) => {

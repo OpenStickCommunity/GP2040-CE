@@ -7,6 +7,10 @@ import {
 	Light,
 } from '../../Store/useLedStore';
 
+// Lights are placed on a square grid this many cells wide. Burst Color uses memory
+// for every cell, so check the board's free memory before raising this
+export const GRID_SIZE = 30;
+
 export type LedFormValues = {
 	ledOptions: LedOptions;
 	Lights: Light[];

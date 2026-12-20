@@ -15,14 +15,14 @@ on:
         type: choice
         options:
           - ""
+          - AlpenmeisterMv2
           - ARCController
-          - ASiLVLABC
-          - ASiLVLWASD
           - Blank
           - Pico
           - PicoW
           - Pico2
           - BentoBox
+          - OMNIFightCardv1
           - FlatboxRev4
           - FlatboxRev5
           - FlatboxRev5RGB
@@ -33,16 +33,56 @@ on:
           - GranolaBeacon
           - AdafruitKB2040
           - KeyboardConverter
-          - Haute42COSMOX
+          - Haute42COSMOXB16
+          - Haute42COSMOXC16
+          - Haute42COSMOXC16S
           - Haute42COSMOXCAS
+          - Haute42COSMOXCASAnalog
+          - Haute42COSMOXCASLite
           - Haute42COSMOXCAT
+          - Haute42COSMOXE16
+          - Haute42COSMOXG12
+          - Haute42COSMOXG13
+          - Haute42COSMOXG16
+          - Haute42COSMOXM12Plus
+          - Haute42COSMOXM13
+          - Haute42COSMOXM16
+          - Haute42COSMOXM16Plus
           - Haute42COSMOXMLite
+          - Haute42COSMOXMini
           - Haute42COSMOXMUltra
+          - Haute42COSMOXMUltraGen2
+          - Haute42COSMOXP12
+          - Haute42COSMOXR16
+          - Haute42COSMOXS13
+          - Haute42COSMOXS16
+          - Haute42COSMOXT12
+          - Haute42COSMOXT13
+          - Haute42COSMOXT16
+          - Haute42COSMOXU12
+          - Haute42COSMOXU16
+          - Haute42COSMOXV16
+          - Haute42COSMOXX
           - Haute42COSMOXXAnalog
+          - Haute42COSMOXXMove
           - Liatris
+          - MavercadeKeebBrawler02MXRRev2
+          - MavercadeKeebBrawler02MXRev2
+          - MavercadeKeebBrawler03MXRev2
+          - MavercadeKeebBrawler04MXRev2
+          - MavercadeKeebBrawler04Rev3
+          - MavercadeKeebBrawler05Rev3
+          - MavercadeKeebFighter02Rev2
+          - MavercadeKeebFighter03Rev2
+          - MavercadeKeebFighter04Rev2
+          - MavercadeKeebFighter04Rev3
+          - MavercadeKeebFighterPlusS3Rev2
+          - MavercadeKeebFighterPlusS4Rev2
+          - MavercadeKeebFighterS3Rev3
+          - MavercadeKeebFighterS4Rev3
+          - MavercadeKeebFighterS5Rev3
+          - MavercadeNanoFighter
           - MavercadeRev1
-          - MavercadeRev2
-          - MavercadeRev3
           - MeisterConverter
           - MiSTercadeV2
           - OpenCore0
@@ -66,6 +106,9 @@ on:
           - SeeedXIAORP2040
           - SparkFunProMicro
           - SparkFunProMicroRP2350
+          - SpeedyLabsSplitFoxHEMix
+          - SpeedyLabsSplitFoxHE
+          - SpeedyLabsLightFox
           - WaveshareZero
           - WaveshareRP2350BPlusW
           - SGFDevices

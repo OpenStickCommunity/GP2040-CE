@@ -98,10 +98,10 @@ void PCF8575Addon::process()
         }
     }
 
-    if (inputButtonUp) gamepad->state.dpad |= GAMEPAD_MASK_UP;
-    if (inputButtonDown) gamepad->state.dpad |= GAMEPAD_MASK_DOWN;
-    if (inputButtonLeft) gamepad->state.dpad |= GAMEPAD_MASK_LEFT;
-    if (inputButtonRight) gamepad->state.dpad |= GAMEPAD_MASK_RIGHT;
+    if (inputButtonUp) gamepad->pressDpad(GAMEPAD_MASK_UP);
+    if (inputButtonDown) gamepad->pressDpad(GAMEPAD_MASK_DOWN);
+    if (inputButtonLeft) gamepad->pressDpad(GAMEPAD_MASK_LEFT);
+    if (inputButtonRight) gamepad->pressDpad(GAMEPAD_MASK_RIGHT);
     if (inputButtonB1) gamepad->state.buttons |= GAMEPAD_MASK_B1;
     if (inputButtonB2) gamepad->state.buttons |= GAMEPAD_MASK_B2;
     if (inputButtonB3) gamepad->state.buttons |= GAMEPAD_MASK_B3;

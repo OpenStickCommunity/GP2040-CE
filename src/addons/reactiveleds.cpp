@@ -1,9 +1,13 @@
 #include "hardware/pwm.h"
 #include "addons/reactiveleds.h"
+#include "hostlighting.h"
 #include "storagemanager.h"
 #include "usbdriver.h"
 #include "helper.h"
 #include "config.pb.h"
+
+static_assert(REACTIVE_LED_COUNT <= sizeof(ReactiveLEDOptions::leds) / sizeof(ReactiveLEDInfo),
+    "REACTIVE_LED_COUNT must not exceed max_count of ReactiveLEDOptions.leds in config.proto");
 
 bool ReactiveLEDAddon::available() {
     bool pinsEnabled = false;
@@ -41,6 +45,9 @@ void ReactiveLEDAddon::setup() {
             setLEDByMode(ledPins[led], false);
         }
     }
+
+    // Host Lighting lists these LEDs and can stage their levels
+    HostLighting::getInstance().registerReactiveLEDs(REACTIVE_LED_COUNT);
 }
 
 void ReactiveLEDAddon::process() {
@@ -48,8 +55,22 @@ void ReactiveLEDAddon::process() {
 
     uint32_t currUpdate = to_ms_since_boot(get_absolute_time());
 
+    // A live Host Lighting frame sets the LEDs it stages, scaled to the
+    // brightness range. An LED it stops staging shows its mode again.
+    uint8_t hostLevels[REACTIVE_LED_COUNT];
+    bool staged[REACTIVE_LED_COUNT];
+    HostLighting::getInstance().reactiveLevels(hostLevels, staged, REACTIVE_LED_COUNT);
+
     for (uint8_t led = 0; led < REACTIVE_LED_COUNT; led++) {
-        if (isValidPin(ledPins[led].pinNumber) && ledPins[led].action != GpioAction::NONE) {
+        if (!isValidPin(ledPins[led].pinNumber)) continue;
+        const bool released = hostStaged[led] && !staged[led];
+        hostStaged[led] = staged[led];
+        if (staged[led]) {
+            pwm_set_gpio_level(ledPins[led].pinNumber, (uint16_t)(hostLevels[led] * REACTIVE_LED_MAX_BRIGHTNESS / 255));
+            continue;
+        }
+        if (released) pwm_set_gpio_level(ledPins[led].pinNumber, ledPins[led].value);
+        if (ledPins[led].action != GpioAction::NONE) {
             ledPins[led].currUpdate = currUpdate;
             switch (ledPins[led].action) {
                 case BUTTON_PRESS_UP: setLEDByMode(ledPins[led], gamepad->pressedDpadPhysical(GAMEPAD_MASK_UP)); break;
