@@ -2,6 +2,7 @@
 #define CONFIG_UTILS_H
 
 #include "config.pb.h"
+#include "types.h"
 #include <string>
 
 namespace ConfigUtils {
@@ -17,6 +18,8 @@ namespace ConfigUtils {
     bool isPinInverted(const GpioMappings& mappings, uint32_t pin);
     void setPinInverted(GpioMappings& mappings, uint32_t pin, bool inverted);
     void clearInvertedPins(GpioMappings& mappings);
+
+    Mask_t getAddonPinMask(const Config& config);
 }
 
 #endif

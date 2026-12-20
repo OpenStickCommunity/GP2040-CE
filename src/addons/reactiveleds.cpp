@@ -6,6 +6,9 @@
 #include "helper.h"
 #include "config.pb.h"
 
+static_assert(REACTIVE_LED_COUNT <= sizeof(ReactiveLEDOptions::leds) / sizeof(ReactiveLEDInfo),
+    "REACTIVE_LED_COUNT must not exceed max_count of ReactiveLEDOptions.leds in config.proto");
+
 bool ReactiveLEDAddon::available() {
     bool pinsEnabled = false;
     const ReactiveLEDOptions& options = Storage::getInstance().getAddonOptions().reactiveLEDOptions;

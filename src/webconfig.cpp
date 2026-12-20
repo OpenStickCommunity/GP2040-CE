@@ -43,6 +43,7 @@
 #include "addons/input_macro.h"
 #include "addons/he_trigger.h"
 #include "addons/turbo.h"
+#include "addons/reactiveleds.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -185,6 +186,22 @@ static void __attribute__((noinline)) cleanAddonGpioMappings(Pin_t& addonPin, Pi
         gpioMappings[oldAddonPin].action = GpioAction::NONE;
         for (GpioMappings& profile : profiles.gpioMappingsSets) {
             profile.pins[oldAddonPin].action = GpioAction::NONE;
+        }
+    }
+}
+
+// Don't inline this function, we do not want to consume stack space in the calling function
+// mark every addon pin again before saving, as a pin moved between two fields
+// in one save is unset when the second field releases its old pin
+static void __attribute__((noinline)) markAddonGpioMappings()
+{
+    const Mask_t addonPinMask = ConfigUtils::getAddonPinMask(Storage::getInstance().getConfig());
+
+    for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
+        if (addonPinMask & (Mask_t{1} << pin)) {
+            // the same pin as the old pin marks it and releases nothing
+            Pin_t addonPin = pin;
+            cleanAddonGpioMappings(addonPin, pin);
         }
     }
 }
@@ -1096,6 +1113,7 @@ std::string setLedOptions()
         ledOptions.pledPin3 = resetVal;
         ledOptions.pledPin4 = resetVal;
     }
+    markAddonGpioMappings();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
     return serialize_json(doc);
@@ -2456,7 +2474,7 @@ std::string getReactiveLEDs()
     DynamicJsonDocument doc(capacity);
     ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
 
-    for (uint16_t led = 0; led < 10; led++) {
+    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
         writeDoc(doc, "leds", led, "pin", ledInfo[led].pin);
         writeDoc(doc, "leds", led, "action", ledInfo[led].action);
         writeDoc(doc, "leds", led, "modeDown", ledInfo[led].modeDown);
@@ -2472,13 +2490,18 @@ std::string setReactiveLEDs()
 
     ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
 
-    for (uint16_t led = 0; led < 10; led++) {
-        ledInfo[led].pin = doc["leds"][led]["pin"];
+    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
+        if (doc["leds"][led].containsKey("pin")) {
+            Pin_t oldPin = ledInfo[led].pin;
+            ledInfo[led].pin = doc["leds"][led]["pin"];
+            cleanAddonGpioMappings(ledInfo[led].pin, oldPin);
+        }
         ledInfo[led].action = doc["leds"][led]["action"];
         ledInfo[led].modeDown = doc["leds"][led]["modeDown"];
         ledInfo[led].modeUp = doc["leds"][led]["modeUp"];
     }
-    Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds_count = 10;
+    Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds_count = REACTIVE_LED_COUNT;
+    markAddonGpioMappings();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
@@ -2794,6 +2817,7 @@ std::string setAddonOptions()
         docToValue(absoluteAnalogOptions.entries[index].y, doc, ABSOLUTE_ANALOG_KEYS[index].y);
     }
     absoluteAnalogOptions.entries_count = ABSOLUTE_ANALOG_COUNT;
+    markAddonGpioMappings();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
