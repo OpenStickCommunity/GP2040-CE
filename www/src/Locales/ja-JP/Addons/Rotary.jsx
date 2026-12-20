@@ -19,4 +19,5 @@ export default {
 	'encoder-mode-dpad-x': '十字キー左右',
 	'encoder-mode-dpad-y': '十字キー上下',
 	'encoder-mode-volume': 'ボリューム (キーボード限定)',
+	'encoder-mode-turntable': 'ターンテーブル',
 };

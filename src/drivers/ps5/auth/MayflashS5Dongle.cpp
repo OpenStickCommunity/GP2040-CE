@@ -354,7 +354,7 @@ PS5ProxyResult MayflashS5Dongle::pollProxyGet(uint8_t * buffer, uint16_t & len) 
     switch ( proxy ) {
         case Proxy::Done:
             memcpy(buffer, proxyBuffer, proxyReplyLen);
-            if ( proxyId == PS5_FEATURE_FIRMWARE && proxyReplyLen >= 64 ) {
+            if ( proxyId == PS5_FEATURE_FIRMWARE && proxyReplyLen >= 63 ) {
                 memcpy(&buffer[1], DS_CURRENT_FIRMWARE_0x20, sizeof(DS_CURRENT_FIRMWARE_0x20));
             }
             len = proxyReplyLen;

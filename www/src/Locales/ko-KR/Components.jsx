@@ -18,5 +18,6 @@ export default {
 	},
 	'keyboard-mapper': {
 		'key-header': '키',
+		'send-key-header': '키 전송',
 	},
 };

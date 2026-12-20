@@ -375,10 +375,10 @@ void WiiExtensionInput::setButtonState(bool buttonState, uint16_t buttonMask) {
 
     if (buttonState) {
         if (currentConfig->buttonMap[buttonMask] > GAMEPAD_MASK_A2) {
-            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_UP) == GAMEPAD_MASK_UP) gamepad->state.dpad    |= ((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_UP);
-            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_DOWN) == GAMEPAD_MASK_DOWN) gamepad->state.dpad    |= ((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_DOWN);
-            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_LEFT) == GAMEPAD_MASK_LEFT) gamepad->state.dpad    |= ((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_LEFT);
-            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_RIGHT) == GAMEPAD_MASK_RIGHT) gamepad->state.dpad    |= ((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_RIGHT);
+            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_UP) == GAMEPAD_MASK_UP) gamepad->pressDpad(((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_UP));
+            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_DOWN) == GAMEPAD_MASK_DOWN) gamepad->pressDpad(((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_DOWN));
+            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_LEFT) == GAMEPAD_MASK_LEFT) gamepad->pressDpad(((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_LEFT));
+            if (((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_RIGHT) == GAMEPAD_MASK_RIGHT) gamepad->pressDpad(((currentConfig->buttonMap[buttonMask] >> 16) & GAMEPAD_MASK_RIGHT));
         } else {
             gamepad->state.buttons |= currentConfig->buttonMap[buttonMask];
         }
@@ -467,12 +467,12 @@ void WiiExtensionInput::updateAnalogState() {
                     adjustedValue = bounds(analogValue,minValue,maxValue);
                     break;
                 case WII_ANALOG_TYPE_DPAD_X:
-                    if (analogValue < midValue/2) gamepad->state.dpad |= GAMEPAD_MASK_LEFT;
-                    if (analogValue > midValue+(midValue/2)) gamepad->state.dpad |= GAMEPAD_MASK_RIGHT;
+                    if (analogValue < midValue/2) gamepad->pressDpad(GAMEPAD_MASK_LEFT);
+                    if (analogValue > midValue+(midValue/2)) gamepad->pressDpad(GAMEPAD_MASK_RIGHT);
                     break;
                 case WII_ANALOG_TYPE_DPAD_Y:
-                    if (analogValue < midValue/2) gamepad->state.dpad |= GAMEPAD_MASK_UP;
-                    if (analogValue > midValue+(midValue/2)) gamepad->state.dpad |= GAMEPAD_MASK_DOWN;
+                    if (analogValue < midValue/2) gamepad->pressDpad(GAMEPAD_MASK_UP);
+                    if (analogValue > midValue+(midValue/2)) gamepad->pressDpad(GAMEPAD_MASK_DOWN);
                     break;
                 case WII_ANALOG_TYPE_LEFT_TRIGGER:
                     axisToChange = WII_ANALOG_TYPE_LEFT_TRIGGER;

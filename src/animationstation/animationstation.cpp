@@ -133,8 +133,10 @@ bool AnimationStation::IncreaseProfile() {
     // find next valid index
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
     int32_t nextIndex = options.baseProfileIndex;
+    if ( nextIndex < -1 || nextIndex >= MAX_ANIMATION_PROFILES )
+        nextIndex = -1;
     while ( 1 ) { // find the next LED profile or disable profile
-        if ( nextIndex == MAX_ANIMATION_PROFILES-1 ) { // disable profile
+        if ( nextIndex >= MAX_ANIMATION_PROFILES-1 ) { // disable profile
             SetMode(-1);
             EventManager::getInstance().triggerEvent(new GPLEDEvent(true, false, false, false, false));
             return true;
@@ -156,11 +158,11 @@ bool AnimationStation::DecreaseProfile() {
     // find next valid index
     AnimationOptions & options = Storage::getInstance().getAnimationOptions();
     int32_t prevIndex = options.baseProfileIndex;
-    if ( prevIndex == -1 ) { // Disabled, wraparound to the top
+    if ( prevIndex < 0 || prevIndex > MAX_ANIMATION_PROFILES ) { // Disabled, wraparound to the top
       prevIndex = MAX_ANIMATION_PROFILES;
     }
     while ( 1 ) {
-        if ( prevIndex == 0 ) { // disable profile
+        if ( prevIndex <= 0 ) { // disable profile
             SetMode(-1);
             EventManager::getInstance().triggerEvent(new GPLEDEvent(true, false, false, false, false));
             return true;
@@ -212,6 +214,7 @@ void AnimationStation::UpdateTestMode()
             const AnimationOptions& animOptions = Storage::getInstance().getAnimationOptions();
             SetMaxBrightness(ledOptions.brightnessMaximum);
             SetBrightnessStepValue(animOptions.brightness);
+            InitSettings(); //Restore the saved custom colors
             SetMode(savedProfileIndex);
             break;
         }
@@ -661,6 +664,30 @@ void AnimationStation::SetTestPinState(int PinOrNonButtonIndex, bool IsNonButton
     }
 }
 
+//Set a custom color for the preview without saving it. Core 1 reads customColors, so it must not be resized here
+void AnimationStation::SetTestCustomColor(uint32_t CustomColorIndex, RGB Color)
+{
+    if(CustomColorIndex < customColors.size())
+      customColors[CustomColorIndex] = Color;
+}
+
+//Space for FRAME_MAX lights. Allocated on first use so it only takes memory in the web configurator
+LightCluster* AnimationStation::GetTestLights()
+{
+    if(testLights == nullptr)
+      testLights = new LightCluster[FRAME_MAX]();
+    return testLights;
+}
+
+//Preview the lights in GetTestLights() without saving them
+void AnimationStation::SetTestLights(uint32_t LightCount, LEDFormat Format)
+{
+    testLightCount = LightCount;
+    testFormat = Format;
+    bTestLightsActive = true;
+    setRestartLeds(true);
+}
+
 void AnimationStation::ClearTestMode()
 {
   AnimationOptions & options = Storage::getInstance().getAnimationOptions();
@@ -669,6 +696,12 @@ void AnimationStation::ClearTestMode()
   LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
   SetMaxBrightness(ledOptions.brightnessMaximum);
   SetBrightnessStepValue(options.brightness);
+
+  //Go back to the saved lights
+  if(bTestLightsActive) {
+    bTestLightsActive = false;
+    setRestartLeds(true);
+  }
 }
 
 RGB AnimationStation::GetColorForIndex(uint32_t ColorIndex) {
@@ -678,7 +711,7 @@ RGB AnimationStation::GetColorForIndex(uint32_t ColorIndex) {
 
     //must be custom color
     ColorIndex -= colors.size();
-    if(ColorIndex > customColors.size())
+    if(ColorIndex >= customColors.size())
     {
       //error, no such color
       return colors[0];
@@ -705,6 +738,11 @@ uint8_t* AnimationStation::ButtonColorSlot(AnimationProfile& Profile, LightInput
 RGB AnimationStation::StaticGetNonPressedColorForLight(Lights* AllLights, uint32_t LightIndex) {
   AnimationStation & AnimStation = AnimationStation::getInstance();
   AnimationOptions & options = Storage::getInstance().getAnimationOptions();
+
+  // LEDs off (profile -1): no profile to read colours from
+  if (options.baseProfileIndex < 0)
+    return ColorBlack;
+
   int colIndex = 0;
   Light* thisLight = &(AllLights->AllLights[LightIndex]);
   if(thisLight->Type == LightType::LightType_ActionButton || thisLight->Type == LightType::LightType_Turbo)
@@ -727,7 +765,8 @@ RGB AnimationStation::StaticGetNonPressedColorForLight(Lights* AllLights, uint32
     else
     {
       //case light or player led
-      colIndex = options.profiles[options.baseProfileIndex].nonButtonStaticColors.bytes[thisLight->NonButtonIndex];
+      const AnimationProfile& profile = options.profiles[options.baseProfileIndex];
+      colIndex = ((uint32_t)thisLight->NonButtonIndex < profile.nonButtonStaticColors.size) ? profile.nonButtonStaticColors.bytes[thisLight->NonButtonIndex] : 0;
     }
   }
 

@@ -34,15 +34,28 @@ void NeoPico::PutPixel(uint32_t pixelData) {
   }
 }
 
-void NeoPico::Setup(int ledPin, int inNumPixels, LEDFormat inFormat, PIO inPio, int inState){
+void NeoPico::Setup(int inLedPin, int inNumPixels, LEDFormat inFormat, PIO inPio, int inState){
+  ledPin = inLedPin;
   format = inFormat;
   pio = inPio;
   numPixels = inNumPixels <= FRAME_MAX ? inNumPixels : FRAME_MAX;
   stateMachine = inState;
-  uint offset = pio_add_program(pio, &ws2812_program);
+  programOffset = pio_add_program(pio, &ws2812_program);
   bool rgbw = (format == LED_FORMAT_GRBW) || (format == LED_FORMAT_RGBW);
-  ws2812_program_init(pio, stateMachine, offset, ledPin, 800000, rgbw);
+  ws2812_program_init(pio, stateMachine, programOffset, ledPin, 800000, rgbw);
   this->Clear();
+}
+
+void NeoPico::ChangeFormat(LEDFormat inFormat) {
+  if (inFormat == format)
+    return;
+  format = inFormat;
+
+  // RGBW LEDs take 32 bits each instead of 24, so let the last LED go out and set the state machine up again
+  while (!pio_sm_is_tx_fifo_empty(pio, stateMachine)) tight_loop_contents();
+  busy_wait_us(50);
+  bool rgbw = (format == LED_FORMAT_GRBW) || (format == LED_FORMAT_RGBW);
+  ws2812_program_init(pio, stateMachine, programOffset, ledPin, 800000, rgbw);
 }
 
 void NeoPico::Clear() {
