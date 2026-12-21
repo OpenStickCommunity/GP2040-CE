@@ -86,6 +86,7 @@ private:
     void transferLost();
     void buildKeyBlock();
     void spliceSignedReport(const uint8_t * report);
+    void s5PortEvent(uint8_t rhport, uint8_t hub_addr, uint8_t hub_port, uint8_t event_id);
 
     State state = State::UnlockRequest;
     bool probeFailed = false;
@@ -118,6 +119,11 @@ private:
     uint8_t keyBlock[48];
     uint8_t signedReport[PS5_ENDPOINT_SIZE];
     bool reportSigned = false;
+
+    // Hub support for RESET
+    uint8_t resetRhport  = BOARD_TUH_RHPORT;
+    uint8_t resetHubAddr = 0;   // 0 = on the root port
+    uint8_t resetHubPort = 0;
 };
 
 #endif // _PS5_MAYFLASHS5_DONGLE_H_
