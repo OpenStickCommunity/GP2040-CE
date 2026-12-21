@@ -76,7 +76,6 @@ export default {
 	'idle-input-text': '初始电压',
 	'activation-input-text': '激活电压',
 	'actuation-point-text': '触发点',
-	'unit-mm': 'mm',
 	'unit-raw': '原始值',
 	'rapid-trigger-description':
 		'快速触发根据按键的移动方向而不是固定位置来触发和重置按键。除非启用连续快速触发，否则仅在触发点以下生效。',
