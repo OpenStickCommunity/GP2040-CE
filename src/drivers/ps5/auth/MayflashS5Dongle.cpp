@@ -164,6 +164,16 @@ void MayflashS5Dongle::transferLost() {
     }
 }
 
+// Assign reset ports in the case of a hub (rhport is not 0)
+void MayflashS5Dongle::s5PortEvent(uint8_t rhport, uint8_t hub_addr, uint8_t hub_port, uint8_t event_id) {
+    hcd_event_t event = {};
+    event.rhport = rhport;
+    event.event_id = event_id;
+    event.connection.hub_addr = hub_addr;
+    event.connection.hub_port = hub_port;
+    hcd_event_handler(&event, false);
+}
+
 void MayflashS5Dongle::process() {
     if ( probeFailed ) {
         return;
@@ -174,16 +184,33 @@ void MayflashS5Dongle::process() {
     switch ( state ) {
         case State::ResetWait:
             if ( now >= stateDueUs ) {
-                hcd_event_device_remove(BOARD_TUH_RHPORT, false);
-                tuh_rhport_reset_bus(BOARD_TUH_RHPORT, true);
+                // Reset only the adapter: its root port when attached directly, its
+                // hub port when behind a hub (a root-port reset would reset the hub
+                // instead, drop everything on it, and may power-cycle the adapter).
+                tuh_bus_info_t bus;
+                if ( tuh_bus_info_get(devAddr, &bus) && bus.hub_addr != 0 ) {
+                    resetRhport  = bus.rhport;
+                    resetHubAddr = bus.hub_addr;
+                    resetHubPort = bus.hub_port;
+                    s5PortEvent(resetRhport, resetHubAddr, resetHubPort, HCD_EVENT_DEVICE_REMOVE);
+                } else {
+                    resetHubAddr = 0;
+                    hcd_event_device_remove(BOARD_TUH_RHPORT, false);
+                    tuh_rhport_reset_bus(BOARD_TUH_RHPORT, true);
+                }
                 state = State::ResetAssert;
                 stateDueUs = now + S5_RESET_HOLD_US;
             }
             return;
         case State::ResetAssert:
             if ( now >= stateDueUs ) {
-                tuh_rhport_reset_bus(BOARD_TUH_RHPORT, false);
-                hcd_event_device_attach(BOARD_TUH_RHPORT, false);
+                if ( resetHubAddr != 0 ) {
+                    // Enumeration of this hub port starts with a hub port reset.
+                    s5PortEvent(resetRhport, resetHubAddr, resetHubPort, HCD_EVENT_DEVICE_ATTACH);
+                } else {
+                    tuh_rhport_reset_bus(BOARD_TUH_RHPORT, false);
+                    hcd_event_device_attach(BOARD_TUH_RHPORT, false);
+                }
                 state = State::AwaitRemount;
                 stateDueUs = now + S5_REMOUNT_TIMEOUT_US;
             }
