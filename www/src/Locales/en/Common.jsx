@@ -6,6 +6,7 @@ export default {
 	'button-verify-save-label': 'Verify & Save',
 	'saved-success-message': 'Saved! Please Restart Your Device',
 	'saved-error-message': 'Unable to Save',
+	'saved-invalid-message': 'Unable to Save, Some Settings Are Not Valid',
 	'switch-enabled': 'Enabled',
 	'status-enabled': 'Enabled',
 	'status-disabled': 'Disabled',

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect } from 'react';
 import {
 	Badge,
 	Button,
@@ -19,8 +19,10 @@ import { Trans, useTranslation } from 'react-i18next';
 import omit from 'lodash/omit';
 
 import { AppContext } from '../Contexts/AppContext';
+import FormikHeaderSave from '../Components/FormikHeaderSave';
 import Section from '../Components/Section';
 import WebApi from '../Services/WebApi';
+import useSaveStore from '../Store/useSaveStore';
 import {
 	getButtonLabels,
 	BUTTONS,
@@ -86,16 +88,16 @@ const defaultValues = {
 const ONE_FRAME_US = 16666;
 
 const FormContext = () => {
-	const { setValues } = useFormikContext();
+	const { resetForm } = useFormikContext();
 	const { setLoading } = useContext(AppContext);
 
 	useEffect(() => {
 		async function fetchData() {
 			const options = await WebApi.getMacroAddonOptions(setLoading);
-			setValues(options);
+			resetForm({ values: options });
 		}
 		fetchData();
-	}, [setValues]);
+	}, [resetForm]);
 
 	return null;
 };
@@ -505,15 +507,11 @@ export default function MacrosPage() {
 		'settings',
 	);
 	const { buttonLabels, usedPins } = useContext(AppContext);
-	const [saveMessage, setSaveMessage] = useState('');
+	const reportSave = useSaveStore((state) => state.reportSave);
 
 	const saveSettings = async (values) => {
 		const success = await WebApi.setMacroAddonOptions(values);
-		setSaveMessage(
-			success
-				? t('Common:saved-success-message')
-				: t('Common:saved-error-message'),
-		);
+		reportSave(success ? 'saved' : 'failed');
 	};
 
 	const onSuccess = async (values) => await saveSettings(values);
@@ -699,17 +697,6 @@ export default function MacrosPage() {
 														/>
 													</Col>
 												</Row>
-												<hr className="mt-3" />
-												<Row>
-													<Col sm={10}>
-														<Button type="submit">
-															{t('Common:button-save-label')}
-														</Button>
-														{saveMessage ? (
-															<span className="alert">{saveMessage}</span>
-														) : null}
-													</Col>
-												</Row>
 											</Section>
 										</Tab.Pane>
 										{values.macroList.map((macro, i) => (
@@ -740,13 +727,6 @@ export default function MacrosPage() {
 														buttonNames={buttonNames}
 														macroList={values.macroList}
 													/>
-													<hr className="mt-3" />
-													<Button type="submit">
-														{t('Common:button-save-label')}
-													</Button>
-													{saveMessage ? (
-														<span className="alert">{saveMessage}</span>
-													) : null}
 												</Section>
 											</Tab.Pane>
 										))}
@@ -755,6 +735,7 @@ export default function MacrosPage() {
 							</Row>
 						</Tab.Container>
 						<FormContext />
+						<FormikHeaderSave />
 					</Form>
 				</div>
 			)}

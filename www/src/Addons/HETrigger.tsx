@@ -1,12 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import {
-	Alert,
-	Button,
-	Form,
-	FormCheck,
-	InputGroup,
-	Row,
-} from 'react-bootstrap';
+import { Button, Form, FormCheck, InputGroup, Row } from 'react-bootstrap';
 
 import { FormikErrors } from 'formik';
 
@@ -26,6 +19,7 @@ import useHETriggerStore, {
 	Trigger,
 } from '../Store/useHETriggerStore';
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
+import { isSameSetting, useAddonSave } from '../Hooks/useHeaderSave';
 
 import { AppContext } from '../Contexts/AppContext';
 import Section from '../Components/Section';
@@ -156,10 +150,8 @@ const TriggerActionsForm = ({
 	handleCheckbox,
 }: TriggerActionsFormTypes) => {
 	const setHETrigger = useHETriggerStore((state) => state.setHETrigger);
-	const saveHETriggers = useHETriggerStore((state) => state.saveHETriggers);
 
 	const { buttonLabels } = useContext(AppContext);
-	const [saveMessage, setSaveMessage] = useState('');
 	const [showModal, setShowModal] = useState(false);
 	const [calibrationTarget, setCalibrationTarget] = useState(0);
 	const [calibrateAllLoop, setCalibrateAllLoop] = useState(false);
@@ -183,17 +175,6 @@ const TriggerActionsForm = ({
 		triggers.filter(
 			(e, i) => e.action !== -10 && isTriggerScanned(i, muxChannels, values),
 		).length > 0;
-
-	const handleSave = async (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		try {
-			await saveHETriggers(travelMm);
-			setSaveMessage(t('Common:saved-success-message'));
-		} catch (error) {
-			setSaveMessage(t('Common:saved-error-message'));
-		}
-	};
 
 	return (
 		<div>
@@ -340,12 +321,6 @@ const TriggerActionsForm = ({
 					travelMm={travelMm}
 				/>
 			</div>
-			<div className="mt-2">
-				<Button type="button" onClick={handleSave} className="my-2">
-					{t('HETrigger:save-button')}
-				</Button>
-				{saveMessage && <Alert variant="secondary">{saveMessage}</Alert>}
-			</div>
 		</div>
 	);
 };
@@ -411,8 +386,18 @@ const HETrigger = ({
 	handleCheckbox,
 	setFieldValue,
 }: AddonPropTypes) => {
-	const { fetchHETriggers, triggers } = useHETriggerStore();
+	const { fetchHETriggers, saveHETriggers, triggers, savedTriggers } =
+		useHETriggerStore();
 	const { t } = useTranslation();
+
+	useAddonSave(
+		'heTriggers',
+		!isSameSetting(triggers, savedTriggers),
+		async () => {
+			await saveHETriggers(Number(values.heTriggerSwitchTravel) || 0);
+			return true;
+		},
+	);
 
 	const CHANNEL_SELECT = {
 		1: t('HETrigger:direct-no-mux'),

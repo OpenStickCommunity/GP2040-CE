@@ -1,6 +1,5 @@
 export default {
 	'header-text': '响应式 LED',
-	'button-save': '保存 LED 设置',
 	'led-pin-label': 'LED GPIO 引脚',
 	'led-action-label': '触发动作',
 	'led-mode-up-label': '默认模式',

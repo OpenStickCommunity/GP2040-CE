@@ -11,6 +11,7 @@ import useProfilesStore from '../Store/useProfilesStore';
 import { AppContext } from '../Contexts/AppContext';
 
 import ContextualHelpOverlay from '../Components/ContextualHelpOverlay';
+import FormikHeaderSave from '../Components/FormikHeaderSave';
 import KeyboardMapper from '../Components/KeyboardMapper';
 import Switch2ProController from '../Icons/Switch2ProController';
 import JoyCon2Controller from '../Icons/JoyCon2Controller';
@@ -48,6 +49,8 @@ import {
 	useBootModeStoreActions,
 } from '../Store/useBootModesStore';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
+import { isSameSetting } from '../Hooks/useHeaderSave';
+import useSaveStore from '../Store/useSaveStore';
 
 const SHA256 = (ascii) => {
 	function rightRotate(value, amount) {
@@ -1083,25 +1086,31 @@ const schema = yup.object().shape({
 	usbProductID: yup.string().label('USB Product ID').validateUSBHexID(),
 });
 
-const FormContext = ({ setButtonLabels, setKeyMappings }) => {
-	const { values, setValues } = useFormikContext();
+const FormContext = ({
+	setButtonLabels,
+	setKeyMappings,
+	setSavedKeyMappings,
+}) => {
+	const { values, setValues, resetForm } = useFormikContext();
 	const { setLoading } = useContext(AppContext);
 
 	useEffect(() => {
 		async function fetchData() {
 			const options = await WebApi.getGamepadOptions(setLoading);
-			setValues(options);
+			resetForm({ values: options });
 			setButtonLabels({
 				swapTpShareLabels:
 					options.switchTpShareForDs4 === 1 && options.inputMode === 4,
 			});
-			setKeyMappings([
+			const keyMappings = [
 				await WebApi.getKeyMappings(setLoading),
 				...(await WebApi.getProfileKeyMappings()),
-			]);
+			];
+			setKeyMappings(keyMappings);
+			setSavedKeyMappings(keyMappings);
 		}
 		fetchData();
-	}, [setKeyMappings, setValues]);
+	}, [setKeyMappings, setSavedKeyMappings, resetForm]);
 
 	useEffect(() => {
 		if (!!values.dpadMode) values.dpadMode = parseInt(values.dpadMode);
@@ -1201,11 +1210,13 @@ export default function SettingsPage() {
 		fetchBootModeOptions();
 	}, []);
 
-	const [saveMessage, setSaveMessage] = useState('');
+	const reportSave = useSaveStore((state) => state.reportSave);
 	const [activeColorPart, setActiveColorPart] = useState(null);
 	const [warning, setWarning] = useState({ show: false, acceptText: '' });
 	const [validated, setValidated] = useState(false);
 	const [keyMappings, setKeyMappings] = useState([baseButtonMappings]);
+	// Last loaded or saved key mappings, for spotting unsaved edits
+	const [savedKeyMappings, setSavedKeyMappings] = useState(keyMappings);
 	const [keyboardProfile, setKeyboardProfile] = useState(0);
 
 	const [message, setMessage] = useState(null);
@@ -2765,19 +2776,17 @@ export default function SettingsPage() {
 
 	const saveSettings = async (values) => {
 		const success = await WebApi.setGamepadOptions(values);
-		setSaveMessage(
-			success
-				? t('Common:saved-success-message')
-				: t('Common:saved-error-message'),
-		);
+		reportSave(success ? 'saved' : 'failed');
+		return success;
 	};
 
-	const onSubmit = async (values) => {
-		const isKeyboardMode = values.inputMode === 3;
-		const showsKeyboardInterface =
-			INPUT_MODES.find((o) => o.value == values.inputMode)?.keyboardInterface &&
-			Boolean(values.keyboardInterfaceEnabled);
+	// Only these modes use the key mappings
+	const savesKeyMappings = (values) =>
+		values.inputMode == 3 ||
+		(INPUT_MODES.find((o) => o.value == values.inputMode)?.keyboardInterface &&
+			Boolean(values.keyboardInterfaceEnabled));
 
+	const onSubmit = async (values) => {
 		const data = {
 			...values,
 			usbProductID: hexToInt(values.usbProductID || '0000'),
@@ -2787,13 +2796,15 @@ export default function SettingsPage() {
 		if (values.forcedSetupMode > 1) {
 			setWarning({ show: true, acceptText: '' });
 		} else {
-			if (isKeyboardMode || showsKeyboardInterface) {
+			const sendsKeyMappings = savesKeyMappings(values);
+			if (sendsKeyMappings) {
 				const [baseMappings, ...profileMappings] = keyMappings;
 				await WebApi.setKeyMappings(baseMappings);
 				if (profileMappings.length)
 					await WebApi.setProfileKeyMappings(profileMappings);
 			}
-			await saveSettings(data);
+			const success = await saveSettings(data);
+			if (success && sendsKeyMappings) setSavedKeyMappings(keyMappings);
 		}
 	};
 
@@ -2951,12 +2962,6 @@ export default function SettingsPage() {
 															translatedInputModeAuthentications,
 														)}
 													</Form.Group>
-													<Button type="submit">
-														{t('Common:button-save-label')}
-													</Button>
-													{saveMessage ? (
-														<span className="alert">{saveMessage}</span>
-													) : null}
 												</Section>
 											</Tab.Pane>
 											<Tab.Pane eventKey="gamepad">
@@ -3170,12 +3175,6 @@ export default function SettingsPage() {
 															/>
 														</Col>
 													</Form.Group>
-													<Button type="submit">
-														{t('Common:button-save-label')}
-													</Button>
-													{saveMessage ? (
-														<span className="alert">{saveMessage}</span>
-													) : null}
 												</Section>
 											</Tab.Pane>
 											<Tab.Pane eventKey="bootmode">
@@ -3250,14 +3249,8 @@ export default function SettingsPage() {
 																	</Form.Group>
 																))}
 															</Row>
-															<Button type="submit">
-																{t('Common:button-save-label')}
-															</Button>
 														</div>
 													)}
-													{saveMessage ? (
-														<span className="alert">{saveMessage}</span>
-													) : null}
 												</Section>
 											</Tab.Pane>
 											<Tab.Pane eventKey="hotkey">
@@ -3481,12 +3474,6 @@ export default function SettingsPage() {
 															);
 														}}
 													/>
-													<Button type="submit">
-														{t('Common:button-save-label')}
-													</Button>
-													{saveMessage ? (
-														<span className="alert">{saveMessage}</span>
-													) : null}
 												</Section>
 											</Tab.Pane>
 										</Tab.Content>
@@ -3496,6 +3483,13 @@ export default function SettingsPage() {
 							<FormContext
 								setButtonLabels={setButtonLabels}
 								setKeyMappings={setKeyMappings}
+								setSavedKeyMappings={setSavedKeyMappings}
+							/>
+							<FormikHeaderSave
+								dirty={
+									savesKeyMappings(values) &&
+									!isSameSetting(keyMappings, savedKeyMappings)
+								}
 							/>
 						</Form>
 						<Modal size="lg" show={warning.show} onHide={handleWarningClose}>

@@ -52,7 +52,7 @@ export default {
 	'quick-calibration-instructions':
 		'打开前请松开所有按键。将每个按键按到底再松开；记录到完整行程后按键会变为绿色。' +
 		'完成后点击“完成”。只有绿色按键会被更新，触发点保持相同的行程比例。' +
-		'之后请记得点击“保存扳机数值”。',
+		'之后请记得点击“保存”。',
 	'quick-raw-label': '原始值',
 	'quick-min-label': '最小值',
 	'quick-max-label': '最大值',
@@ -69,7 +69,6 @@ export default {
 	'finish-calibration-text': '完成校准',
 	'calibrate-idle-button': '校准初始状态',
 	'calibrate-pressed-button': '校准满按状态',
-	'save-button': '保存扳机数值',
 	'manual-text': '手动调节',
 	'restart-text': '重新开始',
 	'pressed-text': '已触发！',

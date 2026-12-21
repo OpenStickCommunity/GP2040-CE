@@ -1,10 +1,11 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useContext, useEffect } from 'react';
 
 import { AppContext } from '../Contexts/AppContext';
 import useExpansionPinStore from '../Store/useExpansionPinStore';
+import { isSameSetting, useAddonSave } from '../Hooks/useHeaderSave';
 
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, FormCheck, Row } from 'react-bootstrap';
+import { FormCheck, Row } from 'react-bootstrap';
 import * as yup from 'yup';
 import invert from 'lodash/invert';
 import omit from 'lodash/omit';
@@ -66,7 +67,6 @@ const options = Object.entries(BUTTON_ACTIONS)
 	}));
 
 type ExpansionPinsFormTypes = {
-	savePins: () => void;
 	pins: {
 		[key: string]: [
 			{
@@ -93,30 +93,18 @@ type ExpansionPinsFormTypes = {
 };
 
 const ExpansionPinsForm = ({
-	savePins,
 	pins,
 	setPinAction,
 	setPinDirection,
 	expansionType,
 }: ExpansionPinsFormTypes) => {
 	const { buttonLabels } = useContext(AppContext);
-	const [saveMessage, setSaveMessage] = useState('');
 
 	const { buttonLabelType, swapTpShareLabels } = buttonLabels;
 	const CURRENT_BUTTONS = getButtonLabels(buttonLabelType, swapTpShareLabels);
 	const buttonNames = omit(CURRENT_BUTTONS, ['label', 'value']);
 	const { t } = useTranslation('');
 
-	const handleSave = async (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		try {
-			await savePins();
-			setSaveMessage(t('Common:saved-success-message'));
-		} catch (error) {
-			setSaveMessage(t('Common:saved-error-message'));
-		}
-	};
 	return (
 		<div>
 			<div className="pin-grid-PCF8575 gap-3 mt-2">
@@ -176,29 +164,32 @@ const ExpansionPinsForm = ({
 					</div>
 				))}
 			</div>
-			<Button type="button" onClick={handleSave} className="my-4">
-				{t('Common:button-save-label')}
-			</Button>
-			{saveMessage && <Alert variant="secondary">{saveMessage}</Alert>}
 		</div>
 	);
 };
 
 const PCF8575 = ({ values, handleChange, handleCheckbox }: AddonPropTypes) => {
 	const { getAvailablePeripherals } = useContext(AppContext);
-	const { fetchPins, pins, savePins, setPinAction, setPinDirection } =
-		useExpansionPinStore();
+	const {
+		fetchPins,
+		savePins,
+		pins,
+		savedPins,
+		setPinAction,
+		setPinDirection,
+	} = useExpansionPinStore();
 	const { t } = useTranslation();
+
+	useAddonSave('expansionPins', !isSameSetting(pins, savedPins), async () => {
+		await savePins();
+		return true;
+	});
 
 	const expansionType = 'pcf8575';
 
 	useEffect(() => {
 		fetchPins();
 	}, []);
-
-	const saveAll = useCallback(() => {
-		savePins();
-	}, [savePins]);
 
 	return (
 		<Section
@@ -220,7 +211,6 @@ const PCF8575 = ({ values, handleChange, handleCheckbox }: AddonPropTypes) => {
 					<ExpansionPinsForm
 						pins={pins}
 						expansionType={expansionType}
-						savePins={saveAll}
 						setPinAction={setPinAction}
 						setPinDirection={setPinDirection}
 					/>

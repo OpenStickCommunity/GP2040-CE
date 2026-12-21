@@ -31,6 +31,24 @@ nav.navbar {
 	.reset-settings-link {
 		color: #ff0000;
 	}
+
+	> .navbar-save {
+		margin-left: auto;
+		margin-right: 0.5rem;
+	}
+
+	.navbar-save {
+		position: relative;
+
+		.navbar-save-result {
+			position: absolute;
+			top: calc(100% + 0.5rem);
+			right: 0;
+			margin: 0;
+			padding: 0.5rem 0.75rem;
+			white-space: nowrap;
+		}
+	}
 }
 [data-bs-theme="dark"] {
 	nav.navbar {

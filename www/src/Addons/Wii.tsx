@@ -1,7 +1,7 @@
 import { AppContext } from '../Contexts/AppContext';
 import { useContext, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Button, Row, FormCheck, Tab, Tabs, FormLabel } from 'react-bootstrap';
+import { Row, FormCheck, Tab, Tabs, FormLabel } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
 import * as yup from 'yup';
 import invert from 'lodash/invert';
@@ -15,6 +15,7 @@ import { BUTTON_MASKS_OPTIONS, getButtonLabels } from '../Data/Buttons';
 
 import WebApi, { baseWiiControls } from '../Services/WebApi';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
+import { isSameSetting, useAddonSave } from '../Hooks/useHeaderSave';
 
 export const wiiScheme = {
 	WiiExtensionAddonEnabled: yup
@@ -203,6 +204,7 @@ const Wii = ({
 	);
 	const { t } = useTranslation();
 	const [wiiControls, setWiiControls] = useState(baseWiiControls);
+	const [savedWiiControls, setSavedWiiControls] = useState(baseWiiControls);
 	const [selectedControls] = useState(baseWiiControls);
 	const { setLoading, getAvailablePeripherals, getSelectedPeripheral } =
 		useContext(AppContext);
@@ -216,6 +218,7 @@ const Wii = ({
 		async function fetchData() {
 			const wc = await WebApi.getWiiControls(setLoading);
 			setWiiControls(wc);
+			setSavedWiiControls(wc);
 		}
 
 		fetchData();
@@ -236,6 +239,8 @@ const Wii = ({
 	];
 
 	const saveWiiOptions = async () => {
+		// The controls are read from the page, which hides them while it loads
+		if (!document.getElementById('WiiExtensionAddonOptions')) return false;
 		let wiiButtonsMap = Array.from(
 			document.querySelectorAll('#WiiExtensionAddonOptions .wii-buttons'),
 		);
@@ -280,14 +285,16 @@ const Wii = ({
 			return o;
 		}, wiiMap);
 
-		try {
-			let success = await WebApi.setWiiControls(wiiMap);
-
-			if (success) {
-			} else {
-			}
-		} catch (e) {}
+		const success = await WebApi.setWiiControls(wiiMap);
+		if (success) setSavedWiiControls(wiiControls);
+		return success;
 	};
+
+	useAddonSave(
+		'wiiControls',
+		!isSameSetting(wiiControls, savedWiiControls),
+		saveWiiOptions,
+	);
 
 	const getJoystickMode = (searchValue: number) =>
 		WII_JOYSTICK_MODES.find(
@@ -548,13 +555,6 @@ const Wii = ({
 							</Tab>
 						))}
 					</Tabs>
-				</Row>
-				<Row className="mb-3">
-					<div className="col-sm-3 mb-3">
-						<Button type="button" onClick={saveWiiOptions}>
-							{t('WiiAddon:button-save')}
-						</Button>
-					</div>
 				</Row>
 			</div>
 			{getAvailablePeripherals('i2c') ? (

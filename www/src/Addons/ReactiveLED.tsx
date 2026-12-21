@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next';
 import * as yup from 'yup';
 
 import invert from 'lodash/invert';
+import cloneDeep from 'lodash/cloneDeep';
 import omit from 'lodash/omit';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
 import FormControl from '../Components/FormControl';
-import { Button, FormCheck, Row } from 'react-bootstrap';
+import { FormCheck } from 'react-bootstrap';
 
 import WebApi from '../Services/WebApi';
 
@@ -20,6 +21,7 @@ import './ReactiveLED.scss';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
+import { isSameSetting, useAddonSave } from '../Hooks/useHeaderSave';
 
 const NON_SELECTABLE_BUTTON_ACTIONS = [
 	-5, 0, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
@@ -61,6 +63,8 @@ const ReactiveLED = ({
 }: AddonPropTypes) => {
 	const { t } = useTranslation();
 	const [reactiveLEDs, setSelectedLEDs] = useState<any[]>([]);
+	// This is a copy, as changing an LED edits its row in place
+	const [savedLEDs, setSavedLEDs] = useState<typeof reactiveLEDs>([]);
 	const [selectedLEDs] = useState([]);
 	const { setLoading, buttonLabels } = useContext(AppContext);
 	const { boardDefinition } = useBoardDefinition();
@@ -73,6 +77,7 @@ const ReactiveLED = ({
 		async function fetchData() {
 			const ledSettings = await WebApi.getReactiveLEDs(setLoading);
 			setSelectedLEDs(ledSettings.leds);
+			setSavedLEDs(cloneDeep(ledSettings.leds));
 		}
 
 		fetchData();
@@ -89,9 +94,16 @@ const ReactiveLED = ({
 		return [...c];
 	};
 
-	const saveLEDSettings = async () => {
-		await WebApi.setReactiveLEDs({ leds: reactiveLEDs });
-	};
+	useAddonSave(
+		'reactiveLEDs',
+		!isSameSetting(reactiveLEDs, savedLEDs),
+		async () => {
+			const leds = cloneDeep(reactiveLEDs);
+			await WebApi.setReactiveLEDs({ leds });
+			setSavedLEDs(leds);
+			return true;
+		},
+	);
 
 	return (
 		<Section
@@ -216,13 +228,6 @@ const ReactiveLED = ({
 							</div>
 						))}
 				</div>
-				<Row className="mb-3">
-					<div className="col-sm-3 mb-3">
-						<Button type="button" onClick={saveLEDSettings}>
-							{t('ReactiveLED:button-save')}
-						</Button>
-					</div>
-				</Row>
 			</div>
 			<FormCheck
 				label={t('Common:switch-enabled')}

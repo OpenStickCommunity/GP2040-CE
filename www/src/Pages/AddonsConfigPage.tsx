@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { Button, Form } from 'react-bootstrap';
+import { Form } from 'react-bootstrap';
 import {
 	Formik,
 	FormikErrors,
@@ -14,6 +14,10 @@ import get from 'lodash/get';
 import set from 'lodash/set';
 
 import { AppContext } from '../Contexts/AppContext';
+import FormikHeaderSave from '../Components/FormikHeaderSave';
+import { isSameSetting } from '../Hooks/useHeaderSave';
+import useAddonSaveStore from '../Store/useAddonSaveStore';
+import useSaveStore from '../Store/useSaveStore';
 
 import { hexToInt } from '../Services/Utilities';
 
@@ -180,19 +184,32 @@ const ADDONS = [
 	AbsoluteAnalog,
 ];
 
+// Add-ons with their own request, saved in page order. Any others go last.
+const ADDON_SAVE_ORDER = [
+	'wiiControls',
+	'expansionPins',
+	'reactiveLEDs',
+	'heTriggers',
+];
+
+const addonSaveOrder = (key: string) => {
+	const index = ADDON_SAVE_ORDER.indexOf(key);
+	return index < 0 ? ADDON_SAVE_ORDER.length : index;
+};
+
 const FormContext = ({ setStoredData }) => {
-	const { values, setValues } = useFormikContext();
+	const { values, setValues, resetForm } = useFormikContext();
 	const { setLoading } = useContext(AppContext);
 
 	useEffect(() => {
 		async function fetchData() {
 			const data = await WebApi.getAddonsOptions(setLoading);
 
-			setValues(data);
+			resetForm({ values: data });
 			setStoredData(JSON.parse(JSON.stringify(data))); // Do a deep copy to keep the original
 		}
 		fetchData();
-	}, [setValues]);
+	}, [resetForm]);
 
 	useEffect(() => {
 		sanitizeData(values);
@@ -232,8 +249,11 @@ function flattenObject(object) {
 
 export default function AddonsConfigPage() {
 	const { updateUsedPins, updatePeripherals } = useContext(AppContext);
-	const [saveMessage, setSaveMessage] = useState('');
 	const [storedData, setStoredData] = useState({});
+	const reportSave = useSaveStore((state) => state.reportSave);
+	const addonsDirty = useAddonSaveStore((state) =>
+		Object.values(state.addonSaves).some(({ dirty }) => dirty),
+	);
 
 	const { t } = useTranslation();
 
@@ -250,19 +270,38 @@ export default function AddonsConfigPage() {
 		Object.entries(flattened)?.map((entry) => {
 			const [key, oldVal] = entry;
 			const newVal = get(valuesSchema, key);
-			if (newVal !== oldVal) {
+			// Skip values the schema strips, as they can't be sent
+			if (newVal !== undefined && !isSameSetting(newVal, oldVal)) {
 				set(resultObject, key, newVal);
 			}
 		});
 		sanitizeData(resultObject);
-		const success = await WebApi.setAddonsOptions(resultObject);
+		if (
+			Object.keys(resultObject).length > 0 &&
+			!(await WebApi.setAddonsOptions(resultObject))
+		) {
+			reportSave('failed');
+			return;
+		}
 		setStoredData(JSON.parse(JSON.stringify(values))); // Update to reflect saved data
-		setSaveMessage(
-			success
-				? t('Common:saved-success-message')
-				: t('Common:saved-error-message'),
-		);
-		if (success) updateUsedPins();
+		const { addonSaves } = useAddonSaveStore.getState();
+		const orderedSaves = Object.entries(addonSaves)
+			.sort(([a], [b]) => addonSaveOrder(a) - addonSaveOrder(b))
+			.map(([, addonSave]) => addonSave);
+		let success = true;
+		for (const { dirty, save } of orderedSaves) {
+			if (!success) break;
+			if (!dirty) continue;
+			try {
+				success = await save();
+			} catch (error) {
+				console.error(error);
+				success = false;
+			}
+		}
+		reportSave(success ? 'saved' : 'failed');
+		// Loading the pins hides the settings the Wii save reads, so do this last
+		updateUsedPins();
 	};
 
 	return (
@@ -288,14 +327,8 @@ export default function AddonsConfigPage() {
 							setFieldValue={setFieldValue}
 						/>
 					))}
-
-					<div className="mt-3">
-						<Button type="submit" id="save">
-							{t('Common:button-save-label')}
-						</Button>
-						{saveMessage ? <span className="alert">{saveMessage}</span> : null}
-					</div>
 					<FormContext setStoredData={setStoredData} />
+					<FormikHeaderSave dirty={addonsDirty} />
 				</Form>
 			)}
 		</Formik>

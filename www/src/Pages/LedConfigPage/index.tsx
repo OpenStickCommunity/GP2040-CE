@@ -1,7 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import {
 	Alert,
-	Button,
 	Col,
 	Form,
 	FormGroup,
@@ -30,8 +29,10 @@ import useLedStore, {
 	MAX_NON_BUTTON_LIGHT_COLOR_INDEXES,
 } from '../../Store/useLedStore';
 import useLightsPresetsStore from '../../Store/useLightsPresetsStore';
+import useSaveStore from '../../Store/useSaveStore';
 import Section from '../../Components/Section';
 import FormControl from '../../Components/FormControl';
+import FormikHeaderSave from '../../Components/FormikHeaderSave';
 import FormSelect from '../../Components/FormSelect';
 import InfoCircle from '../../Icons/InfoCircle';
 import { hexToInt, rgbIntToHex } from '../../Services/Utilities';
@@ -326,7 +327,7 @@ export default function LedConfigPage() {
 	const loading = useLedStore((state) => state.loading);
 	const initialized = useLedStore((state) => state.initialized);
 	const [layouteMode, setLayouteMode] = useState(false);
-	const [saveMessage, setSaveMessage] = useState('');
+	const reportSave = useSaveStore((state) => state.reportSave);
 
 	const onSuccess = async ({
 		ledOptions,
@@ -341,14 +342,10 @@ export default function LedConfigPage() {
 			await saveAnimationOptions(AnimationOptions);
 			await saveLightOptions(Lights);
 			const success = await saveLedOptions(ledOptions);
-			setSaveMessage(
-				success
-					? t('Common:saved-success-message')
-					: t('Common:saved-error-message'),
-			);
+			reportSave(success ? 'saved' : 'failed');
 		} catch (error) {
 			console.error(error);
-			setSaveMessage(t('Common:saved-error-message'));
+			reportSave('failed');
 		}
 	};
 
@@ -1244,16 +1241,8 @@ export default function LedConfigPage() {
 							)}
 						/>
 					</Section>
-					{/* The browser can refuse to submit, so clear the message on the click */}
-					<Button
-						className="mb-3"
-						type="submit"
-						onClick={() => setSaveMessage('')}
-					>
-						{t('Common:button-save-label')}
-					</Button>
-					{saveMessage && <Alert variant="info">{saveMessage}</Alert>}
 					<PreviewLedChanges selectedProfile={selectedProfile} />
+					<FormikHeaderSave />
 				</Form>
 			)}
 		</Formik>

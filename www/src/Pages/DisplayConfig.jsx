@@ -8,12 +8,14 @@ import { NavLink } from 'react-router-dom';
 
 import { AppContext } from '../Contexts/AppContext';
 import FormControl from '../Components/FormControl';
+import FormikHeaderSave from '../Components/FormikHeaderSave';
 import FormSelect from '../Components/FormSelect';
 import Section from '../Components/Section';
 import JsonEditor from '../Components/JsonEditor';
 import WebApi from '../Services/WebApi';
 import { getButtonLabels } from '../Data/Buttons';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
+import useSaveStore from '../Store/useSaveStore';
 import { ButtonLayout, ButtonLayoutRight } from '@proto/enums';
 import {
 	parseLayoutCode,
@@ -340,7 +342,7 @@ export default function DisplayConfigPage() {
 		buttonLabelType,
 		swapTpShareLabels,
 	);
-	const [saveMessage, setSaveMessage] = useState('');
+	const reportSave = useSaveStore((state) => state.reportSave);
 	const [activeTab, setActiveTab] = useRememberedTab(
 		'displayConfigTabs',
 		'defaultHardwareOptions',
@@ -378,11 +380,7 @@ export default function DisplayConfigPage() {
 
 		if (success) await updateUsedPins();
 
-		setSaveMessage(
-			success
-				? t('Common:saved-success-message')
-				: t('Common:saved-error-message'),
-		);
+		reportSave(success ? 'saved' : 'failed');
 	};
 
 	const onChangeCanvas = (base64, form, field) => {
@@ -406,21 +404,21 @@ export default function DisplayConfigPage() {
 			initialValues={values}
 		>
 			{({ handleSubmit, handleChange, values, errors, setFieldValue }) => (
-				<Section title={t('DisplayConfig:header-text')}>
-					{getAvailablePeripherals('i2c') ? (
-						<div>
-							<p>{t('DisplayConfig:sub-header-text')}</p>
-							<ul>
-								<Trans ns="DisplayConfig" i18nKey="list-text">
-									<li>Monochrome display with 128x64 resolution</li>
-									<li>
-										Uses I2C with a SSD1306, SH1106, SH1107 or other compatible
-										display IC
-									</li>
-									<li>Supports 3.3v operation</li>
-								</Trans>
-							</ul>
-							<Form noValidate onSubmit={handleSubmit}>
+				<Form noValidate onSubmit={handleSubmit}>
+					<Section title={t('DisplayConfig:header-text')}>
+						{getAvailablePeripherals('i2c') ? (
+							<div>
+								<p>{t('DisplayConfig:sub-header-text')}</p>
+								<ul>
+									<Trans ns="DisplayConfig" i18nKey="list-text">
+										<li>Monochrome display with 128x64 resolution</li>
+										<li>
+											Uses I2C with a SSD1306, SH1106, SH1107 or other
+											compatible display IC
+										</li>
+										<li>Supports 3.3v operation</li>
+									</Trans>
+								</ul>
 								<Tabs
 									activeKey={activeTab}
 									onSelect={setActiveTab}
@@ -1058,29 +1056,24 @@ export default function DisplayConfigPage() {
 										</Row>
 									</Tab>
 								</Tabs>
-								<div className="mt-3">
-									<Button type="submit">{t('Common:button-save-label')}</Button>
-									{saveMessage ? (
-										<span className="alert">{saveMessage}</span>
-									) : null}
-								</div>
 								<FormContext />
-							</Form>
-						</div>
-					) : (
-						<FormLabel>
-							<Trans
-								ns="PeripheralMapping"
-								i18nKey="peripheral-toggle-unavailable"
-								values={{ name: 'I2C' }}
-							>
-								<NavLink exact="true" to="/peripheral-mapping">
-									{t('PeripheralMapping:header-text')}
-								</NavLink>
-							</Trans>
-						</FormLabel>
-					)}
-				</Section>
+							</div>
+						) : (
+							<FormLabel>
+								<Trans
+									ns="PeripheralMapping"
+									i18nKey="peripheral-toggle-unavailable"
+									values={{ name: 'I2C' }}
+								>
+									<NavLink exact="true" to="/peripheral-mapping">
+										{t('PeripheralMapping:header-text')}
+									</NavLink>
+								</Trans>
+							</FormLabel>
+						)}
+					</Section>
+					{getAvailablePeripherals('i2c') && <FormikHeaderSave />}
+				</Form>
 			)}
 		</Formik>
 	);
