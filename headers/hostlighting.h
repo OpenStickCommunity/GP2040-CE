@@ -143,9 +143,11 @@ private:
 	// Addressable LED limit (Summary +2..3), the render pipeline's frame
 	// (FRAME_MAX). Every frame buffer here is sized from it.
 	static constexpr uint16_t LED_LIMIT = 100;
+	static constexpr uint16_t LED_BITS_SIZE = (LED_LIMIT + 31) / 32; // a bit per LED
 	// The reactive LEDs the config saves (ReactiveLEDOptions.leds max_count).
 	// Every reactive LED array here is sized from it.
 	static constexpr uint16_t REACTIVE_LED_LIMIT = sizeof(ReactiveLEDOptions::leds) / sizeof(ReactiveLEDInfo);
+	static constexpr uint16_t REACTIVE_LED_BITS_SIZE = (REACTIVE_LED_LIMIT + 31) / 32;
 	// MAX_ANIMATION_PROFILES, the profiles with speeds the token follows
 	static constexpr uint8_t ANIMATION_PROFILES = 4;
 
@@ -287,23 +289,23 @@ private:
 	const ReactiveLEDInfo* reactiveLEDInfo = nullptr;
 	uint8_t reactiveLEDs[REACTIVE_LED_LIMIT] = {};
 	uint16_t reactiveLEDCount = 0;
-	uint32_t reactiveLEDSharedBits[(REACTIVE_LED_LIMIT + 31) / 32] = {};
+	uint32_t reactiveLEDSharedBits[REACTIVE_LED_BITS_SIZE] = {};
 
 	// Stored pixels are 0xWWRRGGBB. The staged frame is core 0 only. Reactive
 	// LED levels are by ReactiveLEDOptions index.
 	uint32_t stagedPixels[LED_LIMIT] = {};
-	uint32_t stagedBits[(LED_LIMIT + 31) / 32] = {};
+	uint32_t stagedBits[LED_BITS_SIZE] = {};
 	uint8_t stagedLevels[REACTIVE_LED_LIMIT] = {};
-	uint32_t stagedLevelBits[(REACTIVE_LED_LIMIT + 31) / 32] = {};
+	uint32_t stagedLevelBits[REACTIVE_LED_BITS_SIZE] = {};
 
 	// Live frame for core 1, under a sequence lock. Core 0 makes liveSeq odd,
-	// writes, makes it even; core 1 retries its copy until it reads the same
-	// even value before and after.
+	// writes, then makes it even. Core 1 waits for an even value and retries
+	// its copy until it reads the same value after it.
 	volatile uint32_t liveSeq = 0;
 	uint32_t livePixels[LED_LIMIT] = {};
-	uint32_t liveBits[(LED_LIMIT + 31) / 32] = {};
+	uint32_t liveBits[LED_BITS_SIZE] = {};
 	uint8_t liveLevels[REACTIVE_LED_LIMIT] = {};
-	uint32_t liveLevelBits[(REACTIVE_LED_LIMIT + 31) / 32] = {};
+	uint32_t liveLevelBits[REACTIVE_LED_BITS_SIZE] = {};
 	volatile bool liveActive = false;
 	volatile uint8_t takeoverMode = TAKEOVER_WHOLE_FRAME;
 	volatile bool applyBrightness = true;
@@ -348,7 +350,7 @@ private:
 	uint8_t scale[256] = {};
 	uint32_t scaleBits = 0xFFFFFFFF;
 	uint32_t converted[LED_LIMIT] = {};
-	uint32_t convertedBits[(LED_LIMIT + 31) / 32] = {};
+	uint32_t convertedBits[LED_BITS_SIZE] = {};
 	uint32_t convertedSeq = 0xFFFFFFFF;
 	int convertedFormat = -1;
 
@@ -373,14 +375,13 @@ private:
 	uint8_t queueCount = 0;
 
 	// Page 1 fields that change outside the request path (profile, player,
-	// animation, brightness steps, the unsaved and idle flags, the D-pad mode)
-	// and the token, as page 1 last showed them
+	// animation, brightness steps, the idle flag, the D-pad mode) and the
+	// token, as page 1 last showed them
 	uint8_t seenProfile = 0;
 	uint8_t seenPlayer = 0;
 	uint16_t seenAnimation = 0;
 	uint8_t seenBrightness = 0;
 	uint8_t seenSaved = 0;
-	bool seenUnsaved = false;
 	bool seenIdle = false;
 	uint8_t seenDpadMode = 0;
 	uint32_t seenToken = 0;
