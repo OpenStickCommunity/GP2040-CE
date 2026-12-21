@@ -71,5 +71,6 @@ export const PERIPHERAL_DEVICES = [
 		blocks: USB_BLOCKS,
 		pinTable: false,
 		options: {},
+		checkboxes: { disablePulldowns: 'usb-disable-pulldowns' },
 	},
 ];

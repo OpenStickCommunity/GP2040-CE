@@ -188,6 +188,7 @@ message PeripheralOptions
         optional int32 dp = 2;
         optional int32 enable5v = 3;
         optional uint32 order = 4;
+        optional bool disablePulldowns = 5;
     }
 
     optional I2COptions blockI2C0 = 1;
