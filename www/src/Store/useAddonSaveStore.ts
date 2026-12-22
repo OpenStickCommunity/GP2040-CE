@@ -3,6 +3,7 @@ import omit from 'lodash/omit';
 
 // An add-on saved by its own request, after the add-on options
 export type AddonSave = {
+	label: string;
 	dirty: boolean;
 	// Resolves false, or rejects, if the save failed
 	save: () => Promise<boolean>;

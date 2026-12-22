@@ -392,6 +392,7 @@ const HETrigger = ({
 
 	useAddonSave(
 		'heTriggers',
+		t('HETrigger:header-text'),
 		!isSameSetting(triggers, savedTriggers),
 		async () => {
 			await saveHETriggers(Number(values.heTriggerSwitchTravel) || 0);

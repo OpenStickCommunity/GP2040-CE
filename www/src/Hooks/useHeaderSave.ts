@@ -47,6 +47,8 @@ export const useHeaderSave = (
 // Saves an add-on that has its own request with the Add-ons page
 export const useAddonSave = (
 	key: string,
+	// Shown if this save fails
+	label: string,
 	dirty: boolean,
 	save: () => Promise<boolean>,
 ) => {
@@ -59,8 +61,8 @@ export const useAddonSave = (
 	});
 
 	useEffect(() => {
-		setAddonSave(key, { dirty, save: () => saveRef.current() });
-	}, [key, dirty]);
+		setAddonSave(key, { label, dirty, save: () => saveRef.current() });
+	}, [key, label, dirty]);
 
 	useEffect(() => () => removeAddonSave(key), [key]);
 };

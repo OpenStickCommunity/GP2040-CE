@@ -180,10 +180,15 @@ const PCF8575 = ({ values, handleChange, handleCheckbox }: AddonPropTypes) => {
 	} = useExpansionPinStore();
 	const { t } = useTranslation();
 
-	useAddonSave('expansionPins', !isSameSetting(pins, savedPins), async () => {
-		await savePins();
-		return true;
-	});
+	useAddonSave(
+		'expansionPins',
+		t('PCF8575:header-text'),
+		!isSameSetting(pins, savedPins),
+		async () => {
+			await savePins();
+			return true;
+		},
+	);
 
 	const expansionType = 'pcf8575';
 

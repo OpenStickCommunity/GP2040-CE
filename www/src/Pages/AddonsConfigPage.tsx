@@ -288,18 +288,21 @@ export default function AddonsConfigPage() {
 		const orderedSaves = Object.entries(addonSaves)
 			.sort(([a], [b]) => addonSaveOrder(a) - addonSaveOrder(b))
 			.map(([, addonSave]) => addonSave);
-		let success = true;
-		for (const { dirty, save } of orderedSaves) {
-			if (!success) break;
+		const failedParts: string[] = [];
+		for (const { label, dirty, save } of orderedSaves) {
 			if (!dirty) continue;
+			let saved = false;
 			try {
-				success = await save();
+				saved = await save();
 			} catch (error) {
 				console.error(error);
-				success = false;
+			}
+			if (!saved) {
+				failedParts.push(label);
+				break;
 			}
 		}
-		reportSave(success ? 'saved' : 'failed');
+		reportSave(failedParts.length > 0 ? 'failed' : 'saved', failedParts);
 		// Loading the pins hides the settings the Wii save reads, so do this last
 		updateUsedPins();
 	};
@@ -328,7 +331,7 @@ export default function AddonsConfigPage() {
 						/>
 					))}
 					<FormContext setStoredData={setStoredData} />
-					<FormikHeaderSave dirty={addonsDirty} />
+					<FormikHeaderSave schema={schema} dirty={addonsDirty} />
 				</Form>
 			)}
 		</Formik>

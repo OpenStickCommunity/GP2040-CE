@@ -9,6 +9,8 @@ type State = {
 	// The save in progress, which can be from a page that has closed
 	runningSave: State['save'];
 	result: SaveResult | null;
+	// The settings to check, or the part that failed to save
+	resultNames: string[];
 	// Counts the results, so a repeated result shows again
 	resultCount: number;
 	// Counts successful saves, so forms can take the saved values as unchanged
@@ -20,7 +22,7 @@ type Actions = {
 	unregister: () => void;
 	setDirty: (dirty: boolean) => void;
 	runSave: () => Promise<void>;
-	reportSave: (result: SaveResult) => void;
+	reportSave: (result: SaveResult, resultNames?: string[]) => void;
 	clearResult: () => void;
 };
 
@@ -29,6 +31,7 @@ const INITIAL_STATE: State = {
 	dirty: false,
 	runningSave: null,
 	result: null,
+	resultNames: [],
 	resultCount: 0,
 	savedCount: 0,
 };
@@ -51,12 +54,13 @@ const useSaveStore = create<State & Actions>()((set, get) => ({
 			set({ runningSave: null });
 		}
 	},
-	reportSave: (result) =>
+	reportSave: (result, resultNames = []) =>
 		set((state) => {
 			// Ignore a result from a page that has closed
 			if (state.runningSave && state.runningSave !== state.save) return state;
 			return {
 				result,
+				resultNames,
 				resultCount: state.resultCount + 1,
 				savedCount:
 					result === 'saved' ? state.savedCount + 1 : state.savedCount,

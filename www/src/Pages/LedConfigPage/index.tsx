@@ -1242,7 +1242,7 @@ export default function LedConfigPage() {
 						/>
 					</Section>
 					<PreviewLedChanges selectedProfile={selectedProfile} />
-					<FormikHeaderSave />
+					<FormikHeaderSave schema={schema} />
 				</Form>
 			)}
 		</Formik>

@@ -338,7 +338,7 @@ export default function PeripheralMappingPage() {
 								))}
 							</Section>
 							<FormContext />
-							<FormikHeaderSave />
+							<FormikHeaderSave schema={schema} />
 						</Form>
 					</div>
 				)

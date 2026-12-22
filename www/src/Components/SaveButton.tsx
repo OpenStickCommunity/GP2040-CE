@@ -2,15 +2,18 @@ import { useEffect } from 'react';
 import { Button } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 
-import useSaveStore from '../Store/useSaveStore';
+import useSaveStore, { SaveResult } from '../Store/useSaveStore';
 
-const RESULTS = {
-	saved: { variant: 'success', labelKey: 'Common:saved-success-message' },
-	failed: { variant: 'danger', labelKey: 'Common:saved-error-message' },
-	invalid: { variant: 'warning', labelKey: 'Common:saved-invalid-message' },
+const VARIANTS = {
+	saved: 'success',
+	failed: 'danger',
+	invalid: 'warning',
 };
 
 const SAVED_MESSAGE_MS = 5000;
+const MAX_NAMED_SETTINGS = 3;
+// React already escapes the names
+const interpolation = { escapeValue: false };
 
 const SaveButton = ({ className = '' }: { className?: string }) => {
 	const { t } = useTranslation('');
@@ -18,6 +21,7 @@ const SaveButton = ({ className = '' }: { className?: string }) => {
 	const dirty = useSaveStore((state) => state.dirty);
 	const saving = useSaveStore((state) => state.runningSave !== null);
 	const result = useSaveStore((state) => state.result);
+	const resultNames = useSaveStore((state) => state.resultNames);
 	const resultCount = useSaveStore((state) => state.resultCount);
 	const runSave = useSaveStore((state) => state.runSave);
 	const clearResult = useSaveStore((state) => state.clearResult);
@@ -28,6 +32,31 @@ const SaveButton = ({ className = '' }: { className?: string }) => {
 		const timeout = setTimeout(clearResult, SAVED_MESSAGE_MS);
 		return () => clearTimeout(timeout);
 	}, [result, resultCount]);
+
+	const message = (result: SaveResult) => {
+		if (result === 'saved') return t('Common:saved-success-message');
+		if (result === 'failed')
+			return resultNames.length
+				? t('Common:saved-error-part-message', {
+						part: resultNames[0],
+						interpolation,
+					})
+				: t('Common:saved-error-message');
+		if (!resultNames.length) return t('Common:saved-invalid-message');
+		const named = resultNames.slice(0, MAX_NAMED_SETTINGS).join(', ');
+		const fields =
+			resultNames.length > MAX_NAMED_SETTINGS
+				? t('Common:saved-invalid-more-settings', {
+						settings: named,
+						count: resultNames.length - MAX_NAMED_SETTINGS,
+						interpolation,
+					})
+				: named;
+		return t('Common:saved-invalid-settings-message', {
+			settings: fields,
+			interpolation,
+		});
+	};
 
 	if (!save) return null;
 
@@ -42,10 +71,10 @@ const SaveButton = ({ className = '' }: { className?: string }) => {
 			</Button>
 			{result && (
 				<div
-					className={`navbar-save-result alert alert-${RESULTS[result].variant}`}
+					className={`navbar-save-result alert alert-${VARIANTS[result]}`}
 					role="status"
 				>
-					{t(RESULTS[result].labelKey)}
+					{message(result)}
 				</div>
 			)}
 		</div>

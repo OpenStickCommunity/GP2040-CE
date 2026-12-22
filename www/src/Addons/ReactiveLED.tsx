@@ -96,6 +96,7 @@ const ReactiveLED = ({
 
 	useAddonSave(
 		'reactiveLEDs',
+		t('ReactiveLED:header-text'),
 		!isSameSetting(reactiveLEDs, savedLEDs),
 		async () => {
 			const leds = cloneDeep(reactiveLEDs);

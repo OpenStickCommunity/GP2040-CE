@@ -46,7 +46,9 @@ nav.navbar {
 			right: 0;
 			margin: 0;
 			padding: 0.5rem 0.75rem;
-			white-space: nowrap;
+			// Wrap long messages to keep them on screen
+			width: max-content;
+			max-width: min(24rem, calc(100vw - 6rem));
 		}
 	}
 }

@@ -735,7 +735,7 @@ export default function MacrosPage() {
 							</Row>
 						</Tab.Container>
 						<FormContext />
-						<FormikHeaderSave />
+						<FormikHeaderSave schema={schema} />
 					</Form>
 				</div>
 			)}

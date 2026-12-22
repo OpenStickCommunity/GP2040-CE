@@ -3491,6 +3491,7 @@ export default function SettingsPage() {
 								setSavedKeyMappings={setSavedKeyMappings}
 							/>
 							<FormikHeaderSave
+								schema={schema}
 								dirty={
 									savesKeyMappings(values) &&
 									!isSameSetting(keyMappings, savedKeyMappings)

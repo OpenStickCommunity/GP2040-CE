@@ -292,6 +292,7 @@ const Wii = ({
 
 	useAddonSave(
 		'wiiControls',
+		t('WiiAddon:header-text'),
 		!isSameSetting(wiiControls, savedWiiControls),
 		saveWiiOptions,
 	);

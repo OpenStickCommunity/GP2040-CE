@@ -1072,7 +1072,9 @@ export default function DisplayConfigPage() {
 							</FormLabel>
 						)}
 					</Section>
-					{getAvailablePeripherals('i2c') && <FormikHeaderSave />}
+					{getAvailablePeripherals('i2c') && (
+						<FormikHeaderSave schema={schema} />
+					)}
 				</Form>
 			)}
 		</Formik>
