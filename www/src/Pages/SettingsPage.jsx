@@ -1934,7 +1934,6 @@ export default function SettingsPage() {
 									type="text"
 									name="usbVendorID"
 									value={values.usbVendorID}
-									error={errors.usbVendorID}
 									isInvalid={errors?.usbVendorID}
 									onChange={handleChange}
 									onBlur={(e) => {
@@ -1944,6 +1943,9 @@ export default function SettingsPage() {
 									minLength={4}
 									maxLength={4}
 								/>
+								<Form.Control.Feedback type="invalid">
+									{errors?.usbVendorID}
+								</Form.Control.Feedback>
 							</Col>
 							<Col sm={2}>
 								<Form.Label>
@@ -1954,7 +1956,6 @@ export default function SettingsPage() {
 									type="text"
 									name="usbProductID"
 									value={values.usbProductID}
-									error={errors?.usbProductID}
 									isInvalid={errors?.usbProductID}
 									onChange={handleChange}
 									onBlur={(e) => {
@@ -1964,6 +1965,9 @@ export default function SettingsPage() {
 									minLength={4}
 									maxLength={4}
 								/>
+								<Form.Control.Feedback type="invalid">
+									{errors?.usbProductID}
+								</Form.Control.Feedback>
 							</Col>
 						</Row>
 					</>
