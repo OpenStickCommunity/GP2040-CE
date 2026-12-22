@@ -2774,10 +2774,9 @@ export default function SettingsPage() {
 		setWarning({ ...warning, acceptText: e.target.value });
 	};
 
-	const saveSettings = async (values) => {
+	const saveSettings = async (values, keyMappingsSaved = true) => {
 		const success = await WebApi.setGamepadOptions(values);
-		reportSave(success ? 'saved' : 'failed');
-		return success;
+		reportSave(success && keyMappingsSaved ? 'saved' : 'failed');
 	};
 
 	// Only these modes use the key mappings
@@ -2796,15 +2795,17 @@ export default function SettingsPage() {
 		if (values.forcedSetupMode > 1) {
 			setWarning({ show: true, acceptText: '' });
 		} else {
-			const sendsKeyMappings = savesKeyMappings(values);
-			if (sendsKeyMappings) {
+			let keyMappingsSaved = true;
+			if (savesKeyMappings(values)) {
 				const [baseMappings, ...profileMappings] = keyMappings;
-				await WebApi.setKeyMappings(baseMappings);
+				keyMappingsSaved = await WebApi.setKeyMappings(baseMappings);
 				if (profileMappings.length)
-					await WebApi.setProfileKeyMappings(profileMappings);
+					keyMappingsSaved =
+						(await WebApi.setProfileKeyMappings(profileMappings)) &&
+						keyMappingsSaved;
+				if (keyMappingsSaved) setSavedKeyMappings(keyMappings);
 			}
-			const success = await saveSettings(data);
-			if (success && sendsKeyMappings) setSavedKeyMappings(keyMappings);
+			await saveSettings(data, keyMappingsSaved);
 		}
 	};
 
