@@ -12,7 +12,6 @@
 #define BOARD_CONFIG_LABEL "FightCard v2"
 
 // Main pin mapping Configuration
-// Same pinout as the RP2040 Mini Breakout Board, plus a Function button on GPIO 21.
 //                                                  // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
 #define GPIO_PIN_15 GpioAction::BUTTON_PRESS_UP     // UP     | UP     | UP      | UP       | UP     | UP     |
 #define GPIO_PIN_14 GpioAction::BUTTON_PRESS_DOWN   // DOWN   | DOWN   | DOWN    | DOWN     | DOWN   | DOWN   |
@@ -60,20 +59,16 @@
 #define KEY_BUTTON_A2   HID_KEY_F2            // A2     | ~      | Capture | ~        | 14     | ~      |
 #define KEY_BUTTON_FN   -1                    // Hotkey Function                                        |
 
-
 #define DEFAULT_INPUT_MODE INPUT_MODE_PS4
+#define DEFAULT_INPUT_MODE_B1 INPUT_MODE_GENERIC
+#define DEFAULT_INPUT_MODE_B2 INPUT_MODE_NEOGEO
+#define DEFAULT_INPUT_MODE_B3 INPUT_MODE_PS4
+#define DEFAULT_INPUT_MODE_B4 INPUT_MODE_SWITCH_PRO
+#define DEFAULT_INPUT_MODE_L1 INPUT_MODE_EGRET
+#define DEFAULT_INPUT_MODE_L2 INPUT_MODE_KEYBOARD
+#define DEFAULT_INPUT_MODE_R1 INPUT_MODE_XINPUT
+#define DEFAULT_INPUT_MODE_R2 INPUT_MODE_PSCLASSIC
 
-// Boot input modes (hold while plugging in)
-#define DEFAULT_INPUT_MODE_B1 INPUT_MODE_GENERIC    // K1: HID/PC
-#define DEFAULT_INPUT_MODE_B2 INPUT_MODE_NEOGEO     // K2: NeoGeo Mini
-#define DEFAULT_INPUT_MODE_B3 INPUT_MODE_PS4        // P1: PS4
-#define DEFAULT_INPUT_MODE_B4 INPUT_MODE_SWITCH_PRO // P2: Switch Pro
-#define DEFAULT_INPUT_MODE_L1 INPUT_MODE_EGRET      // P4: EGRET II Mini
-#define DEFAULT_INPUT_MODE_L2 INPUT_MODE_KEYBOARD   // K4: Keyboard
-#define DEFAULT_INPUT_MODE_R1 INPUT_MODE_XINPUT     // P3: XInput
-#define DEFAULT_INPUT_MODE_R2 INPUT_MODE_PSCLASSIC  // K3: PS Classic
-
-// Hotkeys: all of them use the Function button (AUX mask 32768)
 #define HOTKEY_01_AUX_MASK 32768
 #define HOTKEY_01_BUTTONS_MASK 4096   // Fn + A1
 #define HOTKEY_01_DPAD_MASK 0
@@ -89,7 +84,6 @@
 #define HOTKEY_03_DPAD_MASK 0
 #define HOTKEY_03_ACTION 22           // Reboot
 
-// The firmware sets hotkeys 4 to 7 by default, so clear them
 #define HOTKEY_04_AUX_MASK 0
 #define HOTKEY_04_BUTTONS_MASK 0
 #define HOTKEY_04_DPAD_MASK 0
