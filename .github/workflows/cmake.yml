@@ -16,6 +16,7 @@ on:
         options:
           - ""
           - AlpenmeisterMv2
+          - AlpenmeisterTEv1
           - ARCController
           - Blank
           - Pico
