@@ -48,8 +48,20 @@
 #define GPIO_PIN_24 GpioAction::BUTTON_PRESS_R2
 #define GPIO_PIN_25 GpioAction::BUTTON_PRESS_L2
 
-// Threshold for Trigger Active (12-bit ADC values)
-#define HETRIGGER_DEFAULT_ACTIVE 2000
+// Idle reading and threshold for Trigger Active (12-bit ADC values)
+#define HETRIGGER_DEFAULT_IDLE 1600
+#define HETRIGGER_DEFAULT_ACTIVE 1750
+
+// S1, S2, A1 actuate deeper to avoid accidental presses
+#define HETRIGGER_HE0_ACTIVE 2250
+#define HETRIGGER_HE3_ACTIVE 2250
+#define HETRIGGER_HE5_ACTIVE 2250
+
+// Continuous Rapid Trigger on all buttons
+#define HETRIGGER_DEFAULT_RAPID 1
+#define HETRIGGER_DEFAULT_RT_CONTINUOUS 1
+#define HETRIGGER_DEFAULT_RT_PRESS_SENSITIVITY 50
+#define HETRIGGER_DEFAULT_RT_RELEASE_SENSITIVITY 50
 
 // Keyboard Mapping Configuration
 //                                            // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
@@ -75,6 +87,8 @@
 
 #define USB_PERIPHERAL_ENABLED 1
 #define USB_PERIPHERAL_PIN_DPLUS 0
+
+#define DEFAULT_DPAD_MODE DPAD_MODE_LEFT_ANALOG
 
 #define DEFAULT_INPUT_MODE_R1 INPUT_MODE_XBONE
 #define DEFAULT_INPUT_MODE_B4 INPUT_MODE_PS5
