@@ -11,8 +11,6 @@
 
 #define BOARD_CONFIG_LABEL "Reflex CTRL Genesis 6"
 
-#define DEFAULT_INPUT_MODE_R1 INPUT_MODE_SWITCH
-
 // Main pin mapping Configuration
 //                                                  // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
 #define GPIO_PIN_02 GpioAction::BUTTON_PRESS_UP     // UP     | UP     | UP      | UP       | UP     | UP     |
