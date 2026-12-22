@@ -9,9 +9,7 @@
 #include "enums.pb.h"
 #include "class/hid/hid.h"
 
-#define BOARD_CONFIG_LABEL "Reflex CTRL Genesis 6"
-
-#define DEFAULT_INPUT_MODE_R1 INPUT_MODE_SWITCH
+#define BOARD_CONFIG_LABEL "Reflex CTRL NES"
 
 // Main pin mapping Configuration
 //                                                  // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
@@ -45,6 +43,9 @@
 #define KEY_BUTTON_A1   HID_KEY_9             // A1     | Guide  | Home    | PS       | 13     | ~      |
 #define KEY_BUTTON_A2   HID_KEY_F2            // A2     | ~      | Capture | ~        | 14     | ~      |
 #define KEY_BUTTON_FN   -1                    // Hotkey Function                                        |
+
+#define TURBO_ENABLED 1
+#define GPIO_PIN_14 GpioAction::BUTTON_PRESS_TURBO
 
 #define BOARD_LED_ENABLED 1
 #define BOARD_LED_TYPE ON_BOARD_LED_MODE_INPUT_TEST

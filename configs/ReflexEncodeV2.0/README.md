@@ -3,10 +3,10 @@
 
 ![Reflex Board v2.0](assets/ReflexBoard_V2.png)
 
-Reflex Board v2.0
+Reflex Board v2.0 (also compatible with v2.01 and v3.0)
 Open source PCB for arcade sticks using Raspberry Pi Pico's RP2040 microcontroller.
 
-v2.0 adds USB passthrough authentication via GPIO14 (D+) and DPIO15 (D-).
+v2.0+ adds USB passthrough authentication via GPIO14 (D+) and GPIO15 (D-), moving Turbo to GPIO29.
 
 GitHub: <https://github.com/misteraddons/ReflexFightingBoard/tree/main/boards/Reflex_Encode-V2.0-GP2040-CE-USB_Pass_Auth>
 Purchase from: <https://misteraddons.com/collections/parts/products/reflex-encode-fighting-board>
@@ -35,3 +35,6 @@ MiSTer addons: <https://misteraddons.com/>
 | GPIO_PIN_19| GpioAction::BUTTON_PRESS_R3   | R3     | RS     | RS     | R3       | 12     | RS     |
 | GPIO_PIN_20| GpioAction::BUTTON_PRESS_A1   | A1     | Guide  | Home   | PS       | 13     | ~      |
 | GPIO_PIN_21| GpioAction::BUTTON_PRESS_A2   | A2     | ~      | Capture| ~        | 14     | ~      |
+| GPIO_PIN_26| GpioAction::SUSTAIN_DP_MODE_RS| RS Mode| RS Mode| RS Mode| RS Mode  | RS Mode| RS Mode|
+| GPIO_PIN_27| GpioAction::SUSTAIN_DP_MODE_LS| LS Mode| LS Mode| LS Mode| LS Mode  | LS Mode| LS Mode|
+| GPIO_PIN_29| GpioAction::BUTTON_PRESS_TURBO| Turbo  | Turbo  | Turbo  | Turbo    | Turbo  | Turbo  |

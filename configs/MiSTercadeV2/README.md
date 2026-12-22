@@ -41,4 +41,3 @@ GitHub: <https://github.com/misteraddons/MiSTercade-Config>
 | GPIO_PIN_19| GpioAction::BUTTON_PRESS_E2   | Twin Stick Down
 | GPIO_PIN_20| GpioAction::BUTTON_PRESS_E3   | Twin Stick Left
 | GPIO_PIN_21| GpioAction::BUTTON_PRESS_E4   | Twin Stick Right
-| GPIO_PIN_22| GpioAction::BUTTON_PRESS_E4   | Player 2 Start
