@@ -16,7 +16,7 @@
 #define HETRIGGER_ADC2 28
 #define HETRIGGER_MUX_CHANNELS 8
 
-// Mux 1 mappings (Channels 1-8)
+// Multiplexer 1 mappings (Channels 1-8)
 #define HETRIGGER_HE0_ACTION GpioAction::BUTTON_PRESS_S1
 #define HETRIGGER_HE1_ACTION GpioAction::BUTTON_PRESS_L3
 #define HETRIGGER_HE2_ACTION GpioAction::BUTTON_PRESS_LEFT
@@ -26,7 +26,7 @@
 #define HETRIGGER_HE6_ACTION GpioAction::BUTTON_PRESS_RIGHT
 #define HETRIGGER_HE7_ACTION GpioAction::BUTTON_PRESS_A2
 
-// Mux 2 mappings (Channels 1-8)
+// Multiplexer 2 mappings (Channels 1-8)
 #define HETRIGGER_HE8_ACTION GpioAction::BUTTON_PRESS_B3
 #define HETRIGGER_HE9_ACTION GpioAction::BUTTON_PRESS_B1
 #define HETRIGGER_HE10_ACTION GpioAction::BUTTON_PRESS_UP
@@ -36,11 +36,11 @@
 #define HETRIGGER_HE14_ACTION GpioAction::BUTTON_PRESS_B2
 #define HETRIGGER_HE15_ACTION GpioAction::BUTTON_PRESS_R2
 
-// Mux 3 mappings
+// Multiplexer 3 mappings
 #define HETRIGGER_HE17_ACTION GpioAction::BUTTON_PRESS_R1
 #define HETRIGGER_HE18_ACTION GpioAction::BUTTON_PRESS_L1
 
-// Accessibility inputs
+// Additional accessibility inputs
 #define GPIO_PIN_22 GpioAction::BUTTON_PRESS_R1
 #define GPIO_PIN_23 GpioAction::BUTTON_PRESS_L1
 #define GPIO_PIN_24 GpioAction::BUTTON_PRESS_R2
