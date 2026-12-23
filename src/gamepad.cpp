@@ -209,9 +209,12 @@ void Gamepad::setup()
 	hotkeys[15] = hotkeyOptions.hotkey16;
 
 	commonHotkeyButtons = UINT32_MAX;
+	ledHotkeysAssigned = false;
 	for (const HotkeyEntry &hotkey : hotkeys) {
 		if (hotkey.action != HOTKEY_NONE)
 			commonHotkeyButtons &= hotkey.buttonsMask;
+		if (isLedHotkeyAction(static_cast<GamepadHotkey>(hotkey.action)))
+			ledHotkeysAssigned = true;
 	}
 }
 
@@ -467,12 +470,17 @@ void __not_in_flash_func(Gamepad::read)()
 }
 
 void __not_in_flash_func(Gamepad::hotkey)() {
-	if (options.lockHotkeys)
+	pendingLedHotkeyAction = HOTKEY_LEDS_NONE;
+
+	if (options.lockHotkeys) {
+		ledHotkeyAction = pendingLedHotkeyAction;
 		return;
+	}
 
 	uint32_t hotkeyButtons = state.buttons | processedButtons;
 	if ((hotkeyButtons & commonHotkeyButtons) != commonHotkeyButtons) {
 		lastAction = HOTKEY_NONE;
+		ledHotkeyAction = pendingLedHotkeyAction;
 		return;
 	}
 
@@ -492,6 +500,7 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 	if (hasHotkey == false ) {
 		lastAction = HOTKEY_NONE;
 	}
+	ledHotkeyAction = pendingLedHotkeyAction;
 
 	const uint8_t stickDpad = analogDpad & ~invertDpadAxes(usedDpad & GAMEPAD_MASK_DPAD);
 	if (stickDpad != analogDpad) {
@@ -956,6 +965,22 @@ void Gamepad::processHotkeyAction(GamepadHotkey action) {
 			break;
 		case HOTKEY_ABSOLUTE_ANALOG_9:
 			applyAbsoluteAnalogValue(state, 8);
+			break;
+
+		case HOTKEY_LEDS_PROFILE_UP:
+		case HOTKEY_LEDS_PROFILE_DOWN:
+		case HOTKEY_LEDS_PRESS_PARAMETER_CYCLE:
+		case HOTKEY_LEDS_CASE_PARAMETER_CYCLE:
+		case HOTKEY_LEDS_PARAMETER_CYCLE:
+		case HOTKEY_LEDS_PARAMETER_UNUSED:
+		case HOTKEY_LEDS_BRIGHTNESS_UP:
+		case HOTKEY_LEDS_BRIGHTNESS_DOWN:
+		case HOTKEY_LEDS_PROFILE_1:
+		case HOTKEY_LEDS_PROFILE_2:
+		case HOTKEY_LEDS_PROFILE_3:
+		case HOTKEY_LEDS_PROFILE_4:
+		case HOTKEY_LEDS_OFF:
+			pendingLedHotkeyAction = action;
 			break;
 
 		default: // Unknown action

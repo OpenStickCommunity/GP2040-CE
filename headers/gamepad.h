@@ -148,6 +148,15 @@ public:
 	void setSOCDMode(SOCDMode socdMode);
 	void setDpadMode(DpadMode dpadMode) { options.dpadMode = dpadMode; }
 
+	GamepadHotkey getLedHotkeyAction() const { return ledHotkeyAction; }
+
+	bool hasLedHotkeys() const { return ledHotkeysAssigned; }
+
+	static bool isLedHotkeyAction(GamepadHotkey action) {
+		return (action >= HOTKEY_LEDS_PROFILE_UP && action <= HOTKEY_LEDS_BRIGHTNESS_DOWN) ||
+			(action >= HOTKEY_LEDS_PROFILE_1 && action <= HOTKEY_LEDS_OFF);
+	}
+
 	GamepadState state;
 	GamepadState turboState;
 	GamepadAuxState auxState;
@@ -257,6 +266,9 @@ private:
 	HotkeyEntry hotkeys[16];
 	uint32_t commonHotkeyButtons;
 	GamepadHotkey lastAction = HOTKEY_NONE;
+	volatile GamepadHotkey ledHotkeyAction = HOTKEY_LEDS_NONE;
+	GamepadHotkey pendingLedHotkeyAction = HOTKEY_LEDS_NONE;
+	bool ledHotkeysAssigned = false;
 	uint32_t processedButtons = 0;
 	uint8_t analogDpad = 0;
 
