@@ -44,12 +44,12 @@ bool AstroDriver::process(Gamepad * gamepad) {
 
 
 	astroReport.buttons = 0x0F
-		| (gamepad->pressedB1() ? ASTRO_MASK_A       : 0)
-		| (gamepad->pressedB2() ? ASTRO_MASK_B       : 0)
-		| (gamepad->pressedB3() ? ASTRO_MASK_D       : 0)
-		| (gamepad->pressedB4() ? ASTRO_MASK_E       : 0)
-		| (gamepad->pressedR1() ? ASTRO_MASK_F       : 0)
-		| (gamepad->pressedR2() ? ASTRO_MASK_C       : 0)
+		| (gamepad->pressedB1() ? ASTRO_MASK_D       : 0)
+		| (gamepad->pressedB2() ? ASTRO_MASK_E       : 0)
+		| (gamepad->pressedB3() ? ASTRO_MASK_A       : 0)
+		| (gamepad->pressedB4() ? ASTRO_MASK_B       : 0)
+		| (gamepad->pressedR1() ? ASTRO_MASK_C       : 0)
+		| (gamepad->pressedR2() ? ASTRO_MASK_F       : 0)
 		| (gamepad->pressedS1() ? ASTRO_MASK_CREDIT  : 0)
 		| (gamepad->pressedS2() ? ASTRO_MASK_START   : 0)
 	;

@@ -85,7 +85,7 @@ static const char * displayNames[INPUT_HISTORY_MAX_MODES][INPUT_HISTORY_MAX_INPU
     {		// Astro City Mini - 9
             CHAR_UP, CHAR_DOWN, CHAR_LEFT, CHAR_RIGHT,
             CHAR_UL, CHAR_UR, CHAR_DL, CHAR_DR,
-            "A", "B", "D", "E",
+            "D", "E", "A", "B",
             "", "C", "", "F",
             "CRD", "ST", "", "", "", "", ""
     },
