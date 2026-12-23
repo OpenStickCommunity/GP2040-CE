@@ -14,8 +14,6 @@
 #define HETRIGGER_ADC0 26
 #define HETRIGGER_ADC1 27
 #define HETRIGGER_ADC2 28
-
-// Each Multiplexer has 8-channels
 #define HETRIGGER_MUX_CHANNELS 8
 
 // Multiplexer 1 mappings (Channels 1-8)
@@ -48,16 +46,16 @@
 #define GPIO_PIN_24 GpioAction::BUTTON_PRESS_R2
 #define GPIO_PIN_25 GpioAction::BUTTON_PRESS_L2
 
-// Idle reading and threshold for Trigger Active (12-bit ADC values)
+// Default Idle/Active sensitivities
 #define HETRIGGER_DEFAULT_IDLE 1600
 #define HETRIGGER_DEFAULT_ACTIVE 1750
 
-// S1, S2, A1 actuate deeper to avoid accidental presses
+// S1, S2, A1 lower sensitivity to avoid accidental presses
 #define HETRIGGER_HE0_ACTIVE 2250
 #define HETRIGGER_HE3_ACTIVE 2250
 #define HETRIGGER_HE5_ACTIVE 2250
 
-// Continuous Rapid Trigger on all buttons
+// Continuous Rapid Trigger
 #define HETRIGGER_DEFAULT_RAPID 1
 #define HETRIGGER_DEFAULT_RT_CONTINUOUS 1
 #define HETRIGGER_DEFAULT_RT_PRESS_SENSITIVITY 50
