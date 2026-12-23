@@ -2056,6 +2056,7 @@ std::string getPeripheralOptions()
     writeDoc(doc, "peripheral", "usb0", "dp",      peripheralOptions.blockUSB0.dp);
     writeDoc(doc, "peripheral", "usb0", "enable5v",peripheralOptions.blockUSB0.enable5v);
     writeDoc(doc, "peripheral", "usb0", "order",   peripheralOptions.blockUSB0.order);
+    writeDoc(doc, "peripheral", "usb0", "disablePulldowns", peripheralOptions.blockUSB0.disablePulldowns);
 
     return serialize_json(doc);
 }
@@ -2130,6 +2131,7 @@ std::string setPeripheralOptions()
 
     docToValue(peripheralOptions.blockUSB0.enabled, doc, "peripheral", "usb0", "enabled");
     docToValue(peripheralOptions.blockUSB0.enable5v, doc, "peripheral", "usb0", "enable5v");
+    docToValue(peripheralOptions.blockUSB0.disablePulldowns, doc, "peripheral", "usb0", "disablePulldowns");
     peripheralOptions.blockUSB0.dp = pinDplus;
     peripheralOptions.blockUSB0.order = pinOrder;
     cleanAddonGpioMappings(peripheralOptions.blockUSB0.dp, -1);

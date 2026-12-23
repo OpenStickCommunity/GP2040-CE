@@ -4,6 +4,7 @@
 #include "eventmanager.h"
 #include "drivermanager.h"
 
+#include "hardware/gpio.h"
 #include "pio_usb.h"
 #include "tusb.h"
 
@@ -25,6 +26,11 @@ void USBHostManager::start() {
         tuh_configure(1, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, pio_cfg);
         const tusb_rhport_init_t host_init = { .role = TUSB_ROLE_HOST, .speed = TUSB_SPEED_AUTO };
         tusb_init(BOARD_TUH_RHPORT, &host_init);
+        if (Storage::getInstance().getPeripheralOptions().blockUSB0.disablePulldowns) {
+            const uint pinDm = pio_cfg->pin_dp + (pio_cfg->pinout == PIO_USB_PINOUT_DPDM ? 1 : -1);
+            gpio_disable_pulls(pio_cfg->pin_dp);
+            gpio_disable_pulls(pinDm);
+        }
         sleep_us(10); // ensure we are ready
         tuh_ready = true;
     } else {
