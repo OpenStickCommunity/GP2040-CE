@@ -5,53 +5,83 @@
 </p>
 
 <p align="center">
-  Multi-Platform Gamepad Firmware for RP2040
+  Open source gamepad firmware for the RP2040 and RP2350
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/license/OpenStickCommunity/GP2040-CE" />
-  <img src="https://img.shields.io/github/actions/workflow/status/OpenStickCommunity/GP2040-CE/cmake.yml" />
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/OpenStickCommunity/GP2040-CE" /></a>
+  <a href="https://github.com/OpenStickCommunity/GP2040-CE/actions/workflows/cmake.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/OpenStickCommunity/GP2040-CE/cmake.yml" /></a>
+  <a href="https://github.com/OpenStickCommunity/GP2040-CE/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/OpenStickCommunity/GP2040-CE" /></a>
   <br />
-  <img src="https://img.shields.io/badge/inputlag.science-0.86%20ms-blue" />
-  <img src="https://img.shields.io/badge/MiSTer%20latency-0.765%20ms-blue" />
+  <img alt="inputlag.science: 0.86 ms" src="https://img.shields.io/badge/inputlag.science-0.86%20ms-blue" />
+  <img alt="MiSTer latency: 0.765 ms" src="https://img.shields.io/badge/MiSTer%20latency-0.765%20ms-blue" />
 </p>
 
-<p>
-  GP2040-CE (Community Edition) is a gamepad firmware for the Raspberry Pi Pico and other boards based on the RP2040 microcontrollers that combines multi-platform compatibility, low latency and a rich feature set to provide endless customization possibilities without sacrificing performance.
-</p>
+---
 
-<p>
-  GP2040-CE is compatible with PC, PS3, PS4, PS5, Nintendo Switch, Xbox One, Steam Deck, MiSTer and Android.
-</p>
+## What is GP2040-CE?
 
-## Links
+GP2040-CE (Community Edition) is open source firmware for game controllers. It reads your buttons and sends them to your PC or console in the format it expects. It runs on boards with an RP2040 or RP2350 chip, such as the Raspberry Pi Pico and Pico 2.
 
-[Downloads](https://gp2040-ce.info/downloads) | [Installation](https://gp2040-ce.info/installation) | [Wiring](https://gp2040-ce.info/controller-build/wiring) | [Usage](https://gp2040-ce.info/usage) | [FAQ](https://gp2040-ce.info/faq/faq-general) | [GitHub](https://github.com/OpenStickCommunity/GP2040-CE)
+It works with PC, Nintendo Switch and Switch 2, PlayStation 3, 4 and 5, Xbox 360, Xbox One and Xbox Series, the original Xbox, Steam Deck, MiSTer, Android and many mini and classic consoles.
 
-Full documentation can be found at [https://gp2040-ce.info](https://gp2040-ce.info)
+All of the source code is right here, so anyone can read it, build it themselves or change it however they like.
+
+Use it as is or make it your own via the built-in [Web Configurator](https://gp2040-ce.info/web-configurator). It runs on the controller and opens in your browser over the USB cable, so there is nothing to install and no internet connection is needed. Your settings stay on the controller and we do not collect any information.
+
+---
+
+## Free and made by the community
+
+GP2040-CE is completely free. There is nothing to buy, no paid features and no Patreon or subscriptions. Backers do not get early access and nothing is locked away. Every feature and every release is out in the open for everyone at the same time.
+
+We work on GP2040-CE because we love it. Every firmware feature and fix comes from people giving their own time for free. We want everyone to have access to the best firmware possible, with the most features, at absolutely no cost. From the budget build made from scrap parts to the no-limits AFS build, we hope everyone can enjoy a little more with GP2040-CE.
+
+The project started as [GP2040](https://github.com/FeralAI/GP2040) by FeralAI and grew into a community project. The project, its GitHub repositories and its website are currently owned by Lucipher, TheTrain and Fortinbra but GP2040-CE is actively maintained and shaped by hundreds of contributors and members of the community from all over the world.
+
+Come and say hello on our [Discord server](https://discord.gg/k2pxhke7q8)!
+
+---
+
+## Documentation and Links
+
+Full documentation can be found at **[gp2040-ce.info](https://gp2040-ce.info)**.
+
+[Get Started](https://gp2040-ce.info/introduction) | [Downloads](https://gp2040-ce.info/downloads) | [Installation](https://gp2040-ce.info/installation) | [Web Configurator](https://gp2040-ce.info/web-configurator) | [Controller Building](https://gp2040-ce.info/controller-build/wiring) | [Console Compatibility](https://gp2040-ce.info/faq/faq-console-compatibility) | [Troubleshooting](https://gp2040-ce.info/faq/faq-troubleshooting) | [Contributing](https://gp2040-ce.info/development/contribution-guide) | [Discord](https://discord.gg/k2pxhke7q8)
+
+---
 
 ## Features
 
-- Select from 14 input modes including X-Input, Nintendo Switch, Playstation 4/5, Xbox One, D-Input, and Keyboard
-- Input latency average of 0.76ms in Xinput and 0.91ms for Playstation 5.
-- Multiple SOCD cleaning modes - Up Priority (a.k.a. Stickless), Neutral, and Second Input Priority.
-- Left and Right stick emulation via D-pad inputs as well as dedicated toggle switches.
-- Dual direction via D-pad + LS/RS.
-- Reversed input via a button.
-- [Turbo and Turbo LED](https://gp2040-ce.info/add-ons/turbo) with selectable speed
-- Per-button RGB LED support.
-- PWM Player indicator LED support (XInput only).
-- Multiple LED profiles support.
-- Support for 128x64 monochrome I2C displays - SSD1306, SH1106, and SH1107 compatible.
-- Custom startup splash screen and easy image upload via web configuration.
-- Support for passive buzzer speaker (3v or 5v).
-- [Built-in, embedded web configuration](https://gp2040-ce.info/web-configurator) - No download required!
+These are the main things GP2040-CE can do. The links go to the site, where you can read how each one works and how to set it up.
 
-Visit the [GP2040-CE Usage](https://gp2040-ce.info/usage) page for more details.
+- [18 input modes](https://gp2040-ce.info/#works-with-your-system), including XInput, Generic HID, Keyboard, Nintendo Switch and Switch 2, PS3, PS4, PS5, Xbox One, Original Xbox and mini consoles.
+- [Built-in Web Configurator](https://gp2040-ce.info/web-configurator) in nine languages, with nothing to download.
+- Average input latency of 0.76 ms in XInput and 0.91 ms in PS5 mode (v0.7.12).
+- [Ready-made firmware](https://gp2040-ce.info/downloads) for more than 90 boards and controllers.
+- [USB host port](https://gp2040-ce.info/controller-build/usb-host) for [console authentication devices](https://gp2040-ce.info/faq/faq-console-compatibility), [keyboards and mice](https://gp2040-ce.info/add-ons/keyboard-mouse-host) and [other controllers](https://gp2040-ce.info/add-ons/gamepad-usb-host).
+- [SOCD cleaning](https://gp2040-ce.info/socd-cleaning): Up Priority, Neutral, Last Win, First Win and Off, plus your own custom modes.
+- [D-pad modes](https://gp2040-ce.info/direction-modes) that send the directions as the D-pad, left stick or right stick.
+- Up to six [profiles](https://gp2040-ce.info/web-configurator/gpio-pin-mapping), each with its own button layout.
+- [Hotkeys](https://gp2040-ce.info/hotkeys), [macros](https://gp2040-ce.info/web-configurator/macros), [turbo](https://gp2040-ce.info/add-ons/turbo) and [Focus Mode](https://gp2040-ce.info/add-ons/focus-mode).
+- [Tilt](https://gp2040-ce.info/add-ons/tilt-input), [dual directional input](https://gp2040-ce.info/add-ons/dual-direction-input) and [input reverse](https://gp2040-ce.info/add-ons/input-reverse).
+- [Hall effect buttons](https://gp2040-ce.info/add-ons/hall-effect-trigger) with adjustable actuation and Rapid Trigger.
+- [Analog sticks](https://gp2040-ce.info/add-ons/analog), [rotary encoders](https://gp2040-ce.info/add-ons/rotary-encoders) and [I/O expanders](https://gp2040-ce.info/add-ons/pcf8575-io-expander).
+- [Wii extension](https://gp2040-ce.info/add-ons/wii-extensions), [NES and SNES](https://gp2040-ce.info/add-ons/snes-input) and [PC Engine/TurboGrafx-16](https://gp2040-ce.info/add-ons/tg16-input) controller support.
+- [RGB LEDs](https://gp2040-ce.info/rgb-leds) for buttons and cases, with LED profiles, animations and player lights.
+- [Reactive LEDs](https://gp2040-ce.info/add-ons/reactive-led), and [Host Lighting](https://gp2040-ce.info/add-ons/host-lighting) to control your LEDs from a PC.
+- [128x64 I2C displays](https://gp2040-ce.info/web-configurator/display-configuration) (SSD1306, SSD1309, SH1106 and SH1107) with button layouts, input history, custom splash screens and the [Mini Menu](https://gp2040-ce.info/mini-menu).
+- [Rumble motors](https://gp2040-ce.info/add-ons/drv8833-rumble) and a [buzzer speaker](https://gp2040-ce.info/add-ons/buzzer-speaker).
+
+And so much more!
+
+See [all of the add-ons](https://gp2040-ce.info/add-ons) or have a look around [the site](https://gp2040-ce.info).
+
+---
 
 ## Performance
 
-Input latency is tested using the methodology outlined at [WydD's inputlag.science website](https://inputlag.science/controller/methodology), using the default 1000 Hz (1 ms) polling rate in the firmware. You can read more about the setup we use to conduct latency testing [HERE](https://github.com/OpenStickCommunity/Site/blob/main/latency_testing/README.md) if you are interested in testing for yourself or would just like to know more about the devices used to do the testing.
+Input latency is tested with the method described on [inputlag.science](https://inputlag.science/controller/methodology), at the firmware's default polling rate of 1000 Hz (1 ms). See [Latency Testing](https://gp2040-ce.info/faq/latency-testing) for how we test and how to run the same tests yourself.
 
 | Version | Mode    | Poll Rate | Min     | Max     | Avg     | Stdev   | % on time | %1f skip | %2f skip |
 | ------- | ------- | --------- | ------- | ------- | ------- | ------- | --------- | -------- | -------- |
@@ -62,13 +92,37 @@ Input latency is tested using the methodology outlined at [WydD's inputlag.scien
 | v0.7.12 | PS4     | 1 ms      | 0.55 ms | 2.33 ms | 0.90 ms | 0.32 ms | 98.19%    | 1.81%    | 0%       |
 | v0.7.12 | PS5     | 1 ms      | 0.55 ms | 2.38 ms | 0.91 ms | 0.32 ms | 98.18%    | 1.82%    | 0%       |
 
-Full results can be found in the [GP2040-CE v0.7.12 Firmware Latency Test Results](https://github.com/OpenStickCommunity/Site/raw/main/latency_testing/GP2040-CE_Firmware_Latency_Test_Results_v0.7.12.xlsx) .xlsx Sheet.
+Full results are in the [v0.7.12 spreadsheet](https://github.com/OpenStickCommunity/Site/raw/main/latency_testing/GP2040-CE_Firmware_Latency_Test_Results_v0.7.12.xlsx). Results for earlier versions are in the [`latency_testing`](https://github.com/OpenStickCommunity/Site/tree/main/latency_testing) folder of the site repository.
 
-Results from v0.7.11 can be found [HERE](https://github.com/OpenStickCommunity/Site/raw/main/latency_testing/GP2040-CE_Firmware_Latency_Test_Results_v0.7.11.xlsx). Previous results can be found in the `latency_testing` folder.
+---
+
+## Building
+
+GP2040-CE is a C++ project built with CMake. You need the [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.3.1 or later with `PICO_SDK_PATH` set to its folder, the Arm GNU toolchain, Python 3 and Node.js.
+
+```bash
+git clone https://github.com/OpenStickCommunity/GP2040-CE.git
+cd GP2040-CE
+export GP2040_BOARDCONFIG=Pico
+cmake -B build
+cmake --build build --parallel 8
+```
+
+Set `GP2040_BOARDCONFIG` to the name of any folder in [`configs`](configs). The `.uf2` file is saved in the `build` folder.
+
+See [Build Environment](https://gp2040-ce.info/development/build-environment) and [Compile Firmware](https://gp2040-ce.info/development/compile-firmware) for full steps on Windows, Linux and macOS.
+
+---
 
 ## Support
 
-If you would like to discuss features, issues or anything else related to GP2040-CE please [create an issue](https://github.com/OpenStickCommunity/GP2040-CE/issues/new) or join the [OpenStick GP2040-CE Discord](https://discord.gg/k2pxhke7q8) support channel.
+If something isn't working, start with [Troubleshooting](https://gp2040-ce.info/faq/faq-troubleshooting).
+
+Still can't find what you need? If you bought your controller or device from a maker or seller, please reach out to them first before asking the community.
+
+If you would like to discuss features, issues or anything else related to GP2040-CE, [create an issue](https://github.com/OpenStickCommunity/GP2040-CE/issues/new/choose) or join the [OpenStick Discord](https://discord.gg/k2pxhke7q8).
+
+---
 
 ## Contributing
 
@@ -76,13 +130,17 @@ Want to help improve GP2040-CE? There are a bunch of ways to contribute!
 
 ### Community Participation
 
-Have an idea for a cool new feature, or just want to discuss some technical details with the developers? Join the [OpenStick GP2040-CE Discord](https://discord.gg/k2pxhke7q8) server to participate in our active and ever-growing community!
+Have an idea for a cool new feature or just want to discuss some technical details with the developers? Join the [OpenStick Discord](https://discord.gg/k2pxhke7q8) to participate in our active and ever-growing community!
+
+You don't need any technical knowledge to take part. We also love to talk about controllers, video games and all the unique things people do with the GP2040-CE firmware.
 
 ### Pull Requests
 
-Pull requests are welcome and encouraged for enhancements, bug fixes and documentation updates.
+Pull requests are welcome and encouraged for enhancements, bug fixes and documentation updates. Please read [How to Contribute](https://gp2040-ce.info/development/contribution-guide) first, as it covers our pull request rules and code style.
 
-Please respect the coding style of the file(s) you are working in, and enforce the use of the `.editorconfig` file when present.
+There are also guides for [adding a board](https://gp2040-ce.info/development/board-configuration) and [writing an add-on](https://gp2040-ce.info/development/add-on-basics). The documentation lives in the [Site repository](https://github.com/OpenStickCommunity/Site).
+
+---
 
 ## Acknowledgements
 
