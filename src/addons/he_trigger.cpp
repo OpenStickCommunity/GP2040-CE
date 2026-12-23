@@ -107,9 +107,14 @@ void HETriggerAddon::setup() {
                 adc_select_input(muxPinArray[mux] - ADC_BASE_PIN);
                 lastADCSelected = muxPinArray[mux];
             }
-            emaSmoothingReads[i] = adc_read();
+            emaSmoothingState[i] = (uint32_t)adc_read() << 8;
         }
-        emaSmoothingFactor = (float)options.smoothingFactor / 100.f; // 99 = max smoothing factor
+        // alpha = factor / 100 (a larger factor means LESS smoothing), clamped to a usable range
+        int32_t factor = options.smoothingFactor;
+        if ( factor < 1 ) factor = 1;
+        if ( factor > 99 ) factor = 99;
+        emaSmoothingAlphaQ8 = ((uint32_t)factor * 256u) / 100u;
+        if ( emaSmoothingAlphaQ8 < 1 ) emaSmoothingAlphaQ8 = 1;
     }
 }
 
@@ -121,10 +126,17 @@ void HETriggerAddon::selectChannel(uint8_t mux, uint8_t channel) {
     }
 }
 
-uint16_t HETriggerAddon::emaSmoothing(uint16_t value, uint16_t previous) {
-    float ema_value = (float)value / ADC_MAX;
-    float ema_previous = (float)previous / ADC_MAX;
-    return ((emaSmoothingFactor*ema_value) + ((1.0f-emaSmoothingFactor) * ema_previous)) * ADC_MAX;
+// Integer EMA: y += alpha * (x - y). The state keeps 8 fractional bits and rounding is symmetric, so the
+// filter converges exactly to the input in both directions (a truncating filter stalls up to 1/alpha
+// counts below a rising input).
+uint16_t HETriggerAddon::emaSmoothing(uint16_t value, uint32_t & state) {
+    const int32_t delta = ((int32_t)value << 8) - (int32_t)state;
+    const int32_t scaled = delta * (int32_t)emaSmoothingAlphaQ8;
+    const int32_t step = scaled >= 0
+        ? (scaled + 128) / 256
+        : (scaled - 128) / 256;
+    state = (uint32_t)((int32_t)state + step);
+    return (uint16_t)((state + 128) >> 8);
 }
 
 void HETriggerAddon::preprocess() {
@@ -162,8 +174,7 @@ void HETriggerAddon::scan(bool applyActions) {
 
         // EMA Smoothing
         if ( options.emaSmoothing == 1 ) {
-            value = emaSmoothing(value, emaSmoothingReads[he]);
-            emaSmoothingReads[he] = value;
+            value = emaSmoothing(value, emaSmoothingState[he]);
         }
 
         const HETriggerInfo & trigger = options.triggers[he];
