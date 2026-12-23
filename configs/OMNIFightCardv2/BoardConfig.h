@@ -29,8 +29,8 @@
 #define GPIO_PIN_09 GpioAction::BUTTON_PRESS_S2     // S2     | Start  | Plus    | Start    | 10     | Start  |
 #define GPIO_PIN_28 GpioAction::BUTTON_PRESS_L3     // L3     | LS     | LS      | L3       | 11     | LS     |
 #define GPIO_PIN_29 GpioAction::BUTTON_PRESS_R3     // R3     | RS     | RS      | R3       | 12     | RS     |
-#define GPIO_PIN_10 GpioAction::BUTTON_PRESS_A1     // A1     | Guide  | Home    | PS       | 13     | ~      |
-#define GPIO_PIN_27 GpioAction::BUTTON_PRESS_A2     // A2     | ~      | Capture | ~        | 14     | ~      |
+#define GPIO_PIN_10 GpioAction::BUTTON_PRESS_S1     // S1     | Back   | Minus   | Select   | 9      | Coin   |
+#define GPIO_PIN_27 GpioAction::BUTTON_PRESS_S2     // S2     | Start  | Plus    | Start    | 10     | Start  |
 #define GPIO_PIN_21 GpioAction::BUTTON_PRESS_FN     // Hotkey Function                                        |
 
 // Setting GPIO pins to assigned by add-on
@@ -70,12 +70,12 @@
 #define DEFAULT_INPUT_MODE_R2 INPUT_MODE_PSCLASSIC
 
 #define HOTKEY_01_AUX_MASK 32768
-#define HOTKEY_01_BUTTONS_MASK 4096   // Fn + A1
+#define HOTKEY_01_BUTTONS_MASK 512    // Fn + S2
 #define HOTKEY_01_DPAD_MASK 0
 #define HOTKEY_01_ACTION 4            // Home
 
 #define HOTKEY_02_AUX_MASK 32768
-#define HOTKEY_02_BUTTONS_MASK 8192   // Fn + A2
+#define HOTKEY_02_BUTTONS_MASK 256    // Fn + S1
 #define HOTKEY_02_DPAD_MASK 0
 #define HOTKEY_02_ACTION 5            // Capture
 

@@ -1,6 +1,6 @@
 # GP2040 Configuration for the OMNI FightCard v2
 
-Configuration for the OMNI FightCard v2 by Layershift. It uses the same pinout as the RP2040 Mini Breakout Board, plus a Function button on GPIO 21.
+Configuration for the OMNI FightCard v2 by Layershift. It has a Function button on GPIO 21. Home and Capture are on hotkeys.
 
 ## Main Pin Mapping Configuration
 
@@ -22,8 +22,8 @@ Configuration for the OMNI FightCard v2 by Layershift. It uses the same pinout a
 | GPIO_PIN_09  | GpioAction::BUTTON_PRESS_S2     | S2              | Start  | Plus    | Start    | 10     | Start  |
 | GPIO_PIN_28  | GpioAction::BUTTON_PRESS_L3     | L3              | LS     | LS      | L3       | 11     | LS     |
 | GPIO_PIN_29  | GpioAction::BUTTON_PRESS_R3     | R3              | RS     | RS      | R3       | 12     | RS     |
-| GPIO_PIN_10  | GpioAction::BUTTON_PRESS_A1     | A1              | Guide  | Home    | PS       | 13     | ~      |
-| GPIO_PIN_27  | GpioAction::BUTTON_PRESS_A2     | A2              | ~      | Capture | ~        | 14     | ~      |
+| GPIO_PIN_10  | GpioAction::BUTTON_PRESS_S1     | S1              | Back   | Minus   | Select   | 9      | Coin   |
+| GPIO_PIN_27  | GpioAction::BUTTON_PRESS_S2     | S2              | Start  | Plus    | Start    | 10     | Start  |
 | GPIO_PIN_21  | GpioAction::BUTTON_PRESS_FN     | Hotkey Function |        |         |          |        |        |
 
 ## Boot Input Modes
@@ -45,8 +45,8 @@ The default input mode is PS4. Hold a button while plugging in to change it:
 
 | Combo             | Action  |
 |-------------------|---------|
-| Fn + A1           | Home    |
-| Fn + A2           | Capture |
+| Fn + S2           | Home    |
+| Fn + S1           | Capture |
 | Fn + P1 + P3 + P4 | Reboot  |
 
 ## RGB light profiles
