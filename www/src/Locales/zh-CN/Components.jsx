@@ -18,5 +18,6 @@ export default {
 	},
 	'keyboard-mapper': {
 		'key-header': '按键',
+		'send-key-header': '发送按键',
 	},
 };
