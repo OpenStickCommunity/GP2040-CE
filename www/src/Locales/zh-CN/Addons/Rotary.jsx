@@ -19,4 +19,5 @@ export default {
 	'encoder-mode-dpad-x': '十字键 左/右',
 	'encoder-mode-dpad-y': '十字键 上/下',
 	'encoder-mode-volume': '音量调节 (仅限键盘模式)',
+	'encoder-mode-turntable': '转盘',
 };

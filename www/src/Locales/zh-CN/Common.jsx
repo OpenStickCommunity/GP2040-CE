@@ -7,6 +7,8 @@ export default {
 	'saved-success-message': '已保存！请重启您的设备',
 	'saved-error-message': '无法保存',
 	'switch-enabled': '启用',
+	'status-enabled': '已启用',
+	'status-disabled': '已禁用',
 	'lock-macro': '锁定宏',
 	'lock-buttons': '锁定按键',
 	'loading-text': '加载中...',
