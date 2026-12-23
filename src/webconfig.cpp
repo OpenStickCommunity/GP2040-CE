@@ -1,5 +1,7 @@
 #include "config.pb.h"
 #include "base64.h"
+#include "addons/amiibo.h"
+#include "addons/nfcreader.h"
 #include "hardware/adc.h"
 #include "addons/analog.h"
 #include "helper.h"
@@ -638,6 +640,189 @@ std::string getDisplayOptions() // Manually set Document Attributes for the disp
     writeCustomLayout(displayOptions.customLayoutB.bytes, displayOptions.customLayoutB.size, doc, "customLayoutB");
 
     return serialize_json(doc);
+}
+
+std::string getAmiiboSlots()
+{
+    DynamicJsonDocument doc(LWIP_HTTPD_POST_MAX_PAYLOAD_LEN);
+    JsonArray slots = doc.createNestedArray("slots");
+    for (uint8_t i = 0; i < AMIIBO_SLOT_COUNT; i++) {
+        JsonObject slot = slots.createNestedObject();
+        slot["filled"] = AmiiboAddon::slotFilled(i);
+        slot["name"] = AmiiboAddon::slotName(i);
+        slot["size"] = AmiiboAddon::slotSize(i);
+        slot["randomizeSerial"] = AmiiboAddon::slotRandomizeSerial(i);
+    }
+    return serialize_json(doc);
+}
+
+static bool decodeAmiiboUpload(const std::string & encoded, std::string & decoded)
+{
+    return encoded.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=") == std::string::npos
+        && Base64::Decode(encoded, decoded) && Base64::Encode(decoded) == encoded;
+}
+
+std::string setAmiiboSlot()
+{
+    DynamicJsonDocument doc = get_post_data();
+    bool success = false;
+    if (doc["slot"].is<int>() && doc["data"].is<const char *>()) {
+        const int slot = doc["slot"];
+        const std::string encoded = doc["data"];
+        const std::string name = doc["name"] | "";
+        std::string decoded;
+        if (slot >= 0 && slot < AMIIBO_SLOT_COUNT && (encoded.size() == 720 || encoded.size() == 764)
+            && decodeAmiiboUpload(encoded, decoded)
+            && (decoded.size() == AMIIBO_DATA_SIZE || decoded.size() == AMIIBO_FILE_SIZE))
+            success = AmiiboAddon::writeSlot(slot, reinterpret_cast<const uint8_t *>(decoded.data()), decoded.size(), name.c_str());
+    }
+    DynamicJsonDocument result(128);
+    result["success"] = success;
+    return serialize_json(result);
+}
+
+std::string setAmiiboSlotOptions()
+{
+    DynamicJsonDocument doc = get_post_data();
+    bool success = false;
+    if (doc["slot"].is<int>() && doc["randomizeSerial"].is<bool>()) {
+        const int slot = doc["slot"];
+        if (slot >= 0 && slot < AMIIBO_SLOT_COUNT)
+            success = AmiiboAddon::setSlotRandomizeSerial(slot, doc["randomizeSerial"].as<bool>());
+    }
+    DynamicJsonDocument result(128);
+    result["success"] = success;
+    return serialize_json(result);
+}
+
+std::string clearAmiiboSlot()
+{
+    DynamicJsonDocument doc = get_post_data();
+    const int slot = doc["slot"].is<int>() ? doc["slot"].as<int>() : -1;
+    DynamicJsonDocument result(128);
+    result["success"] = slot >= 0 && slot < AMIIBO_SLOT_COUNT && AmiiboAddon::clearSlot(slot);
+    return serialize_json(result);
+}
+
+std::string getAmiiboKeys()
+{
+    DynamicJsonDocument doc(256);
+    const bool unfixed = AmiiboAddon::keyPresent(false);
+    const bool locked = AmiiboAddon::keyPresent(true);
+    doc["unfixed"] = unfixed;
+    doc["locked"] = locked;
+    doc["ready"] = unfixed && locked;
+    return serialize_json(doc);
+}
+
+std::string setAmiiboKey()
+{
+    DynamicJsonDocument doc = get_post_data();
+    bool success = false;
+    if (doc["type"].is<const char *>() && doc["data"].is<const char *>()) {
+        const std::string type = doc["type"];
+        const std::string encoded = doc["data"];
+        std::string decoded;
+        if ((type == "unfixed" || type == "locked") && encoded.size() == 108
+            && decodeAmiiboUpload(encoded, decoded) && decoded.size() == AMIIBO_KEY_SIZE)
+            success = AmiiboAddon::writeKey(type == "locked", reinterpret_cast<const uint8_t *>(decoded.data()), decoded.size());
+    }
+    DynamicJsonDocument result(128);
+    result["success"] = success;
+    return serialize_json(result);
+}
+
+std::string clearAmiiboKeys()
+{
+    DynamicJsonDocument result(128);
+    result["success"] = AmiiboAddon::clearKeys();
+    return serialize_json(result);
+}
+
+static std::string uidToHex(const uint8_t * uid, size_t length)
+{
+    char hex[NFC_UID_MAX_SIZE * 2 + 1] = {};
+    for (size_t i = 0; i < length && i < NFC_UID_MAX_SIZE; i++)
+        snprintf(&hex[i * 2], 3, "%02X", uid[i]);
+    return hex;
+}
+
+static size_t hexToUid(const char * hex, uint8_t * uid)
+{
+    const size_t length = hex != nullptr ? strlen(hex) : 0;
+    if (length == 0 || length % 2 != 0 || length > NFC_UID_MAX_SIZE * 2)
+        return 0;
+    for (size_t i = 0; i < length / 2; i++) {
+        char byte[3] = { hex[i * 2], hex[i * 2 + 1], 0 };
+        char * end = nullptr;
+        uid[i] = (uint8_t)strtoul(byte, &end, 16);
+        if (*end != 0)
+            return 0;
+    }
+    return length / 2;
+}
+
+std::string getNFCReaderStatus()
+{
+    DynamicJsonDocument doc(512);
+    const NFCReaderStatus status = NFCReaderAddon::status();
+    doc["enabled"] = status.enabled;
+    doc["detected"] = status.detected;
+    doc["firmware"] = status.firmware;
+    doc["tagPresent"] = status.tagPresent;
+    doc["uid"] = status.tagPresent ? uidToHex(status.uid, status.uidLength) : "";
+    doc["amiibo"] = status.amiibo;
+    doc["hasSignature"] = status.hasSignature;
+    doc["i2cScan"] = status.i2cScan;
+    doc["note"] = status.note;
+    return serialize_json(doc);
+}
+
+std::string getNFCReaderOptions()
+{
+    const size_t capacity = JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(NFC_TAG_COUNT)
+        + NFC_TAG_COUNT * (JSON_OBJECT_SIZE(NFCReaderTag_msg.field_count) + sizeof(NFCReaderTag::name) + NFC_UID_MAX_SIZE * 2 + 1);
+    DynamicJsonDocument doc(capacity);
+    const NFCReaderOptions & options = Storage::getInstance().getAddonOptions().nfcReaderOptions;
+    JsonArray tags = doc.createNestedArray("tags");
+    for (pb_size_t i = 0; i < options.tags_count; i++) {
+        const NFCReaderTag & tag = options.tags[i];
+        JsonObject entry = tags.createNestedObject();
+        entry["name"] = tag.name;
+        entry["uid"] = uidToHex(tag.uid.bytes, tag.uid.size);
+        entry["actionType"] = tag.actionType;
+        entry["hotkey"] = tag.hotkey;
+        entry["buttonMask"] = tag.buttonMask;
+        entry["holdMs"] = tag.holdMs;
+    }
+    return serialize_json(doc);
+}
+
+std::string setNFCReaderOptions()
+{
+    DynamicJsonDocument doc = get_post_data();
+    NFCReaderOptions & options = Storage::getInstance().getAddonOptions().nfcReaderOptions;
+    pb_size_t count = 0;
+    for (JsonObject entry : doc["tags"].as<JsonArray>()) {
+        NFCReaderTag & tag = options.tags[count];
+        tag = NFCReaderTag_init_zero;
+        tag.uid.size = hexToUid(entry["uid"], tag.uid.bytes);
+        if (tag.uid.size == 0)
+            continue;
+        strncpy(tag.name, entry["name"] | "", sizeof(tag.name) - 1);
+        tag.actionType = entry["actionType"].as<NFCTagActionType>();
+        tag.hotkey = entry["hotkey"].as<GamepadHotkey>();
+        tag.buttonMask = entry["buttonMask"].as<uint32_t>();
+        tag.holdMs = entry["holdMs"].as<uint32_t>();
+        if (++count >= NFC_TAG_COUNT)
+            break;
+    }
+    options.tags_count = count;
+
+    EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    DynamicJsonDocument result(128);
+    result["success"] = true;
+    return serialize_json(result);
 }
 
 std::string getSplashImage()
@@ -2755,6 +2940,12 @@ std::string setAddonOptions()
     ReactiveLEDOptions& reactiveLEDOptions = Storage::getInstance().getAddonOptions().reactiveLEDOptions;
     docToValue(reactiveLEDOptions.enabled, doc, "ReactiveLEDAddonEnabled");
 
+    AmiiboOptions& amiiboOptions = Storage::getInstance().getAddonOptions().amiiboOptions;
+    docToValue(amiiboOptions.enabled, doc, "AmiiboAddonEnabled");
+
+    NFCReaderOptions& nfcReaderOptions = Storage::getInstance().getAddonOptions().nfcReaderOptions;
+    docToValue(nfcReaderOptions.enabled, doc, "NFCReaderAddonEnabled");
+
     DRV8833RumbleOptions& drv8833RumbleOptions = Storage::getInstance().getAddonOptions().drv8833RumbleOptions;
     docToValue(drv8833RumbleOptions.enabled, doc, "DRV8833RumbleAddonEnabled");
     docToPin(drv8833RumbleOptions.leftMotorPin, doc, "drv8833RumbleLeftMotorPin");
@@ -3294,6 +3485,12 @@ std::string getAddonOptions()
     ReactiveLEDOptions& reactiveLEDOptions = Storage::getInstance().getAddonOptions().reactiveLEDOptions;
     writeDoc(doc, "ReactiveLEDAddonEnabled", reactiveLEDOptions.enabled);
 
+    const AmiiboOptions& amiiboOptions = Storage::getInstance().getAddonOptions().amiiboOptions;
+    writeDoc(doc, "AmiiboAddonEnabled", amiiboOptions.enabled);
+
+    const NFCReaderOptions& nfcReaderOptions = Storage::getInstance().getAddonOptions().nfcReaderOptions;
+    writeDoc(doc, "NFCReaderAddonEnabled", nfcReaderOptions.enabled);
+
     const DRV8833RumbleOptions& drv8833RumbleOptions = Storage::getInstance().getAddonOptions().drv8833RumbleOptions;
     writeDoc(doc, "DRV8833RumbleAddonEnabled", drv8833RumbleOptions.enabled);
     writeDoc(doc, "drv8833RumbleLeftMotorPin", cleanPin(drv8833RumbleOptions.leftMotorPin));
@@ -3729,6 +3926,16 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/setKeyMappings", setKeyMappings },
     { "/api/setProfileKeyMappings", setProfileKeyMappings },
     { "/api/setAddonsOptions", setAddonOptions },
+    { "/api/getAmiiboSlots", getAmiiboSlots },
+    { "/api/setAmiiboSlotOptions", setAmiiboSlotOptions },
+    { "/api/getAmiiboKeys", getAmiiboKeys },
+    { "/api/setAmiiboKey", setAmiiboKey },
+    { "/api/clearAmiiboKeys", clearAmiiboKeys },
+    { "/api/setAmiiboSlot", setAmiiboSlot },
+    { "/api/clearAmiiboSlot", clearAmiiboSlot },
+    { "/api/getNFCReaderStatus", getNFCReaderStatus },
+    { "/api/getNFCReaderOptions", getNFCReaderOptions },
+    { "/api/setNFCReaderOptions", setNFCReaderOptions },
     { "/api/setMacroAddonOptions", setMacroAddonOptions },
     { "/api/setPS4Options", setPS4Options },
     { "/api/setWiiControls", setWiiControls },

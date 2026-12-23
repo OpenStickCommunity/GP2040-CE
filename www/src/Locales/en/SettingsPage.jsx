@@ -322,6 +322,10 @@ export default {
 		'absolute-analog-7': 'Absolute Analog 7',
 		'absolute-analog-8': 'Absolute Analog 8',
 		'absolute-analog-9': 'Absolute Analog 9',
+		'amiibo-1': 'Amiibo 1',
+		'amiibo-2': 'Amiibo 2',
+		'amiibo-3': 'Amiibo 3',
+		'amiibo-4': 'Amiibo 4',
 	},
 	'forced-setup-mode-label': 'Forced Setup Mode',
 	'forced-setup-mode-options': {

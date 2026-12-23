@@ -786,6 +786,100 @@ async function clearAnimationButtonTestMode(options) {
 	}
 }
 
+async function getAmiiboSlots() {
+	try {
+		const response = await Http.get(`${baseUrl}/api/getAmiiboSlots`);
+		return response.data?.slots;
+	} catch (error) {
+		console.error(error);
+	}
+}
+
+async function setAmiiboSlot({ slot, name, data }) {
+	return Http.post(`${baseUrl}/api/setAmiiboSlot`, { slot, name, data })
+		.then((response) => response.data?.success)
+		.catch(console.error);
+}
+
+async function setAmiiboSlotOptions({ slot, randomizeSerial }) {
+	try {
+		const response = await Http.post(`${baseUrl}/api/setAmiiboSlotOptions`, {
+			slot,
+			randomizeSerial,
+		});
+		return response.data?.success === true;
+	} catch {
+		return false;
+	}
+}
+
+async function clearAmiiboSlot(slot) {
+	return Http.post(`${baseUrl}/api/clearAmiiboSlot`, { slot })
+		.then((response) => response.data?.success)
+		.catch(console.error);
+}
+
+// Never log upload errors: HTTP error objects may contain the key payload.
+async function getAmiiboKeys() {
+	try {
+		const response = await Http.get(`${baseUrl}/api/getAmiiboKeys`);
+		return response.data;
+	} catch {
+		return undefined;
+	}
+}
+
+async function setAmiiboKey({ type, data }) {
+	try {
+		const response = await Http.post(`${baseUrl}/api/setAmiiboKey`, {
+			type,
+			data,
+		});
+		return response.data?.success === true;
+	} catch {
+		return false;
+	}
+}
+
+async function clearAmiiboKeys() {
+	try {
+		const response = await Http.post(`${baseUrl}/api/clearAmiiboKeys`, {});
+		return response.data?.success === true;
+	} catch {
+		return false;
+	}
+}
+
+async function getNFCReaderStatus() {
+	try {
+		const response = await Http.get(`${baseUrl}/api/getNFCReaderStatus`);
+		return response.data;
+	} catch {
+		return undefined;
+	}
+}
+
+async function getNFCReaderOptions() {
+	try {
+		const response = await Http.get(`${baseUrl}/api/getNFCReaderOptions`);
+		return response.data;
+	} catch {
+		return undefined;
+	}
+}
+
+async function setNFCReaderOptions(options) {
+	try {
+		const response = await Http.post(
+			`${baseUrl}/api/setNFCReaderOptions`,
+			options,
+		);
+		return response.data?.success === true;
+	} catch {
+		return false;
+	}
+}
+
 export default {
 	resetSettings,
 	getAnimationOptions,
@@ -827,6 +921,16 @@ export default {
 	getHETriggerCalibrations,
 	setHETriggerOptions,
 	getReactiveLEDs,
+	getAmiiboKeys,
+	setAmiiboKey,
+	clearAmiiboKeys,
+	getAmiiboSlots,
+	setAmiiboSlot,
+	setAmiiboSlotOptions,
+	clearAmiiboSlot,
+	getNFCReaderStatus,
+	getNFCReaderOptions,
+	setNFCReaderOptions,
 	setReactiveLEDs,
 	getButtonLayouts,
 	getButtonLayoutDefs,

@@ -990,6 +990,8 @@ app.get('/api/getAddonsOptions', (req, res) => {
 		PCF8575AddonEnabled: 1,
 		DRV8833RumbleAddonEnabled: 1,
 		ReactiveLEDAddonEnabled: 1,
+		AmiiboAddonEnabled: 1,
+		NFCReaderAddonEnabled: 1,
 		GamepadUSBHostAddonEnabled: 1,
 		tg16PadOePin: -1,
 		tg16PadSelectPin: -1,
@@ -1599,6 +1601,120 @@ app.get('/api/getBootModeOptions', (req, res) => {
 app.post('/api/*', (req, res) => {
 	console.log(req.body);
 	return res.send(req.body);
+});
+
+// Track only presence in the mock; never retain or return uploaded key material.
+const amiiboKeys = { unfixed: false, locked: false };
+app.get('/api/getAmiiboKeys', (req, res) => {
+	return res.send({
+		...amiiboKeys,
+		ready: amiiboKeys.unfixed && amiiboKeys.locked,
+	});
+});
+app.post('/api/setAmiiboKey', (req, res) => {
+	const { type, data } = req.body;
+	if (
+		!['unfixed', 'locked'].includes(type) ||
+		typeof data !== 'string' ||
+		!/^[A-Za-z0-9+/]{107}=$/.test(data) ||
+		Buffer.from(data, 'base64').length !== 80
+	) {
+		return res.status(400).send({ success: false });
+	}
+	amiiboKeys[type] = true;
+	return res.send({ success: true });
+});
+app.post('/api/clearAmiiboKeys', (req, res) => {
+	amiiboKeys.unfixed = false;
+	amiiboKeys.locked = false;
+	return res.send({ success: true });
+});
+
+// Synthetic metadata only: the mock does not retain dumps or perform cryptography.
+const emptyAmiiboSlot = () => ({
+	filled: false,
+	name: '',
+	size: 0,
+	randomizeSerial: false,
+});
+const amiiboSlots = [
+	{ filled: true, name: 'Example', size: 540, randomizeSerial: true },
+	...Array.from({ length: 3 }, emptyAmiiboSlot),
+];
+const validAmiiboSlot = (slot) =>
+	Number.isInteger(slot) && slot >= 0 && slot < amiiboSlots.length;
+app.get('/api/getAmiiboSlots', (req, res) => res.send({ slots: amiiboSlots }));
+app.post('/api/setAmiiboSlot', (req, res) => {
+	const { slot, name, data } = req.body;
+	if (
+		!validAmiiboSlot(slot) ||
+		typeof name !== 'string' ||
+		typeof data !== 'string' ||
+		!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+			data,
+		)
+	)
+		return res.status(400).send({ success: false });
+	const size = Buffer.from(data, 'base64').length;
+	if (![540, 572].includes(size))
+		return res.status(400).send({ success: false });
+	const randomizeSerial = amiiboSlots[slot].filled
+		? amiiboSlots[slot].randomizeSerial
+		: false;
+	amiiboSlots[slot] = {
+		filled: true,
+		name: name.substring(0, 31),
+		size,
+		randomizeSerial,
+	};
+	return res.send({ success: true });
+});
+app.post('/api/setAmiiboSlotOptions', (req, res) => {
+	const { slot, randomizeSerial } = req.body;
+	if (
+		!validAmiiboSlot(slot) ||
+		typeof randomizeSerial !== 'boolean' ||
+		!amiiboSlots[slot].filled
+	)
+		return res.status(400).send({ success: false });
+	amiiboSlots[slot].randomizeSerial = randomizeSerial;
+	return res.send({ success: true });
+});
+app.post('/api/clearAmiiboSlot', (req, res) => {
+	const { slot } = req.body;
+	if (!validAmiiboSlot(slot)) return res.status(400).send({ success: false });
+	amiiboSlots[slot] = emptyAmiiboSlot();
+	return res.send({ success: true });
+});
+app.get('/api/getNFCReaderStatus', (req, res) =>
+	res.send({
+		enabled: true,
+		detected: true,
+		firmware: '1.6',
+		tagPresent: true,
+		uid: '04A1B2C3D4E5F6',
+		amiibo: true,
+		hasSignature: true,
+		i2cScan: '',
+		note: '',
+	}),
+);
+let nfcReaderTags = [
+	{
+		name: 'Profile card',
+		uid: '04A1B2C3D4E5F6',
+		actionType: 1,
+		hotkey: 0,
+		buttonMask: 0,
+		holdMs: 100,
+	},
+];
+app.get('/api/getNFCReaderOptions', (req, res) =>
+	res.send({ tags: nfcReaderTags }),
+);
+app.post('/api/setNFCReaderOptions', (req, res) => {
+	nfcReaderTags = (req.body.tags ?? []).slice(0, 8);
+	return res.send({ success: true });
 });
 
 app.listen(port, () => {

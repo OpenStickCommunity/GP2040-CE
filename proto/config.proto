@@ -1029,6 +1029,27 @@ message AbsoluteAnalogOptions
     repeated AbsoluteAnalogEntry entries = 2 [(nanopb).max_count = 9];
 }
 
+message AmiiboOptions
+{
+    optional bool enabled = 1;
+}
+
+message NFCReaderTag
+{
+    optional string name = 1 [(nanopb).max_length = 16];
+    optional bytes uid = 2 [(nanopb).max_size = 10];
+    optional NFCTagActionType actionType = 3;
+    optional GamepadHotkey hotkey = 4;
+    optional uint32 buttonMask = 5;
+    optional uint32 holdMs = 6;
+}
+
+message NFCReaderOptions
+{
+    optional bool enabled = 1;
+    repeated NFCReaderTag tags = 2 [(nanopb).max_count = 8];
+}
+
 message AddonOptions
 {
     optional BootselButtonOptions bootselButtonOptions = 1;
@@ -1066,6 +1087,8 @@ message AddonOptions
     optional HostLightingOptions hostLightingOptions = 33;
     optional LightingReportOptions lightingReportOptions = 34;
     optional AbsoluteAnalogOptions absoluteAnalogOptions = 35;
+    optional AmiiboOptions amiiboOptions = 36;
+    optional NFCReaderOptions nfcReaderOptions = 37;
 }
 
 message MigrationHistory

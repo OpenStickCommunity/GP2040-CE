@@ -28,6 +28,8 @@
 #include "addons/i2canalog1115.h"
 #include "addons/i2canalog1219.h"
 #include "addons/reverse.h"
+#include "addons/amiibo.h"
+#include "addons/nfcreader.h"
 #include "addons/turbo.h"
 #include "addons/spi_analog_ads1256.h"
 #include "addons/wiiext.h"
@@ -126,10 +128,12 @@ void GP2040::setup() {
 	addons.LoadAddon(new RotaryEncoderInput());
 	addons.LoadAddon(new PCF8575Addon());
 	addons.LoadAddon(new TG16padInput());
+	addons.LoadAddon(new NFCReaderInputAddon());
 
 	// Input override addons
 	addons.LoadAddon(new AbsoluteAnalogAddon()); // Overrides analog stick input
 	addons.LoadAddon(new ReverseInput());
+	addons.LoadAddon(new AmiiboAddon());
 	addons.LoadAddon(new TurboInput()); // Turbo overrides button states and should be close to the end
 	addons.LoadAddon(new InputMacro());
 

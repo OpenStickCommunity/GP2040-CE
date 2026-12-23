@@ -364,7 +364,11 @@ export enum GpioAction {
     ABSOLUTE_ANALOG_6 = 148,
     ABSOLUTE_ANALOG_7 = 149,
     ABSOLUTE_ANALOG_8 = 150,
-    ABSOLUTE_ANALOG_9 = 151
+    ABSOLUTE_ANALOG_9 = 151,
+    BUTTON_PRESS_AMIIBO_1 = 152,
+    BUTTON_PRESS_AMIIBO_2 = 153,
+    BUTTON_PRESS_AMIIBO_3 = 154,
+    BUTTON_PRESS_AMIIBO_4 = 155
 }
 
 export enum AbsoluteAnalogStick {
@@ -467,7 +471,11 @@ export enum GamepadHotkey {
     HOTKEY_ABSOLUTE_ANALOG_6 = 97,
     HOTKEY_ABSOLUTE_ANALOG_7 = 98,
     HOTKEY_ABSOLUTE_ANALOG_8 = 99,
-    HOTKEY_ABSOLUTE_ANALOG_9 = 100
+    HOTKEY_ABSOLUTE_ANALOG_9 = 100,
+    HOTKEY_AMIIBO_1 = 101,
+    HOTKEY_AMIIBO_2 = 102,
+    HOTKEY_AMIIBO_3 = 103,
+    HOTKEY_AMIIBO_4 = 104
 }
 
 export enum LEDFormat_Proto {
@@ -589,6 +597,12 @@ export enum PS4ControllerType {
     PS4_WHEEL = 6,
     PS4_ARCADESTICK = 7,
     PS4_HOTAS = 8
+}
+
+export enum NFCTagActionType {
+    NFC_TAG_ACTION_NONE = 0,
+    NFC_TAG_ACTION_HOTKEY = 1,
+    NFC_TAG_ACTION_BUTTONS = 2
 }
 
 export enum MacroType {
