@@ -52,7 +52,7 @@ export default {
 	'quick-calibration-instructions':
 		'모든 키가 눌리지 않은 상태로 시작합니다. 각 키를 끝까지 눌렀다가 놓으면 전체 이동 거리가 기록되며 녹색으로 표시됩니다.' +
 		'작업 후 완료를 클릭해주세요. 녹색으로 표시된 키만 업데이트되며 작동 지점은 동일한 비율로 유지됩니다.' +
-		'끝난 후에는 트리거 값 저장 클릭을 잊지 마세요.',
+		'끝난 후에는 저장 클릭을 잊지 마세요.',
 	'quick-raw-label': 'RAW',
 	'quick-min-label': '최소',
 	'quick-max-label': '최대',
@@ -69,7 +69,6 @@ export default {
 	'finish-calibration-text': '보정 완료',
 	'calibrate-idle-button': '유휴 상태 보정',
 	'calibrate-pressed-button': '눌림 상태 보정',
-	'save-button': '트리거 값 저장',
 	'manual-text': '수동 조정',
 	'restart-text': '재시작',
 	'pressed-text': '눌림!',

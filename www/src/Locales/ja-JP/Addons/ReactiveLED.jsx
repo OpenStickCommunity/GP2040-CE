@@ -1,6 +1,5 @@
 export default {
 	'header-text': 'リアクティブ LED',
-	'button-save': 'LED 保存',
 	'led-pin-label': 'LED 端子',
 	'led-action-label': 'アクション',
 	'led-mode-up-label': 'デフォルトモード',

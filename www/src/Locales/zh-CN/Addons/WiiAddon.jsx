@@ -49,5 +49,4 @@ export default {
 	'controller-analog-axis-x': 'X +/- 轴',
 	'controller-analog-axis-y': 'Y +/- 轴',
 	'controller-analog-axis-trigger': '扳机轴',
-	'button-save': '保存控制器设置',
 };

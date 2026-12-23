@@ -1,15 +1,7 @@
-import {
-	FormEvent,
-	memo,
-	useCallback,
-	useContext,
-	useEffect,
-	useState,
-} from 'react';
+import { memo, useCallback, useContext, useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import {
-	Alert,
 	Button,
 	Col,
 	Form,
@@ -30,6 +22,7 @@ import useProfilesStore, {
 	MaskPayload,
 	MAX_PROFILES,
 } from '../Store/useProfilesStore';
+import useSaveStore from '../Store/useSaveStore';
 
 import Section from '../Components/Section';
 import CustomSelect from '../Components/CustomSelect';
@@ -48,6 +41,7 @@ import {
 } from '../Components/AdvancedSOCD';
 import useLedsPreview from '../Hooks/useLedsPreview';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
+import { isSameSetting, useHeaderSave } from '../Hooks/useHeaderSave';
 
 type OptionType = {
 	label: string;
@@ -397,7 +391,6 @@ const PinSection = memo(function PinSection({
 	const { t } = useTranslation('');
 	const copyBaseProfile = useProfilesStore((state) => state.copyBaseProfile);
 	const setProfilePin = useProfilesStore((state) => state.setProfilePin);
-	const saveProfiles = useProfilesStore((state) => state.saveProfiles);
 	const toggleProfileEnabled = useProfilesStore(
 		(state) => state.toggleProfileEnabled,
 	);
@@ -419,24 +412,10 @@ const PinSection = memo(function PinSection({
 	const [activeProfile, setActiveProfile] = useState(0);
 	const [gamepadOptions, setGamepadOptions] = useState({});
 
-	const { updateUsedPins, buttonLabels, setLoading } = useContext(AppContext);
+	const { buttonLabels, setLoading } = useContext(AppContext);
 	const { buttonLabelType, swapTpShareLabels } = buttonLabels;
 	const CURRENT_BUTTONS = getButtonLabels(buttonLabelType, swapTpShareLabels);
 	const buttonNames = omit(CURRENT_BUTTONS, ['label', 'value']);
-
-	const [saveMessage, setSaveMessage] = useState('');
-
-	const handleSubmit = useCallback(async (e: FormEvent<HTMLFormElement>) => {
-		e.preventDefault();
-		e.stopPropagation();
-		try {
-			await saveProfiles();
-			updateUsedPins();
-			setSaveMessage(t('Common:saved-success-message'));
-		} catch (error) {
-			setSaveMessage(t('Common:saved-error-message'));
-		}
-	}, []);
 
 	useEffect(() => {
 		async function getActiveProfile() {
@@ -465,7 +444,8 @@ const PinSection = memo(function PinSection({
 					profileLabel,
 				})}
 			>
-				<Form onSubmit={handleSubmit}>
+				{/* Saved from the header */}
+				<Form onSubmit={(e) => e.preventDefault()}>
 					<Row>
 						<Col md={7}>
 							<ProfileLabel profileIndex={profileIndex} />
@@ -559,9 +539,7 @@ const PinSection = memo(function PinSection({
 								{t(`PinMapping:profile-copy-base`)}
 							</Button>
 						)}
-						<Button type="submit">{t('Common:button-save-label')}</Button>
 					</div>
-					{saveMessage && <Alert variant="info">{saveMessage}</Alert>}
 				</Form>
 			</Section>
 		</>
@@ -576,10 +554,24 @@ export default function PinMapping() {
 	const fetchProfiles = useProfilesStore((state) => state.fetchProfiles);
 	const addProfile = useProfilesStore((state) => state.addProfile);
 	const profiles = useProfilesStore((state) => state.profiles);
+	const savedProfiles = useProfilesStore((state) => state.savedProfiles);
+	const saveProfiles = useProfilesStore((state) => state.saveProfiles);
 	const loadingProfiles = useProfilesStore((state) => state.loadingProfiles);
+	const reportSave = useSaveStore((state) => state.reportSave);
+	const { updateUsedPins } = useContext(AppContext);
 
 	const [pressedPin, setPressedPin] = useState<number | null>(null);
 	const { t } = useTranslation('');
+
+	useHeaderSave(async () => {
+		try {
+			await saveProfiles();
+			updateUsedPins();
+			reportSave('saved');
+		} catch (error) {
+			reportSave('failed');
+		}
+	}, !isSameSetting(profiles, savedProfiles));
 
 	useEffect(() => {
 		fetchProfiles();

@@ -31,6 +31,26 @@ nav.navbar {
 	.reset-settings-link {
 		color: #ff0000;
 	}
+
+	> .navbar-save {
+		margin-left: auto;
+		margin-right: 0.5rem;
+	}
+
+	.navbar-save {
+		position: relative;
+
+		.navbar-save-result {
+			position: absolute;
+			top: calc(100% + 0.5rem);
+			right: 0;
+			margin: 0;
+			padding: 0.5rem 0.75rem;
+			// Wrap long messages to keep them on screen
+			width: max-content;
+			max-width: min(24rem, calc(100vw - 6rem));
+		}
+	}
 }
 [data-bs-theme="dark"] {
 	nav.navbar {

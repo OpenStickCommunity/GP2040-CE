@@ -1,5 +1,12 @@
 import { useContext, useState } from 'react';
-import { Nav, NavDropdown, Navbar, Button, Modal } from 'react-bootstrap';
+import {
+	Alert,
+	Nav,
+	NavDropdown,
+	Navbar,
+	Button,
+	Modal,
+} from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AppContext } from '../Contexts/AppContext';
@@ -10,6 +17,8 @@ import './Navigation.scss';
 import WebApi from '../Services/WebApi';
 import ColorScheme from './ColorScheme';
 import LanguageSelector from './LanguageSelector';
+import SaveButton from './SaveButton';
+import useSaveStore from '../Store/useSaveStore';
 
 const BOOT_MODES = {
 	GAMEPAD: 0,
@@ -22,6 +31,7 @@ const Navigation = () => {
 
 	const [show, setShow] = useState(false);
 	const [isRebooting, setIsRebooting] = useState(null); // null because we want the button to assume untouched state
+	const unsavedChanges = useSaveStore((state) => state.dirty);
 
 	const handleClose = () => setShow(false);
 	const handleShow = () => {
@@ -60,6 +70,8 @@ const Navigation = () => {
 					/>
 				</Nav.Link>
 			</Navbar.Brand>
+			{/* Keep Save out of the menu on small screens */}
+			<SaveButton className="d-md-none" />
 			<Navbar.Toggle aria-controls="responsive-navbar-nav" />
 			<Navbar.Collapse id="basic-navbar-nav">
 				<Nav className="me-auto nav-menu">
@@ -158,6 +170,8 @@ const Navigation = () => {
 							))}
 						</FormSelect>
 					</div>
+					{/* The actions are in reverse order, so this is on the left */}
+					<SaveButton className="d-none d-md-block" />
 				</Nav>
 			</Navbar.Collapse>
 
@@ -166,6 +180,11 @@ const Navigation = () => {
 					<Modal.Title>{t('Navigation:reboot-modal-label')}</Modal.Title>
 				</Modal.Header>
 				<Modal.Body>
+					{unsavedChanges && isRebooting === null && (
+						<Alert variant="warning">
+							{t('Navigation:reboot-modal-unsaved-warning')}
+						</Alert>
+					)}
 					{isRebooting === -1
 						? t('Navigation:reboot-modal-success')
 						: t('Navigation:reboot-modal-body')}

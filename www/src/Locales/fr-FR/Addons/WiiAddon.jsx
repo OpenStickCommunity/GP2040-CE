@@ -59,5 +59,4 @@ export default {
 	'controller-analog-axis-x': 'Axe X +/-',
 	'controller-analog-axis-y': 'Axe Y +/-',
 	'controller-analog-axis-trigger': 'Déclencheur',
-	'button-save': 'Enregistrer les Contrôleurs',
 };
