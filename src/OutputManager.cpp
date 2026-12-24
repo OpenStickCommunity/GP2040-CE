@@ -19,7 +19,8 @@ void OutputManager::dispatch(Gamepad* gamepad) {
     //   byte 0   : Buttons 1..8   (B1, B2, B3, B4, L1, R1, L2, R2)
     //   byte 1   : Buttons 9..16  (S1, S2, L3, R3, Up, Down, Left, Right)
     //   byte 2   : Buttons 17..18 (A1, A2) + 6 padding bits
-    //   byte 3-8 : X, Y, Z, Rz sticks and Rx/Ry analog triggers
+    //   byte 3-6 : X, Y, Z, Rx sticks (signed -127..127, centered at 0)
+    //   byte 7-8 : Ry/Rz analog triggers (same signed range, 0 released .. 127 full)
     // Order follows the W3C Standard Gamepad layout; the D-pad is sent as discrete buttons.
     uint8_t report[9] = {};
     const GamepadState& state = gamepad->state;
@@ -51,17 +52,25 @@ void OutputManager::dispatch(Gamepad* gamepad) {
         (gamepad->pressedA1() ? (1u << 0) : 0) |  // Button 17
         (gamepad->pressedA2() ? (1u << 1) : 0);   // Button 18
 
+    // Sticks map to signed -127..127 with GAMEPAD_JOYSTICK_MID at exactly 0.
     const auto toHidAxis = [](uint16_t value) {
-        return static_cast<uint8_t>(
-            (static_cast<uint32_t>(value) * 255u + 32767u) / 65535u);
+        int32_t scaled = (static_cast<int32_t>(value) - GAMEPAD_JOYSTICK_MID) * 127 / GAMEPAD_JOYSTICK_MID;
+        if (scaled > 127) scaled = 127;
+        if (scaled < -127) scaled = -127;
+        return static_cast<uint8_t>(static_cast<int8_t>(scaled));
     };
 
     report[3] = toHidAxis(state.lx);
     report[4] = toHidAxis(state.ly);
     report[5] = toHidAxis(state.rx);
     report[6] = toHidAxis(state.ry);
-    report[7] = state.lt;
-    report[8] = state.rt;
+    // Triggers occupy 0..127 of the signed range, so released reads centered.
+    const auto toHidTrigger = [](uint8_t value) {
+        return static_cast<uint8_t>((static_cast<uint16_t>(value) * 127u + 127u) / 255u);
+    };
+
+    report[7] = toHidTrigger(state.lt);
+    report[8] = toHidTrigger(state.rt);
 
     BLEHIDManager::getInstance().sendReport(report, sizeof(report));
 #else

@@ -56,7 +56,8 @@ static_assert(CONFIG_STORAGE_END <= PICO_FLASH_SIZE_BYTES,
 // HID Report Descriptor: Report ID 1 + 18 generic HID buttons + 6 padding bits
 //   + 4 stick axes and 2 trigger axes = 9-byte report body.
 //   Button order follows the W3C Standard Gamepad layout, with the D-pad as
-//   discrete buttons 13..16 (no hat switch). All four stick axes and both triggers are sent.
+//   discrete buttons 13..16 (no hat switch). All four stick axes and both triggers are sent;
+//   axes use a symmetric signed range so idle sticks and triggers read exactly 0 on hosts.
 // The Report ID is carried by the GATT Report Reference descriptor, not the notification.
 static const uint8_t hid_report_descriptor[] = {
     0x05, 0x01,              // USAGE_PAGE (Generic Desktop)
@@ -84,15 +85,19 @@ static const uint8_t hid_report_descriptor[] = {
     0x81, 0x03,              //   INPUT (Cnst,Var,Abs)
 
     // ── Sticks and triggers: LX, LY, RX, RY, LT, RT ─────────────────────────
+    // Chromium on Windows indexes generic axes by usage, not report offset.
+    // Keep the four stick usages contiguous before the two trigger usages.
+    // All axes use a symmetric signed range so centered sticks and released
+    // triggers (0) normalize to exactly 0; a fully pressed trigger (127) reads +1.
     0x05, 0x01,              //   USAGE_PAGE (Generic Desktop)
     0x09, 0x30,              //   USAGE (X)
     0x09, 0x31,              //   USAGE (Y)
     0x09, 0x32,              //   USAGE (Z)
-    0x09, 0x35,              //   USAGE (Rz)
     0x09, 0x33,              //   USAGE (Rx)
     0x09, 0x34,              //   USAGE (Ry)
-    0x15, 0x00,              //   LOGICAL_MINIMUM (0)
-    0x26, 0xFF, 0x00,        //   LOGICAL_MAXIMUM (255)
+    0x09, 0x35,              //   USAGE (Rz)
+    0x15, 0x81,              //   LOGICAL_MINIMUM (-127)
+    0x25, 0x7F,              //   LOGICAL_MAXIMUM (127)
     0x75, 0x08,              //   REPORT_SIZE (8)
     0x95, 0x06,              //   REPORT_COUNT (6)
     0x81, 0x02,              //   INPUT (Data,Var,Abs)
