@@ -1,22 +1,28 @@
-# Host Lighting
+# Host Lighting Protocol
 
 Host Lighting lets software on a connected PC drive a GP2040-CE board's RGB
-LEDs in real time over USB, alongside the normal controller function. A host
+LEDs and reactive LEDs in real time over USB, alongside the normal controller
+function. Its wire protocol is the Host Lighting Protocol (HLP). A host
 application can show game state, per-button effects or ambient scenes on the
-board's lights. The on-board animations return when the host stops.
+board's lights. It can also read the board's configuration, change its settings
+and input mode, and reboot it. The on-board animations return when the host
+stops.
 
 ## Overview
 
-- The Host Lighting add-on is disabled by default. While Host Lighting and its
-  optional USB functions are disabled, every input mode presents USB
-  descriptors byte-identical to stock firmware.
+- The Host Lighting add-on is disabled by default. Host Lighting is one of the
+  board's optional USB functions, with the lighting report and the keyboard
+  interface. While every USB function is disabled, every input mode presents
+  USB descriptors byte-identical to stock firmware.
 - XInput, Keyboard, Generic HID and SInput modes carry it. Console modes never
-  do. In XInput mode a console sees a stock controller unless Host Lighting's
-  or the lighting report's XInput Lighting, or the keyboard interface's XInput
-  Keyboard, is Always On.
+  do. In XInput mode a console sees a stock controller unless a USB function's
+  XInput setting is Always On.
 - The lighting report, its own add-on and off by default, gives software that
   drives lights through standard HID output values a red, green and blue
   value for each light.
+- A host can also light the reactive LEDs, the single-colour LEDs of the
+  Reactive LED add-on. Those it does not light react to their buttons as
+  usual.
 - The board's own animations return when the host releases control or
   disconnects. When the host stops or crashes they return within a timeout, 2 s
   by default.
@@ -25,9 +31,10 @@ board's lights. The on-board animations return when the host stops.
   Host software needs no per-board configuration and no update when a new board
   is released.
 - A host can also switch the input profile, animation, animation speed and
-  brightness as the board's hotkeys do, and change the input mode. It can set
-  the codes the Keyboard input mode and the keyboard interface send when the
-  user allows it.
+  brightness as the board's hotkeys do, and change the input mode. It can
+  reboot the board, into the web configurator or its UF2 bootloader. It can
+  set the codes the Keyboard input mode and the keyboard interface send when
+  the user allows it.
 
 Users need only this section, How it works, Supported modes and Lighting
 report. Host developers continue with Discovery and Typical host flow, and use
@@ -37,8 +44,9 @@ the Protocol reference as needed.
 
 The add-on is disabled by default, like all GP2040-CE add-ons. Enable it in the
 web configurator, under
-`Configuration > Add-Ons Configuration > Host Lighting`. Board makers can ship
-it enabled by defining `HOST_LIGHTING_ENABLED 1` in a board config.
+`Configuration > Add-Ons Configuration > Host Lighting Configuration`. Board
+makers can ship it enabled by defining `HOST_LIGHTING_ENABLED 1` in a board
+config.
 
 When enabled, supported input modes expose one extra vendor-defined HID
 interface next to the regular controller interface. Hosts exchange fixed
@@ -51,9 +59,12 @@ interface next to the regular controller interface. Hosts exchange fixed
   board's own animations resume when the host releases control, or when it
   sends no frame or keepalive for a configurable timeout (default 2 s). A
   crashed or disconnected host cannot leave the lights stuck.
-- **Whole-frame** takeover replaces all lighting. **Overlay** takeover replaces
-  only the pixels the host has staged, and the running animations show on the
-  rest.
+- **Whole-frame** takeover replaces all RGB lighting. **Overlay** takeover
+  replaces only the pixels the host has staged, and the running animations show
+  on the rest.
+- A reactive LED shows the host's level only while the host stages it, in
+  either takeover. Those it does not stage react to their buttons. All of them
+  react again when the host stops.
 - `HELLO` and the capability pages report the LED map, colour order, board
   identity and current state from the board's live configuration, user remaps
   included. A host can subscribe to be told when they change.
@@ -92,26 +103,27 @@ Lighting section, decides when the board presents the lighting interface.
 - **Always On**: The board presents the composite identity from boot. It works
   only on a PC while this is set.
 - **Off**: XInput mode has no lighting interface. The board presents the stock
-  XInput identity unless the keyboard interface's XInput Keyboard or the
-  lighting report's XInput Lighting is Always On, or either is Auto on a PC.
+  XInput identity unless another USB function's XInput setting is Always On,
+  or Auto on a PC.
 
-The keyboard interface's XInput Keyboard, on the web configurator's Settings
-page, and the lighting report's XInput Lighting take part in the same choice.
-Each setting counts only while its function is enabled. The board presents the
+Every USB function has an XInput setting, and they all take part in the same
+choice. The lighting report's is its own XInput Lighting. The keyboard
+interface's is XInput Keyboard, on the web configurator's Settings page. Each
+setting counts only while its function is enabled. The board presents the
 composite from boot when any setting is Always On. Otherwise it detects the
 host as in Auto when any setting is Auto. The composite carries each interface
 with a setting other than Off, in this order: the keyboard interface, the
 lighting report, the lighting interface.
 
 The composite presents its own USB identity, chosen so that Windows queries the
-MS OS descriptors that bind its Xbox 360 driver. A user USB ID override
+MS OS descriptors that bind its Xbox 360 driver. A user VID and PID override
 replaces that identity. Windows caches the result of the query for each
-VID:PID. An ID the PC has already seen on a device without those descriptors
-can leave the controller interface unbound on that PC.
+VID:PID. A VID and PID the PC has already seen on a device without those
+descriptors can leave the controller interface unbound on that PC.
 
 The lighting interface is HID class and enumerates regardless, so Host Lighting
-works under an overridden ID. If the controller side fails after an override in
-this mode, choose an ID that PC has not seen before.
+works under an overridden VID and PID. If the controller side fails after an
+override in this mode, choose a VID and PID that PC has not seen before.
 
 ## Lighting report
 
@@ -145,17 +157,17 @@ in a board config.
 Do not match VID:PID. It varies by input mode and user override. Enumerate HID
 devices and match the top-level collection:
 
-- Usage page `0xFF47`, usage `0x0002`. The usage is the protocol major version
+- Usage page `0xFF47`, usage `0x0001`. The usage is the protocol major version
   (Compatibility and versioning).
 - One 64-byte input report and one 64-byte output report, with no report IDs.
   Windows buffers are 65 bytes with a leading `0x00` report-ID byte.
 
 Then send `HELLO`. Require the `GPHL` magic (GP2040-CE Host Lighting) and
-protocol major version 2, and check that the reply lists the commands and pages
-the host uses. Bind a board persistently by the factory-unique board ID in the
+protocol major version 1. Check that the reply lists the commands and pages the
+host uses. Bind a board persistently by the factory-unique board ID in the
 `HELLO` reply, never by device path. A device path changes with the USB port,
-and with the lighting interface's number, which moves when the keyboard
-interface or the lighting report is turned on.
+and with the lighting interface's number, which moves when another USB function
+is turned on.
 
 On Linux a board's hidraw node is open only to root until a udev rule grants
 access. The [gp2040ce-hostlighting][tools] README gives a rule for the lighting
@@ -191,8 +203,10 @@ The simplest host, alone on a board, takes three steps.
 
 1. Discover the board and send `HELLO`.
 2. `STAGE` colours by action, a control's `GpioAction`, with `COMMIT_AFTER`.
-3. Repeat that `STAGE` at least twice per keepalive timeout (2 s by default)
-   while the colours should stay.
+   To light reactive LEDs too, first `STAGE` the same actions by reactive LED
+   action.
+3. Repeat those `STAGE` reports at least twice per keepalive timeout (2 s by
+   default) while the colours should stay.
 
 When it stops, the board's animations return.
 
@@ -200,8 +214,9 @@ The full flow adds the page reads, the claim that coordinates applications
 sharing a board, events and a clean shutdown.
 
 1. Discover by usage page and usage. Send `HELLO`. Require the `GPHL` magic and
-   major 2, check the capabilities the host uses, and bind by the board ID.
-2. Read page 8 with `GET_PAGE`. Read pages 0, 2-4 and 9-13 as the use case
+   major version 1, check the capabilities the host uses, and bind by the board
+   ID.
+2. Read page 8 with `GET_PAGE`. Read pages 0, 2-4 and 9-14 as the use case
    needs (table below).
 3. Send `CLAIM`. Make it exclusive to keep applications that do not claim from
    changing the board.
@@ -256,9 +271,10 @@ their change counters, which start again at 0 with each boot.
 
 | Use case | Commands and pages |
 |---|---|
-| Light a control by name | `HELLO`, then `STAGE` by action. No pages |
+| Light a control by name | `HELLO`, then `STAGE` by action, and by reactive LED action for its reactive LEDs. No pages |
 | Stream a whole frame | 8 |
 | Per-light effects with geometry | 8, 12 |
+| Light single reactive LEDs | `STAGE` by reactive LED; 14 |
 | Hand single lights back to the animation | `UNSTAGE` in overlay takeover. No pages |
 | Configure host inputs from the board | 9, 10 |
 | Read or set the codes the Keyboard input mode and the keyboard interface send | `SET_KEYBOARD_MAPPING`, when `HELLO` lists it; 1, 10, 11 |
@@ -267,18 +283,19 @@ their change counters, which start again at 0 with each boot.
 | Dim for a session, or set the brightness | `SET_BRIGHTNESS`, unsaved or saved; 1 for the step shown, 8 for the step count |
 | Set an animation's speeds | `SET_ANIMATION_SPEED`; 13 for the speeds, 8 for the step count |
 | Switch the input mode | `SET_INPUT_MODE`; 2, 4 |
+| Reboot the board, into the web configurator or its UF2 bootloader | `REBOOT`. No pages |
 | Show what each input mode needs and supports | 2, 3 |
 | Name actions, light kinds and the other values the pages carry | 3 |
-| Full inventory and UI | 0, 2-4, 8-13 |
+| Full inventory and UI | 0, 2-4, 8-14 |
 | Share a board with other applications | `CLAIM`, the generation; 1 |
 | Keep applications that do not claim off the board | `CLAIM` exclusive, `HOLDER` and the generation; 1 |
 | Stay current | `SUBSCRIBE`, or poll 1 |
 
 ## Protocol reference
 
-The wire protocol on this interface is the Host Lighting Protocol (HLP). The
-`GPHL` magic in `HELLO` replies and the `hlp-` prefix of the reference tools
-name it. This section describes HLP 2.0. Multi-byte fields are little-endian.
+The wire protocol on this interface is HLP. The `GPHL` magic in `HELLO` replies
+and the `hlp-` prefix of the reference tools name it. This section describes
+HLP 1.0. Multi-byte fields are little-endian.
 
 In the Protocol reference and the sections after it, the words must, must not,
 should, should not and may have the meanings RFC 2119 gives them. They are
@@ -327,11 +344,11 @@ Each quantity has one width wherever it appears:
 |---|---|
 | 3-bit | Claim generation (request flags bits 4-6; the low bits of its Holder byte) |
 | 4-bit | Addressing mode, pixel format (`[3]` of `STAGE`, `UNSTAGE` and `FILL`) |
-| 8-bit | Pin, key, kind, grid coordinate, enumerated value, string byte; sequence, takeover number, versions, page, profile, brightness, animation speed, player, palette slot, button layout, keyboard code, change counter, reply queue limit; counts, offsets and strides within one report |
+| 8-bit | Pin, key, kind, grid coordinate, enumerated value, string byte; sequence, takeover number, versions, page, profile, brightness, animation speed, player, palette slot, reactive LED ordinal, button layout, keyboard code, change counter, reply queue limit; counts, offsets and strides within one report |
 | 16-bit | LED index and count, light ordinal and count, animation ordinal, record index and count, control instance and instances, grid size, render rate, time in ms |
 | 16-bit, signed | Action, page 3 value |
-| 32-bit | State token, host token, boot hold pin mask |
-| 64-bit | Board ID |
+| 32-bit | State token, host token |
+| 64-bit | Board ID, boot hold pin mask |
 | 1 bit per member | Bitmaps: request flags (bits 0-3 and 7), claim flags (8), addressing modes (16), pixel formats (16), events (16), pages (32), commands (128), field groups (16), `STAGE` and `UNSTAGE` outcome (32), authentication methods (8), device types (16) |
 | Per format | Pixel: 24, 32 or 16 bits (Pixel formats) |
 
@@ -607,17 +624,18 @@ Session state lists what returns them to the defaults.
 
 `SUBSCRIBE` enables events (Events).
 
-Each pixel of the staged frame is staged or unstaged.
+Each pixel and reactive LED of the staged frame is staged or unstaged.
 
 | Command | Effect |
 |---|---|
-| `STAGE`, `UNSTAGE` | Change chosen LEDs (Staging) |
+| `STAGE`, `UNSTAGE` | Change chosen LEDs and reactive LEDs (Staging) |
 | `FILL` | Stages every LED below the addressable LED limit with one pixel |
-| `CLEAR` | Unstages every pixel and sets it to off |
+| `CLEAR` | Unstages every pixel and reactive LED, and sets every pixel to off |
 
 To fill the lights of one kind, send `STAGE` by kind with one entry. An
 unstaged pixel shows off in whole-frame takeover and the on-board animation in
-overlay. The takeover mode decides nothing else.
+overlay. An unstaged reactive LED shows its modes (page 14) in either. The
+takeover mode decides nothing else.
 
 `COMMIT` publishes the staged frame in one step and starts a takeover when none
 is live. The staged frame is kept while the takeover lasts, so the next frame
@@ -631,8 +649,9 @@ can stage only the pixels that change. A host that does so must:
 Either means that the takeover ended. The host's next frame can already have
 started a new one.
 
-`RELEASE` returns the LEDs to the on-board animations at once and clears the
-staged frame, even when no takeover is live. A claim survives it.
+`RELEASE` returns the LEDs to the on-board animations and the reactive LEDs to
+their modes at once, and clears the staged frame, even when no takeover is
+live. A claim survives it.
 
 The following refresh the keepalive of a live takeover and of an unsaved
 brightness step when they succeed, answered or not:
@@ -644,9 +663,9 @@ brightness step when they succeed, answered or not:
 An unsaved `SET_BRIGHTNESS` also restarts its own step's keepalive. No other
 command refreshes either. `HELLO` and `CLAIM` without these flags do not.
 
-When a takeover ends, the board returns to its animations and clears the staged
-frame as `CLEAR` does, so every takeover starts from an empty frame. Session
-state lists what ends a takeover.
+When a takeover ends, the board returns to its animations and the reactive LEDs
+to their modes. It clears the staged frame as `CLEAR` does, so every takeover
+starts from an empty frame. Session state lists what ends a takeover.
 
 `SET_PROFILE` selects the input profile as GP2040-CE's profile hotkeys do. The
 choice is applied live and saved. A profile that does not exist or is not
@@ -658,10 +677,10 @@ the state token where they differ.
 `SET_ANIMATION` selects the on-board animation, which shows outside a takeover
 and under unstaged pixels in overlay. The index is a page 13 ordinal, or 0xFFFF
 for off. Off is the state GP2040-CE's animation hotkeys reach after the last
-enabled animation. In it no animation lights anything, and only the board's RGB
-player and turbo indicators still show. The choice is applied live and saved.
-The index of the animation shown changes nothing, and does not wake the
-animations from the idle timeout.
+enabled animation. In it the board's LEDs are dark, except RGB player lights
+that show the light bar colour a game sets in PS4 mode. The choice is applied
+live and saved. The index of the animation shown changes nothing, and does not
+wake the animations from the idle timeout.
 Any other index at or above the page's total, or of an animation not enabled
 (page 13 flag bit 0), is an invalid argument.
 
@@ -766,18 +785,19 @@ before it reboots. A host must confirm success by the device re-enumerating.
 | 0 | Identity | The board and its firmware: label, board config, platform, version and build | For display and diagnostics. It changes only with the firmware |
 | 1 | State | What is happening now: input mode, profile, player, animation, brightness, takeover and its `CONFIGURE` settings, the D-pad mode, the application holding `CLAIM` and the claim generation | To poll, or as the `STATE_CHANGED` payload. It changes at any time |
 | 2 | Input modes | Every input mode but the config mode: value, name, whether `SET_INPUT_MODE` accepts it, its lighting interface, and what it needs and supports: USB host peripheral, authentication, device types | Before `SET_INPUT_MODE`, or to show what each mode offers. It changes only with the firmware and its settings |
-| 3 | Names | The names of the GP2040-CE enum values the pages carry: actions, light kinds, authentication methods, device types, D-pad modes, button layouts and their orientation, and animation effects, as GP2040-CE's `proto/enums.proto` gives them | To name those values. It changes only with the firmware |
+| 3 | Names | The names of the GP2040-CE enum values the pages carry: actions, light kinds, authentication methods, device types, D-pad modes, button layouts and their orientation, animation effects and reactive LED modes, as GP2040-CE's `proto/enums.proto` gives them | To name those values. It changes only with the firmware |
 | 4 | Boot holds | The buttons or pins held at plug-in that boot an input mode, the web configurator or the UF2 bootloader | With page 2, to show how to reach a mode without a host, above all one without the lighting interface. It changes only with the firmware and its settings |
 | 5-7 | - | Free for board pages | - |
 | | **Configuration (8-15)** | | |
-| 8 | Summary | The sizes a host needs: LED extent and limit, render rate, colour format and white channel, brightness, grid size, the record counts of pages 9, 10, 12 and 13, the animation speed steps and the display's button layouts and orientation. Also a change counter for each configuration page | First, after `HELLO`, and after each change of the state token |
+| 8 | Summary | The sizes a host needs: LED extent and limit, render rate, colour format and white channel, brightness, grid size, the record counts of pages 9, 10 and 12 to 14, the animation speed steps and the display's button layouts and orientation. Also a change counter for each configuration page | First, after `HELLO`, and after each change of the state token |
 | 9 | Profiles | The input profiles: number, enabled, label | To show or switch profiles (`SET_PROFILE`) |
 | 10 | Controls | Every control in the active profile, lit or not. A control is a GPIO pin or add-on input with an action. Each record gives which instance of its action it is, where it sits, and its lights | To configure host inputs, or to show where each control sits |
 | 11 | Keyboard mapping | The code the Keyboard input mode and the keyboard interface send for each button, from the active profile, and which buttons the keyboard interface sends as keys | To find the code each control sends (with page 10 and page 1's D-pad mode), which buttons leave the controller's input, or set the codes (`SET_KEYBOARD_MAPPING`, when `HELLO` lists it) |
 | 12 | Lights | Every light: its LEDs, kind, owning pin and action, grid position, palette slot | For per-light effects and geometry |
 | 13 | Animations | The on-board animations: enabled, idle, pressed and case effects, and their speeds | To show or pick the idle animation (`SET_ANIMATION`) or set its speeds (`SET_ANIMATION_SPEED`) |
-| 14-15 | - | Free for configuration pages | - |
-| | **Diagnostics (16-23)** | None in 2.0 | - |
+| 14 | Reactive LEDs | Every reactive LED: its GPIO pin, action and modes | To light the reactive LEDs one by one, or show them |
+| 15 | - | Free for configuration pages | - |
+| | **Diagnostics (16-23)** | None in 1.0 | - |
 | | **Reserved (24-31)** | For new groups (see Number spaces) | - |
 
 A host should cache the configuration pages. The state token changes whenever
@@ -909,9 +929,8 @@ Bit 2 is set while the animations' idle timeout
 of a lit control (page 10 flag bit 1), an animation hotkey, or `SET_ANIMATION`
 changing the animation to one other than off, wakes them and restarts the
 timeout. Frames, takeovers and other commands do not.
-While the animations are off, an overlay's unstaged pixels show only the
-board's RGB player and turbo indicators. Going idle and waking each raise
-`STATE_CHANGED`.
+During the timeout, an overlay's unstaged pixels show only the board's RGB
+player and turbo indicators. Going idle and waking each raise `STATE_CHANGED`.
 
 **Page 2 - Input modes**, one record per value of `InputMode`, in `InputMode`
 order, the config mode excluded (`REBOOT` target 1 enters it). The records are
@@ -961,26 +980,28 @@ Flag bit 0, lighting, is set for a mode that presents this interface. XInput
 presents it when the `XInput Lighting` setting is Auto or Always On. Flag bit
 1, detected, marks a mode if its interface appears only once the board has
 detected a PC, a few seconds after it enumerates. XInput under Auto is such a
-mode. Flag bit 2, accepted, is set for a mode `SET_INPUT_MODE` accepts: one the
-firmware has a driver for, and one that requires the USB host peripheral only
-while it is enabled (page 8 flag bit 1), as the web configurator allows.
+mode, unless another USB function's XInput setting is Always On. Flag bit 2,
+accepted, is set for a mode `SET_INPUT_MODE` accepts: one the firmware has a
+driver for, and one that requires the USB host peripheral only while it is
+enabled (page 8 flag bit 1), as the web configurator allows.
 
 Capability bit 0, player, follows page 1's player table: XInput and SInput.
 The selected authentication method is `GamepadOptions.ps4AuthType` for PS4,
-`ps5AuthType` for PS5 and `xinputAuthType` for XInput. P5 General runs PS5's
-driver and has PS5's attributes. One device type setting serves every mode that
-supports one, so the selected value can be one a mode does not support.
+`ps5AuthType` for PS5 and `xinputAuthType` for XInput. One device type setting
+serves every mode that supports one, so the selected value can be one a mode
+does not support.
 
 A host that offers a mode switch should list the modes with flag bit 2, warn
 for one without flag bit 0, and show how to return from it (page 4). A host
 must treat a category it does not know as unknown.
 
-**Page 3 - Names**, one record per value of `GpioAction` (pages 4 and 10 to
-12), then of `LightType` (page 12), `InputModeAuthType` and
+**Page 3 - Names**, one record per value of `GpioAction` (pages 4, 10 to 12
+and 14), then of `LightType` (page 12), `InputModeAuthType` and
 `InputModeDeviceType` (page 2), `DpadMode` (page 1), `ButtonLayout`,
-`ButtonLayoutRight` and `ButtonLayoutOrientation` (page 8), and
-`AnimationNonPressedEffects` and `AnimationPressedEffects` (page 13), each in
-the order `proto/enums.proto` gives. The records are fixed for the firmware.
+`ButtonLayoutRight` and `ButtonLayoutOrientation` (page 8),
+`AnimationNonPressedEffects` and `AnimationPressedEffects` (page 13), and
+`ReactiveLEDMode` (page 14), each in the order `proto/enums.proto` gives. The
+records are fixed for the firmware.
 
 | Bit | Group | Bytes |
 |---|---|---|
@@ -992,7 +1013,7 @@ reply.
 
 | Field | Meaning |
 |---|---|
-| Enum | 0 `GpioAction`, 1 `LightType`, 2 `InputModeAuthType`, 3 `InputModeDeviceType`, 4 `DpadMode`, 5 `ButtonLayout`, 6 `ButtonLayoutRight`, 7 `ButtonLayoutOrientation`, 8 `AnimationNonPressedEffects`, 9 `AnimationPressedEffects` |
+| Enum | 0 `GpioAction`, 1 `LightType`, 2 `InputModeAuthType`, 3 `InputModeDeviceType`, 4 `DpadMode`, 5 `ButtonLayout`, 6 `ButtonLayoutRight`, 7 `ButtonLayoutOrientation`, 8 `AnimationNonPressedEffects`, 9 `AnimationPressedEffects`, 10 `ReactiveLEDMode` |
 | Value | The value, signed 16-bit, verbatim |
 | Name | The value's name in `proto/enums.proto`; up to 40 bytes, NUL-padded |
 
@@ -1006,9 +1027,9 @@ order the board checks them. The records are fixed while the interface exists.
 | Bit | Group | Bytes |
 |---|---|---|
 | 0 | Target | 4 |
-| 1 | Hold | 11 |
+| 1 | Hold | 15 |
 
-All groups make a 15-byte record, three per reply. Bit 0 alone gives 12 per
+All groups make a 19-byte record, two per reply. Bit 0 alone gives 12 per
 reply.
 
 Target:
@@ -1026,7 +1047,7 @@ Hold:
 |---|---|
 | +0 | Source: 0 buttons, 1 GPIO pins |
 | +1..6 | Source 0: the actions of the buttons held, three signed 16-bit `GpioAction` values, 0x8000 in an unused slot. Source 1: 0x8000 in each |
-| +7..10 | Source 1: the pins held, bit n for GPIO pin n. Source 0: zero |
+| +7..14 | Source 1: the pins held, a 64-bit mask with bit n for GPIO pin n. Source 0: zero |
 
 With `BootModeOptions.enabled` the board reads pins: `usbModePinMask` (the UF2
 bootloader), `webConfigPinMask` (the web configurator), then each
@@ -1047,12 +1068,17 @@ hold, kind 1. The forced setup option's mode switch lock covers B1 to R2, and
 its web configurator lock covers S2. A host must treat a kind it does not know
 as unknown.
 
-**Page 8 - Summary**, one record in two field groups:
+An `inputModeMappings` entry can name no profile, or one that does not exist or
+is not enabled. The board then keeps the saved profile, and the record gives
+0xFF.
+
+**Page 8 - Summary**, one record in three field groups:
 
 | Bit | Group | Bytes |
 |---|---|---|
 | 0 | Summary | 30 |
 | 1 | Changes | 8 |
+| 2 | Reactive LEDs | 2 |
 
 Summary:
 
@@ -1084,6 +1110,12 @@ Changes:
 |---|---|
 | +0..7 | Change counters of pages 8 to 15, 8-bit each (below) |
 
+Reactive LEDs:
+
+| Off | Field |
+|---|---|
+| +0..1 | Reactive LEDs: page 14's total |
+
 A host should size its frame buffer from the extent. The extent is not the sum
 of the lights' LED counts, since a chain can have gaps. LEDs from the extent up
 to the limit can be staged but are never shown. The lit and unlit counts come
@@ -1101,7 +1133,8 @@ them to draw or describe the board and should not depend on them. A board
 without a display still carries its configuration's values.
 
 A change counter steps, 255 back to 0, when the board finds that anything its
-page reports has changed. Page 8's counter covers its Summary group.
+page reports has changed. Page 8's counter covers its Summary and Reactive LEDs
+groups.
 
 - A counter steps only when the state token changes, and once however much of
   its page changed since the token before.
@@ -1268,9 +1301,9 @@ in these cases:
 A profile switch or `SET_KEYBOARD_MAPPING` can change the flag, and the state
 token with it. So can a D-pad mode change (State `+9`).
 
-One media key is sent at a time. A pending volume step of the Rotary Encoder
-add-on sends its own. Otherwise it is that of the last pressed button in field
-order with a code above 0xE7, and none when that code is not a media key.
+Media keys held together are sent together. A code above 0xE7 that is not a
+media key sends nothing. A pending volume step of the Rotary Encoder add-on
+sends its volume key with them.
 
 **Page 12 - Lights**, one record per light. A light is one entry of the board's
 LED layout, a run of LEDs with a kind and a grid position. A button or turbo
@@ -1338,13 +1371,41 @@ reply, and bit 1 alone sixteen.
 The total is what the board offers, which varies by board and configuration.
 Actions and kinds lists the effects.
 
+**Page 14 - Reactive LEDs**, one record per reactive LED. A reactive LED is a
+single-colour LED on its own GPIO pin, which the Reactive LED add-on lights as
+its button is pressed and released. A reactive LED's identity is its record
+ordinal, which is also its `STAGE` address.
+
+The page lists the add-on's LEDs that have a pin, in the add-on's order. It is
+complete and fixed whenever the lighting interface exists. A board without the
+add-on enabled has no reactive LEDs (Summary Reactive LEDs `+0..1` is 0).
+
+| Bit | Group | Bytes |
+|---|---|---|
+| 0 | Pin, action (signed 16-bit), flags | 4 |
+| 1 | Down mode, up mode | 2 |
+
+All groups make a 6-byte record, eight per reply. Bit 0 alone gives 12 per
+reply, and bit 1 alone 24.
+
+| Field | Meaning |
+|---|---|
+| Pin | The GPIO pin the LED is on |
+| Action | The `GpioAction` of the button the LED follows, verbatim |
+| Flags | Bit 0 shared: an earlier record's LED is on the same PWM output, and both show this LED's level; rest zero |
+| Down mode, up mode | `ReactiveLEDMode`, verbatim, 8-bit each: what the LED shows while its button is pressed and while it is released |
+
+A reactive LED shows its modes unless a live host frame stages it (Staging).
+Page 3 names the modes.
+
 ### Actions and kinds
 
 Lights and controls are named by GP2040-CE's own values, reported verbatim.
 
 - An **action** is a control's `GpioAction` (`proto/enums.proto`), signed
   16-bit. An add-on can define values of its own for its inputs. A button or
-  turbo light carries the action of the pin it is tied to.
+  turbo light carries the action of the pin it is tied to. A reactive LED
+  carries the action of the button it follows.
 - A **kind** is a light's `LightType` (`proto/enums.proto`) from the LED
   configuration.
 
@@ -1390,17 +1451,25 @@ effect is an `AnimationPressedEffects` value.
 | 2-3 | Jiggle: one colour, two colours |
 | 4-5 | Burst, small burst |
 
+Page 14's modes are `ReactiveLEDMode` values, named by page 3.
+
+| Mode | Reactive LED |
+|---|---|
+| 0-1 | Off, on |
+| 2-3 | Fade in, fade out |
+
 The tables list the values today, and page 3 names every one. All are
-reported as the running firmware defines them. An action, kind or effect that
-GP2040-CE adds later is reported with no protocol change, and such an action or
-kind is addressable. A host must treat a kind it does not know as a plain
-light. Page 3 names an action or effect it does not know.
+reported as the running firmware defines them. An action, kind, effect or mode
+that GP2040-CE adds later is reported with no protocol change, and such an
+action or kind is addressable. A host must treat a kind it does not know as a
+plain light. Page 3 names an action, effect or mode it does not know.
 
 An action is not unique. A board can wire two buttons to one action, a second
 Up for example, and both lights carry it. Flag bit 0 on the Controls and Lights
 records marks such controls and their lights, and the Controls page numbers
-them. `STAGE` by action stages every light carrying it. To colour one light of
-several, stage it by pin or by ordinal.
+them. `STAGE` by action stages every light carrying it, and by reactive LED
+action every reactive LED. To colour one light of several, stage it by pin or
+by ordinal.
 
 A turbo light is tied to a pin as a button light is, normally the turbo
 button's. `STAGE` by action 32 reaches it together with any button light on a
@@ -1422,12 +1491,18 @@ turbo pin. `STAGE` by kind 2 reaches every turbo light, whatever its pin.
 | 5 pin | Page 10 key of a GPIO pin or a Hall-effect trigger, 8-bit | Every light with that owner pin in its Lights record |
 | 6 action | Action, signed 16-bit | Every light with that owner action in its Lights record |
 | 7 kind | Kind, 8-bit | Every light of that kind |
+| 8 reactive LED | Reactive LED ordinal, 8-bit | That reactive LED |
+| 9 reactive LED action | Action, signed 16-bit | Every reactive LED with that action in its Reactive LEDs record |
 
 A light's pixel goes to every LED of the light. Entries apply in order, so
 where lights share an LED the later entry wins. `STAGE` resolves its addresses
 to LEDs when it executes. The staged frame holds LED values, so a later profile
 switch moves no staged pixel. The token changes then, and the host stages
 again.
+
+A reactive LED takes one level from its pixel, the highest of the pixel's
+channels. Level 0 is off and 255 is the Reactive LED add-on's full brightness.
+A reactive LED is never scaled by the board's brightness.
 
 Pixel formats:
 
@@ -1443,9 +1518,10 @@ board converts each pixel to its chain's colour format (Summary `+6`). The
 board applies no gamma correction. Pixel values drive the LEDs as its own
 animations' values do. `FILL` takes the same pixel formats.
 
-When `CONFIGURE` `[6]` is 1, pixels are scaled by the board's brightness as its
-animations are. The scale is step x (maximum / steps, rounded down) / 255, from
-State `+6` and Summary `+8` and `+9`. When it is 0 they are sent at full value.
+When `CONFIGURE` `[6]` is 1, LED pixels are scaled by the board's brightness as
+its animations are. The scale is step x (maximum / steps, rounded down) / 255,
+from State `+6` and Summary `+8` and `+9`. When it is 0 they are sent at full
+value.
 
 RGBW pixels may be sent to any chain. The W byte renders only on a chain with a
 white emitter, as the Summary's flag bit 0 shows.
@@ -1464,15 +1540,16 @@ white emitter, as the Summary's flag bit 0 shows.
     entries, addressing 4-15: [4] n  [5..] n x address
 
 Each LED it reaches becomes as after `CLEAR`, unstaged and off. In overlay
-takeover the on-board animation shows there again.
+takeover the on-board animation shows there again. Each reactive LED it reaches
+shows its modes again.
 
 Capacity per report:
 
 | Addressing | RGB | RGBW | RGB565 | `UNSTAGE` |
 |---|---|---|---|---|
 | LED run, light run | 19 | 14 | 28 | 32 |
-| Light, action | 11 | 9 | 14 | 29 |
-| Pin, kind | 14 | 11 | 19 | 32 |
+| Light, action, reactive LED action | 11 | 9 | 14 | 29 |
+| Pin, kind, reactive LED | 14 | 11 | 19 | 32 |
 
 The reply to `STAGE` or `UNSTAGE` sets bit n of the outcome mask when entry n
 applied. For a run, bit n is the nth LED or light of the run, and every LED of
@@ -1480,13 +1557,13 @@ a valid LED run applies.
 
 An address is skipped, which is not an error, in these cases:
 
-- no light is behind it, as with an ordinal past the light count or an action,
-  pin or kind no light carries
+- no light or reactive LED is behind it, as with an ordinal past its page's
+  total or an action, pin or kind none carries
 - its lights all lie at or past the addressable limit
 
-The none values, pin 0xFF and action 0x8000, match no light. Nor does a page 10
-I/O-expander key. A skip on an address that used to apply means the Lights
-page changed. The state token has changed with it.
+The none values, pin 0xFF and action 0x8000, match no light or reactive LED.
+Nor does a page 10 I/O-expander key. A skip on an address that used to apply
+means the Lights page changed. The state token has changed with it.
 
 The following are invalid arguments, and nothing is staged or unstaged:
 
@@ -1500,7 +1577,7 @@ limit, and otherwise its count. Every write stays within that limit.
 ### Events
 
 `SUBSCRIBE` `[3..4]` is an event mask. Bit n enables event n, and event numbers
-run 0-15. HLP 2.0 defines event 0, `STATE_CHANGED`.
+run 0-15. HLP 1.0 defines event 0, `STATE_CHANGED`.
 
 - The subscription is shared, so `SUBSCRIBE` only adds events. None is enabled
   by default and no command disables one.
@@ -1536,15 +1613,17 @@ Polling page 1 remains supported.
 | Light | Page 12 ordinal | `STAGE` light and light run, page 10 first light ordinal | - |
 | LED | Chain index | Page 12 first LED and count, page 8 extent, `STAGE` LED run | A light covers its first LED and the `count - 1` after it |
 | Animation | Page 13 ordinal | `SET_ANIMATION`, `SET_ANIMATION_SPEED`, page 1 animation index | - |
+| Reactive LED | Page 14 ordinal | Page 14 records, `STAGE` reactive LED | Page 14 action = page 10 action |
 | Holder | Host token | `CLAIM`, page 1 Holder | - |
 
 An action and a kind are attributes and not keys. Page 11 carries each action
 at most once, so a page 10 action finds its keyboard code there, if it has one.
-`STAGE` by an action or a kind reaches every light carrying it, and `UNSTAGE`
-takes the same addresses. Player, turbo and case lights are lights, keyed by
-ordinal. Player and case lights have no pin. A turbo light is tied to a pin as
-a button light is, and joins its control by that pin. An I/O-expander control
-has no lights. No join uses a sentinel.
+`STAGE` by an action or a kind reaches every light carrying it, and by reactive
+LED action every reactive LED carrying it. `UNSTAGE` takes the same addresses.
+Player, turbo and case lights are lights, keyed by ordinal. Player and case
+lights have no pin. A turbo light is tied to a pin as a button light is, and
+joins its control by that pin. An I/O-expander control has no lights. No join
+uses a sentinel.
 0xFF, 0xFFFF and 0x8000 mean none and never equal a key.
 
 ### Number spaces
@@ -1560,12 +1639,12 @@ reserved range.
 | Claim flags, bits 0-7 | - | 1-7 |
 | Commands | `0x01-0x0F` session and discovery, `0x10-0x1F` frame staging, `0x20-0x2F` frame lifecycle, `0x30-0x4F` board features, `0x50-0x6F` reserved for new groups, `0x70-0x7F` privileged management; `0x00` is never a command | `0x06-0x0F`, `0x14-0x1F`, `0x22-0x2F`, `0x35-0x4F`, `0x72-0x7F` |
 | `HELLO` reply | `[3..16]` identity, `[17]` limits, `[18..44]` capabilities, `[45..46]` session | `[47..63]` |
-| Pages, 0-31 | 0-7 board, 8-15 configuration, 16-23 diagnostics, 24-31 reserved for new groups | 5-7, 14-15, 16-23 |
+| Pages, 0-31 | 0-7 board, 8-15 configuration, 16-23 diagnostics, 24-31 reserved for new groups | 5-7, 15, 16-23 |
 | Page 2 categories, 0-255 | - | 5-255 |
-| Page 3 enums, 0-255 | - | 10-255 |
+| Page 3 enums, 0-255 | - | 11-255 |
 | Page 4 kinds, 0-255 | - | 3-255 |
 | Field groups, bits 0-15 of each page | In the order of the page's record | After each page's last group |
-| Addressing (`STAGE`, `UNSTAGE`), 0-15 | 0-3 runs, 4-15 entries | 2-3, 8-15 |
+| Addressing (`STAGE`, `UNSTAGE`), 0-15 | 0-3 runs, 4-15 entries | 2-3, 10-15 |
 | Page 10 keys, 0-254 | `0x00-0x7F` GPIO pins, `0x80-0xBF` Hall-effect triggers, `0xC0-0xDF` I/O-expander pins, `0xE0-0xFE` reserved for new groups; `0xFF` is never a key | `0x30-0x7F`, `0xA0-0xBF`, `0xD0-0xDF` |
 | Pixel formats, 0-15 | - | 3-15 |
 | Events, 0-15 | - | 1-15 |
@@ -1582,14 +1661,14 @@ Each report is 64 bytes, and every byte not shown is zero.
 
     request  01 41 00                 HELLO, sequence 0x41, no flags
     reply    81 41 00                 its reply: sequence 0x41, status 0
-             47 50 48 4c 02 00        [3..8]   "GPHL", major 2, minor 0
+             47 50 48 4c 01 00        [3..8]   "GPHL", major 1, minor 0
              xx xx xx xx xx xx xx xx  [9..16]  board ID
              10 7f                    [17..18] queue limit 16; flags 0-3 and
                                                the claim generation
              3e 00 0f 00 03 00 0f 00  [19..34] commands 0x01-0x05, 0x10-0x13,
              00 00 00 00 00 00 03 00           0x20-0x21, 0x30-0x33, 0x70-0x71
-             1f 3f 00 00              [35..38] pages 0-4 and 8-13
-             f3 00 07 00 01 00        [39..44] addressing 0, 1 and 4-7; pixel
+             1f 7f 00 00              [35..38] pages 0-4 and 8-14
+             f3 03 07 00 01 00        [39..44] addressing 0, 1 and 4-9; pixel
                                                formats 0-2; event 0
              00 00                    [45..46] no events enabled
 
@@ -1600,7 +1679,7 @@ Each report is 64 bytes, and every byte not shown is zero.
              00 00 00 00 00 00        [6..11]  no token check; mask 0, all
     reply    82 42 00                 its reply: sequence 0x42, status 0
              08 00 00 01 00           [3..7]   page 8, start 0, total 1
-             01 26 03 00              [8..11]  1 record, stride 38, groups 0-1
+             01 28 07 00              [8..11]  1 record, stride 40, groups 0-2
              10 00 64 00 28 00        [12..17] LED extent 16, limit 100, 40 Hz
              00 00                    [18..19] GRB, no white channel
              63 0a 0a                 [20..22] brightness maximum 99,
@@ -1613,6 +1692,7 @@ Each report is 64 bytes, and every byte not shown is zero.
              10 00 04 00              [38..41] 16 lights, 4 animations
              00 00 00 00 00 02 00 00  [42..49] change counters, pages 8-15,
                                                page 13's at 2
+             00 00                    [50..51] no reactive LEDs
              xx xx xx xx              [60..63] state token
 
 `STAGE` of LEDs 0-3 as red, green, blue and white, published by
@@ -1708,12 +1788,11 @@ yet seen the change, and its next frame is refused:
 
 ## Compatibility and versioning
 
-- The top-level usage is the protocol major version. A 2.x board presents usage
-  `0x0002` on usage page `0xFF47`, and a later major presents its own number,
+- The top-level usage is the protocol major version. A 1.x board presents usage
+  `0x0001` on usage page `0xFF47`, and a later major presents its own number,
   so a host finds only boards of a major it speaks. `HELLO` `[7]` confirms it.
   A host can tell the user that a board runs another major by matching the
-  usage page alone. Pre-release firmware (protocol 1.x) used usage `0x004C`
-  there.
+  usage page alone.
 - A host must check `HELLO`'s capability bitmaps for what it uses and gate on
   nothing else. The minor version counts additions, for display and support.
   The major version changes only if the report framing or the meaning of a
@@ -1728,7 +1807,7 @@ yet seen the change, and its next frame is refused:
 - Values carried from GP2040-CE are those of the running firmware: actions,
   keyboard codes, kinds, `InputMode`, authentication methods, device types,
   `DpadMode`, colour format, effect IDs, button layouts and their orientation,
-  and reboot targets.
+  reactive LED modes and reboot targets.
 - A host must send unused and reserved bytes and bits as zero. The board
   ignores unknown flag bits, mask bits, bits and bytes a layout marks zero, and
   trailing payload bytes. It zeroes every unused reply byte and bit.
@@ -1791,17 +1870,24 @@ and its acknowledgement take 4 ms and a one-report frame 2 ms.
 Any application that can read and write HID reports can implement the protocol.
 Examples:
 
-- [gp2040ce-hostlighting][tools] is a Python library for hosts, with
-  reference tools for discovery, capability decoding, LED control, settings,
-  events, board management, conformance checks and performance measurements.
-- hlp-spice2x shows the cabinet lighting of games running under spice2x on a
-  GP2040-CE controller's buttons.
-- MESH (Modern Emulator State Hub) is a cross-platform desktop app that drives
-  controller lighting from emulator game state. It discovers boards
-  automatically, seeds per-button LED maps from the capability pages, and
-  leaves the board's own animations running when idle.
+- [gp2040ce-hostlighting][tools] is the reference host for HLP, built alongside
+  the firmware to show how an application talks to a board. Applications can
+  use it as a Python library, installed with
+  `pip install gp2040ce-hostlighting`, or read its code as a worked example.
+  Its `hlp` app runs on Windows, macOS and Linux with no Python needed. It can
+  light a board, show and change its settings, switch the input mode, reboot
+  it and check it against this specification.
+- [MESH][mesh] (Modern Emulator State Hub) lights a controller to match each
+  game's button colours. It reacts to game combos and in-game events with its
+  own lighting effects. It can also switch the input mode and reboot the board,
+  including into the UF2 bootloader for a firmware update. When the user allows
+  it, it can change the keyboard mapping too.
+- [hlp-spice2x][spice2x] shows the cabinet lighting of games running under
+  spice2x on a GP2040-CE controller's buttons.
 
 [tools]: https://github.com/djGLiTCH/gp2040ce-hostlighting
+[mesh]: https://github.com/djGLiTCH/MESH
+[spice2x]: https://github.com/djGLiTCH/hlp-spice2x
 
 ## Changelog
 
@@ -1809,7 +1895,6 @@ Versions are the Host Lighting Protocol version `HELLO` reports, not the
 GP2040-CE firmware version. A minor version adds capabilities (Compatibility
 and versioning).
 
-### v2.0 (unreleased)
+### v1.0
 
-First release in GP2040-CE. Version 1.x was an unmerged pre-release protocol
-on usage `0x004C`. 2.0 does not support it.
+First release, in GP2040-CE v0.8.0.

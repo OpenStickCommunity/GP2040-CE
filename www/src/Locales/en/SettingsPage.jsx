@@ -17,7 +17,6 @@ export default {
 		keyboard: 'Keyboard',
 		ps4: 'PS4',
 		ps5: 'PS5',
-		p5general: 'P5General',
 		neogeo: 'NEOGEO mini',
 		mdmini: 'Sega Genesis/MegaDrive Mini',
 		pcemini: 'PC Engine/Turbografx 16 Mini',
@@ -166,7 +165,7 @@ export default {
 		auto: 'Auto (console detected at plug-in)',
 	},
 	'keyboard-interface-xinput-mode-help':
-		'How XInput mode presents the keyboard interface. Off keeps the stock controller identity that consoles need. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC at plug-in. Generic HID and SInput modes always present it.',
+		'How XInput mode presents the keyboard interface. Off leaves it out. Always On presents it from boot, on a PC only. Auto presents it once the board detects a PC, about 4 seconds after plug-in when no console requests authentication. Generic HID and SInput modes always present it. On a console, set every USB function (XInput Lighting and XInput Keyboard) to Off or Auto.',
 	'keyboard-interface-send-key-text':
 		'Switch Send Key on for each button that should send its key instead of its controller input. The other buttons stay on the controller. With D-Pad Mode set to Left Analog or Right Analog, the directions stay on the controller and send no key.',
 	'switch-pro-controller-type-label': 'Controller Type',
@@ -298,8 +297,6 @@ export default {
 		'<span>INFO:</span> Please ensure USB Peripheral is enabled and a PS5 compatible USB device is plugged in.',
 	'xbone-mode-text':
 		'<span>INFO:</span> Xbox One requires a USB host connection and USB dongle to properly authenticate in Xbox One mode.',
-	'p5general-mode-text':
-		'<span>INFO:</span> Requires a USB host connection and <span>P5General</span> to properly authenticate in PS5 general mode.',
 	'xinput-mode-text':
 		'<span>INFO:</span> XInput mode will work on a retail Xbox 360 console without a dongle. Only select USB if you would like to use an external dongle for authentication.',
 	'hotkey-settings-label': 'Hotkey Settings',

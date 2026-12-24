@@ -13,7 +13,7 @@ Configuration for the [Haute42 COSMOX E16](https://haute42.com/).
 
 ## RGB light profiles
 
-- `Haute42|COSMOX T16`
+- `Haute42|COSMOX E16`
 
 ## Main Pin Mapping Configuration
 

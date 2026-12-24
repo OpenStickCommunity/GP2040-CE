@@ -5,7 +5,7 @@
 Open source replacement PCB for Sega Genesis controllers
 * USA 6 button controllers
 * Japanese 6 button controller
-* Retro-Bit Saturn controller
+* Retro-Bit Genesis 6-button controller
 
 Purchase: <https://misteraddons.com/products/Reflex-CTRL>
 

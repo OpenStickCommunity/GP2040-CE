@@ -19,4 +19,5 @@ export default {
 	'encoder-mode-dpad-x': 'D-Pad Gauche/Droite',
 	'encoder-mode-dpad-y': 'D-Pad Haut/Bas',
 	'encoder-mode-volume': 'Volume (Clavier uniquement)',
+	'encoder-mode-turntable': 'Platine',
 };

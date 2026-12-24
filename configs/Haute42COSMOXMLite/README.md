@@ -8,8 +8,8 @@ Configuration for the [Haute42 COSMOX M Lite](https://haute42-cosmox.com/m-lite/
 
 ## Display layout
 
-- Left: `Haute42|COSMOX M Lite Default`
-- Right: `Haute42|COSMOX M Lite Default`
+- Left: `Haute42|COSMOX M Lite`
+- Right: `Haute42|COSMOX M Lite`
 
 ## RGB light profiles
 

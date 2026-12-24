@@ -43,6 +43,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_A: '보드 설정값 대체 5',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A: '보드 설정값 대체 6',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A: '보드 설정값 대체 7',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_A: '사용자 설정',
 		},
 		right: {
 			BUTTON_LAYOUT_ARCADE: '아케이드',
@@ -93,6 +94,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_B: '보드 설정값 대체 5',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_B: '보드 설정값 대체 6',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B: '보드 설정값 대체 7',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_B: '사용자 설정',
 		},
 	},
 };

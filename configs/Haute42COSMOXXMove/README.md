@@ -18,7 +18,7 @@ Alternate layouts, selectable in the web configurator:
 
 ## RGB light profiles
 
-- `Haute42|COSMOX M Ultra`
+- `Haute42|COSMOX X-Move`
 
 ## Main Pin Mapping Configuration
 

@@ -16,7 +16,13 @@ static Pin_t getMuxADCPin(const HETriggerOptions & options, uint32_t mux) {
     }
 }
 
+bool HETriggerAddon::isValidMuxChannels(int32_t muxChannels) {
+    return muxChannels == 1 || muxChannels == 4 || muxChannels == 8 || muxChannels == 16;
+}
+
 int HETriggerAddon::getMuxCount(int32_t muxChannels) {
+    if (!isValidMuxChannels(muxChannels))
+        return 0;
     int count = HETRIGGER_COUNT / muxChannels;
     return count > HETRIGGER_MUX_COUNT ? HETRIGGER_MUX_COUNT : count;
 }
@@ -182,10 +188,10 @@ void HETriggerAddon::scan(bool applyActions) {
             if (!applyActions)
                 continue;
             switch (options.triggers[he].action) {
-                case GpioAction::BUTTON_PRESS_UP: gamepad->state.dpad |= GAMEPAD_MASK_UP; break;
-                case GpioAction::BUTTON_PRESS_DOWN: gamepad->state.dpad |= GAMEPAD_MASK_DOWN; break;
-                case GpioAction::BUTTON_PRESS_LEFT: gamepad->state.dpad |= GAMEPAD_MASK_LEFT; break;
-                case GpioAction::BUTTON_PRESS_RIGHT: gamepad->state.dpad |= GAMEPAD_MASK_RIGHT; break;
+                case GpioAction::BUTTON_PRESS_UP: gamepad->pressDpad(GAMEPAD_MASK_UP); break;
+                case GpioAction::BUTTON_PRESS_DOWN: gamepad->pressDpad(GAMEPAD_MASK_DOWN); break;
+                case GpioAction::BUTTON_PRESS_LEFT: gamepad->pressDpad(GAMEPAD_MASK_LEFT); break;
+                case GpioAction::BUTTON_PRESS_RIGHT: gamepad->pressDpad(GAMEPAD_MASK_RIGHT); break;
                 case GpioAction::BUTTON_PRESS_B1: gamepad->state.buttons |= GAMEPAD_MASK_B1; break;
                 case GpioAction::BUTTON_PRESS_B2: gamepad->state.buttons |= GAMEPAD_MASK_B2; break;
                 case GpioAction::BUTTON_PRESS_B3: gamepad->state.buttons |= GAMEPAD_MASK_B3; break;

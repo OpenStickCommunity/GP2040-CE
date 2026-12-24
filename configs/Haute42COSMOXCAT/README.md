@@ -8,8 +8,8 @@ Configuration for the [Haute42 COSMOX C-AT](https://haute42-cosmox.com/c-at/).
 
 ## Display layout
 
-- Left: `Haute42|COSMOX C-AT Default`
-- Right: `Haute42|COSMOX C-AT Default`
+- Left: `Haute42|COSMOX C-AT`
+- Right: `Haute42|COSMOX C-AT`
 
 ## RGB light profiles
 

@@ -26,5 +26,6 @@ GitHub: <https://github.com/misteraddons/Reflex-CTRL>
 | GPIO_PIN_11| GpioAction::BUTTON_PRESS_B4   | B4     | Y      | X      | Triangle | 4      | P2     |
 | GPIO_PIN_07| GpioAction::BUTTON_PRESS_R1   | R1     | RB     | R      | R1       | 6      | P3     |
 | GPIO_PIN_06| GpioAction::BUTTON_PRESS_L1   | L1     | LB     | L      | L1       | 5      | P4     |
+| GPIO_PIN_14| GpioAction::BUTTON_PRESS_TURBO| Turbo  | Turbo  | Turbo  | Turbo    | Turbo  | Turbo  |
 | GPIO_PIN_16| GpioAction::BUTTON_PRESS_S1   | S1     | Back   | Minus  | Select   | 9      | Coin   |
 | GPIO_PIN_17| GpioAction::BUTTON_PRESS_S2   | S2     | Start  | Plus   | Start    | 10     | Start  |

@@ -26,5 +26,3 @@ By default the Zero Rhythm is setup to be used on most Switch games.  You can re
 | GPIO_PIN_28| GpioAction::BUTTON_PRESS_L2   | L2     | LT     | ZL     | L2       | 7      | K4     |
 
 GPIO29 is connected to the extra button beside the RP2040 unit. It can be assigned to the function layer if desired.
-
-At this time, there is a small issue with the display layout, and you will need to change the `board config` left and right via web-config to see the display that is shown in the image above.

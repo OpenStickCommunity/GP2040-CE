@@ -6,14 +6,9 @@ Configuration for the [Haute42 COSMOX B16](https://haute42-cosmox.com/b-16/).
 
 ![Haute42 COSMOX B16](assets/Haute42_B16.jpg)
 
-## Display layout
-
-- Left: `Haute42|COSMOX B16`
-- Right: `Haute42|COSMOX B16`
-
 ## RGB light profiles
 
-- `Haute42|COSMOX T16`
+- `Haute42|COSMOX B16`
 
 ## Main Pin Mapping Configuration
 
@@ -44,8 +39,6 @@ Configuration for the [Haute42 COSMOX B16](https://haute42-cosmox.com/b-16/).
 
 | RP2040 Pin | Action | Notes |
 |------------|--------|-------|
-| GPIO_PIN_00 | GpioAction::ASSIGNED_TO_ADDON |  |
-| GPIO_PIN_01 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_23 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_24 | GpioAction::ASSIGNED_TO_ADDON |  |
 | GPIO_PIN_28 | GpioAction::ASSIGNED_TO_ADDON |  |

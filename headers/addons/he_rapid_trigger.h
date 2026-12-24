@@ -3,8 +3,7 @@
 
 #include <stdint.h>
 
-// Rapid Trigger for analog switches. Keep in sync with www/src/Addons/HERapidTrigger.ts;
-// both are checked against tests/he_rapid_trigger/vectors.txt.
+// Rapid Trigger for analog switches. Keep in sync with www/src/Addons/HERapidTrigger.ts.
 // Positions are depths in ADC counts: 0 at idle, increasing as the switch is pressed.
 
 struct HERapidTriggerConfig {

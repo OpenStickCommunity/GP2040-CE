@@ -13,7 +13,7 @@ Configuration for the [Haute42 COSMOX S13](https://haute42.com/haute-pad-s-serie
 
 ## RGB light profiles
 
-- `Haute42|COSMOX T16`
+- `Haute42|COSMOX S13`
 
 ## Main Pin Mapping Configuration
 
@@ -38,7 +38,6 @@ Configuration for the [Haute42 COSMOX S13](https://haute42.com/haute-pad-s-serie
 | GPIO_PIN_20| GpioAction::BUTTON_PRESS_A1   | A1     | Guide  | Home   | PS     | 13     | ~      |
 | GPIO_PIN_21| GpioAction::BUTTON_PRESS_A2   | A2     | ~      | Capture | ~      | 14     | ~      |
 | GPIO_PIN_27| GpioAction::BUTTON_PRESS_UP   | UP     | UP     | UP     | UP     | UP     | UP     |
-| GPIO_PIN_26| GpioAction::BUTTON_PRESS_L3   | L3     | LS     | LS     | L3     | 11     | LS     |
 
 ### Other pins
 

@@ -199,13 +199,13 @@ void TG16padInput::process()
     if (buttonRun)
         gamepad->state.buttons |= GAMEPAD_MASK_S2;
     if (dpadUp)
-        gamepad->state.dpad |= GAMEPAD_MASK_UP;
+        gamepad->pressDpad(GAMEPAD_MASK_UP);
     if (dpadDown)
-        gamepad->state.dpad |= GAMEPAD_MASK_DOWN;
+        gamepad->pressDpad(GAMEPAD_MASK_DOWN);
     if (dpadLeft)
-        gamepad->state.dpad |= GAMEPAD_MASK_LEFT;
+        gamepad->pressDpad(GAMEPAD_MASK_LEFT);
     if (dpadRight)
-        gamepad->state.dpad |= GAMEPAD_MASK_RIGHT;
+        gamepad->pressDpad(GAMEPAD_MASK_RIGHT);
 }
 
 uint16_t TG16padInput::map(uint16_t x, uint16_t in_min, uint16_t in_max, uint16_t out_min, uint16_t out_max)

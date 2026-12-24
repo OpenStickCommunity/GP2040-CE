@@ -13,7 +13,7 @@ Configuration for the [Haute42 COSMOX S16](https://haute42.com/haute-pad-s-serie
 
 ## RGB light profiles
 
-- `Haute42|COSMOX T16`
+- `Haute42|COSMOX S16`
 
 ## Main Pin Mapping Configuration
 

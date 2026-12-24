@@ -2,7 +2,7 @@
 
 ![Haute42 logo](assets/Haute42_logo.png)
 
-Configuration for the [Haute42 COSMOX C-AS Lite](https://haute42-cosmox.com/c-as-lite/).
+Configuration for the [Haute42 COSMOX C-AS Lite](https://haute42-cosmox.com/c-as-lite/). It has the same hot-swap module sockets as the C-AS but ships without the analog modules, so the analog layouts are included for when modules are fitted.
 
 ![Haute42 COSMOX C-AS Lite](assets/Haute42_CASLite.jpg)
 
@@ -10,6 +10,15 @@ Configuration for the [Haute42 COSMOX C-AS Lite](https://haute42-cosmox.com/c-as
 
 - Left: `Haute42|COSMOX C-AS Lite`
 - Right: `Haute42|COSMOX C-AS Lite`
+
+Alternate layouts, selectable in the web configurator:
+
+- `Haute42|COSMOX C-AS with both analog modules`
+- `Haute42|COSMOX C-AS with only left analog module as LS`
+- `Haute42|COSMOX C-AS with only right analog module as RS`
+- `Haute42|COSMOX C-AS with only left analog module as RS`
+- `Haute42|COSMOX C-AS with only right analog module as LS`
+- `Haute42|COSMOX C-AS with both analog modules swapped`
 
 ## RGB light profiles
 

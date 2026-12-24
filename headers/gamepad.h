@@ -79,6 +79,11 @@ public:
 		return (state.dpadOriginal & mask) == mask;
 	}
 
+	inline void __attribute__((always_inline)) pressDpad(const uint8_t mask) {
+		state.dpad |= mask;
+		state.dpadOriginal |= mask;
+	}
+
 	/**
 	 * @brief Check for an aux button press. Same idea as `pressedButton`.
 	 */
@@ -236,6 +241,7 @@ public:
 
 private:
 	void processHotkeyAction(GamepadHotkey action);
+	uint8_t invertDpadAxes(uint8_t dpad);
 	uint8_t runConfiguredSOCDCleaner(uint8_t dpad);
 	void updateStoredSOCDMode();
 
@@ -251,6 +257,8 @@ private:
 	HotkeyEntry hotkeys[16];
 	uint32_t commonHotkeyButtons;
 	GamepadHotkey lastAction = HOTKEY_NONE;
+	uint32_t processedButtons = 0;
+	uint8_t analogDpad = 0;
 
 	absolute_time_t disableFocusModeTimeout = nil_time;
 };

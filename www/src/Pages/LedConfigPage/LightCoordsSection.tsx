@@ -31,17 +31,19 @@ import {
 	LIGHT_INPUT_SOURCES,
 	LIGHT_TYPES,
 	MAX_EXT_INPUT_LIGHT_COLOR_INDEXES,
+	PLAYER_LIGHT_TYPES,
 	getButtonColorKeys,
+	getPlayerNumber,
 	isExtInputLight,
+	isNonButtonLight,
 } from '../../Data/Leds';
 import boards from '../../Data/Boards.json';
 
 import { rgbIntToHex } from '../../Services/Utilities';
 import ColorSelector from './ColorSelector';
 import { LightIndicator } from './LightIndicator';
-import { getLightError, LedFormValues } from './ledFormUtils';
+import { getLightError, GRID_SIZE, LedFormValues } from './ledFormUtils';
 
-const GRID_SIZE = 30;
 const GPIO_PIN_LENGTH =
 	boards[import.meta.env.VITE_GP2040_BOARD as keyof typeof boards].maxPin + 1;
 
@@ -244,7 +246,12 @@ export default function LightCoordsSection({
 						variant="secondary"
 						disabled={values.Lights.length >= MAX_LIGHTS}
 						onClick={() => {
-							handleNewLight(LIGHT_TYPES.PlayerLight);
+							// Next player number not already placed, else Player 1
+							const usedTypes = values.Lights.map((l) => l.lightType);
+							handleNewLight(
+								PLAYER_LIGHT_TYPES.find((type) => !usedTypes.includes(type)) ??
+									LIGHT_TYPES.Player1Light,
+							);
 						}}
 					>
 						{t('LedConfigPage:lightCoordsSection.add-player-light')}
@@ -292,11 +299,14 @@ export default function LightCoordsSection({
 									<option value={LIGHT_TYPES.Turbo}>
 										{t('LedConfigPage:lightCoordsSection.light-type-turbo')}
 									</option>
-									<option value={LIGHT_TYPES.PlayerLight}>
-										{t(
-											'LedConfigPage:lightCoordsSection.light-type-player-light',
-										)}
-									</option>
+									{PLAYER_LIGHT_TYPES.map((type) => (
+										<option key={type} value={type}>
+											{t(
+												'LedConfigPage:lightCoordsSection.light-type-player-light',
+												{ player: getPlayerNumber(type) },
+											)}
+										</option>
+									))}
 								</FormSelect>
 								<FormControl
 									type="number"
@@ -365,7 +375,7 @@ export default function LightCoordsSection({
 								)}
 								<FormSelect
 									label={
-										values.Lights[selectedLight]?.lightType == LIGHT_TYPES.Case
+										isNonButtonLight(values.Lights[selectedLight]?.lightType)
 											? t('LedConfigPage:lightCoordsSection.case-id-tied-label')
 											: selectedIsExtInput
 												? t(
@@ -381,8 +391,7 @@ export default function LightCoordsSection({
 									onChange={handleChange}
 									name={`Lights[${selectedLight}].GPIOPinOrNonButtonIndex`}
 								>
-									{values.Lights[selectedLight]?.lightType ==
-									LIGHT_TYPES.Case ? (
+									{isNonButtonLight(values.Lights[selectedLight]?.lightType) ? (
 										<>
 											{Array.from({
 												length: MAX_NON_BUTTON_LIGHT_COLOR_INDEXES,
@@ -424,7 +433,7 @@ export default function LightCoordsSection({
 									)}
 								</FormSelect>
 
-								{values.Lights[selectedLight]?.lightType == LIGHT_TYPES.Case ? (
+								{isNonButtonLight(values.Lights[selectedLight]?.lightType) ? (
 									<div className="mb-3">
 										<label className="form-label">
 											{t('LedConfigPage:lightCoordsSection.case-color-label')}
@@ -473,9 +482,7 @@ export default function LightCoordsSection({
 										<div className="mb-3">
 											<label className="form-label">
 												{values.Lights[selectedLight]?.lightType ===
-													LIGHT_TYPES.Turbo ||
-												values.Lights[selectedLight]?.lightType ===
-													LIGHT_TYPES.PlayerLight
+												LIGHT_TYPES.Turbo
 													? t(
 															'LedConfigPage:lightCoordsSection.active-color-label',
 														)

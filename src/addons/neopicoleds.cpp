@@ -18,6 +18,8 @@
 #include "hostlighting.h"
 #include "animation.h"
 
+#define LEGACY_PLED_COLOR_INDEX 31 // slot legacy RGB player LEDs have always used
+
 const std::string BUTTON_LABEL_UP = "Up";
 const std::string BUTTON_LABEL_DOWN = "Down";
 const std::string BUTTON_LABEL_LEFT = "Left";
@@ -274,13 +276,18 @@ void NeoPicoLEDAddon::process()
 	AnimationStation & AnimStation = AnimationStation::getInstance();
 	if(AnimStation.getRestartLeds() == true)
 	{
+		// Remove restart led flag first so a change made during the restart isn't lost
+		AnimStation.setRestartLeds(false);
+
 		//Save off test mode selected profile so we can restore it after the restart
 		int8_t savedMode = AnimStation.GetMode();
 
 		AnimStation.Clear();
 		neopico.Clear();
 		neopico.Show();
-		AnimStation.InitSettings();
+		//The preview sets its own custom colors
+		if(!AnimStation.IsTestModeActive())
+			AnimStation.InitSettings();
 		configureLEDs();
 
 		HostLighting::getInstance().registerLights(RGBLights, (uint16_t)(1000 / intervalMS));
@@ -288,9 +295,6 @@ void NeoPicoLEDAddon::process()
 		//Restore saved profile if applicable
 		if(AnimStation.getTestMode() != AnimationStationTestMode::AnimationStation_TestModeDisableTestMode)
 			AnimStation.SetMode(savedMode);
-
-		// Remove restart led flag
-		AnimStation.setRestartLeds(false);
 	}
 
 	//Check we have LEDs enabled and is it time to update
@@ -311,7 +315,6 @@ void NeoPicoLEDAddon::process()
                     break;
                 case INPUT_MODE_PS4:
                 case INPUT_MODE_PS5:
-                case INPUT_MODE_P5GENERAL:
                     animationState = getPS4AnimationNEOPICO(gamepad->auxState.playerID.ledBlinkOn, gamepad->auxState.playerID.ledBlinkOff);
                     break;
                 case INPUT_MODE_XBONE:
@@ -696,11 +699,11 @@ void NeoPicoLEDAddon::createLEDLayout(ButtonLayout layout, uint8_t ledsPerPixel,
 	{
 		if(PLED1_PIN != -1 && PLED2_PIN != -1 && PLED3_PIN != -1 && PLED4_PIN != -1)
 		{
-			// config utils defaults to setting the last entry in the non button array to be the pled colour
-			generateLegacyIndividualLight(PLED1_PIN, 0, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player1Light);
-			generateLegacyIndividualLight(PLED2_PIN, 1, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player2Light);
-			generateLegacyIndividualLight(PLED3_PIN, 2, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player3Light);
-			generateLegacyIndividualLight(PLED4_PIN, 3, 11, 1, (MAX_NON_BUTTON_LIGHT_COLOR_INDEXES-1), LightType::LightType_Player4Light);		
+			// legacy player LEDs keep the colour slot they had when there were 32 slots, so saved colours survive the bump to 36
+			generateLegacyIndividualLight(PLED1_PIN, 0, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player1Light);
+			generateLegacyIndividualLight(PLED2_PIN, 1, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player2Light);
+			generateLegacyIndividualLight(PLED3_PIN, 2, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player3Light);
+			generateLegacyIndividualLight(PLED4_PIN, 3, 11, 1, LEGACY_PLED_COLOR_INDEX, LightType::LightType_Player4Light);		
 		}
 	}
 }
@@ -779,6 +782,8 @@ void NeoPicoLEDAddon::configureLEDs()
 		EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 	}
 
+	const LEDFormat ledFormat = AnimStation.IsTestLightsActive() ? AnimStation.GetTestFormat() : static_cast<LEDFormat>(ledOptions.ledFormat);
+
 	GenerateLights();
 	ledCount = RGBLights.GetLedCount();
 
@@ -796,21 +801,26 @@ void NeoPicoLEDAddon::configureLEDs()
 	if(!bHasSetupNeoPico)
 	{
 		bHasSetupNeoPico = true;
-		neopico.Setup(ledOptions.dataPin, ledCount, static_cast<LEDFormat>(ledOptions.ledFormat), pio1, 0);
+		neopico.Setup(ledOptions.dataPin, ledCount, ledFormat, pio1, 0);
 		neopico.Off();
 	}
 	else
 	{
 		neopico.ChangeNumPixels(ledCount);
+		neopico.ChangeFormat(ledFormat);
 	}
 
-	AnimStation.SetFormat(static_cast<LEDFormat>(ledOptions.ledFormat));
-	AnimStation.SetMaxBrightness(ledOptions.brightnessMaximum);
-	AnimStation.SetBrightnessStepValue(animOptions.brightness);
+	AnimStation.SetFormat(ledFormat);
+	//The preview sets its own brightness
+	if(!AnimStation.IsTestModeActive())
+	{
+		AnimStation.SetMaxBrightness(ledOptions.brightnessMaximum);
+		AnimStation.SetBrightnessStepValue(animOptions.brightness);
+	}
 	AnimStation.SetLights(RGBLights);
-	// Settings saved during an LED preview may hold the test profile; fall back to the first profile
+	// An LED preview may leave the test profile here. Go back to the user's profile, or the first one at startup
 	if (animOptions.baseProfileIndex < -1 || animOptions.baseProfileIndex >= MAX_ANIMATION_PROFILES)
-		animOptions.baseProfileIndex = 0;
+		animOptions.baseProfileIndex = AnimStation.GetSavedMode();
 	AnimStation.SetMode(animOptions.baseProfileIndex);
 }
 
@@ -823,26 +833,35 @@ void NeoPicoLEDAddon::GenerateLights()
 	int minX = -1;
 	int minY = -1;
 
+	AnimationStation & AnimStation = AnimationStation::getInstance();
 	LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
 
+	//Unsaved lights while the web configurator previews them
+	const bool bUseTestLights = AnimStation.IsTestLightsActive();
+	const LightCluster* lightClusterData = bUseTestLights ? AnimStation.GetTestLights() : ledOptions.lightClusterData;
+	const int lightCount = bUseTestLights ? (int)AnimStation.GetTestLightCount() : (int)ledOptions.lightClusterData_count;
+
 	std::vector<Light> generatedLights;
-	for(int index = 0; index < (int)ledOptions.lightClusterData_count; ++index)
+	for(int index = 0; index < lightCount; ++index)
 	{
-		int ledIndex = (ledOptions.lightClusterData[index].lightLocationData) & 0xFF;
-		int ledCount = (ledOptions.lightClusterData[index].lightLocationData >> 8) & 0xFF;
+		int ledIndex = (lightClusterData[index].lightLocationData) & 0xFF;
+		int ledCount = (lightClusterData[index].lightLocationData >> 8) & 0xFF;
 		// Lights index frame[FRAME_MAX] unchecked: drop a light that starts past the
 		// frame and trim one that runs off its end
 		if(ledIndex >= FRAME_MAX)
 			continue;
 		if(ledIndex + ledCount > FRAME_MAX)
 			ledCount = FRAME_MAX - ledIndex;
-		int posX = (ledOptions.lightClusterData[index].lightLocationData >> 16) & 0xFF;
-		int posY = (ledOptions.lightClusterData[index].lightLocationData >> 24) & 0xFF;
-		int gpioPin = (ledOptions.lightClusterData[index].lightTypeData) & 0xFF;
-		int ledType = (ledOptions.lightClusterData[index].lightTypeData >> 8) & 0xFF;
+		// A light with no LEDs would read past the end of an animation's fade times
+		if(ledCount == 0)
+			continue;
+		int posX = (lightClusterData[index].lightLocationData >> 16) & 0xFF;
+		int posY = (lightClusterData[index].lightLocationData >> 24) & 0xFF;
+		int gpioPin = (lightClusterData[index].lightTypeData) & 0xFF;
+		int ledType = (lightClusterData[index].lightTypeData >> 8) & 0xFF;
 		LightInputSource inputSource = LightInputSource::LightInputSource_GPIO;
 		if(ledType == LightType::LightType_ActionButton)
-			inputSource = (LightInputSource)((ledOptions.lightClusterData[index].lightTypeData >> 16) & 0xFF);
+			inputSource = (LightInputSource)((lightClusterData[index].lightTypeData >> 16) & 0xFF);
 		//Data format = {first led index, leds on this light, xcoord, ycoord, GPIO pin/input index, Type}
 		LightPosition newLightPos (posX, posY);
 		Light newLight (ledIndex,

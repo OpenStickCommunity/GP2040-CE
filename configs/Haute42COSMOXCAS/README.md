@@ -2,14 +2,14 @@
 
 ![Haute42 logo](assets/Haute42_logo.png)
 
-Configuration for the [Haute42 COSMOX C-AS](https://haute42-cosmox.com/cas/).
+Configuration for the [Haute42 COSMOX C-AS](https://haute42-cosmox.com/cas/) with buttons. Use the `Haute42COSMOXCASAnalog` config when both analog modules are fitted.
 
 ![Haute42 COSMOX C-AS](assets/Haute42COSMOX_CAS.png)
 
 ## Display layout
 
-- Left: `Haute42|COSMOX C-AS Default`
-- Right: `Haute42|COSMOX C-AS Default`
+- Left: `Haute42|COSMOX C-AS`
+- Right: `Haute42|COSMOX C-AS`
 
 Alternate layouts, selectable in the web configurator:
 
@@ -18,6 +18,7 @@ Alternate layouts, selectable in the web configurator:
 - `Haute42|COSMOX C-AS with only right analog module as RS`
 - `Haute42|COSMOX C-AS with only left analog module as RS`
 - `Haute42|COSMOX C-AS with only right analog module as LS`
+- `Haute42|COSMOX C-AS with both analog modules swapped`
 
 ## RGB light profiles
 

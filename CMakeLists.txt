@@ -347,6 +347,7 @@ ADS1115
 ADS1219
 ADS1256
 NeoPico
+Noisy
 QuadratureEncoder
 ArduinoJson
 rndis

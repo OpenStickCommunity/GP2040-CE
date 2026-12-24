@@ -13,7 +13,7 @@ Configuration for the [Haute42 COSMOX U16](https://haute42-cosmox.com/u/).
 
 ## RGB light profiles
 
-- `Haute42|COSMOX T16`
+- `Haute42|COSMOX U16`
 
 ## Main Pin Mapping Configuration
 

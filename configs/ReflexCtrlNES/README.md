@@ -2,7 +2,7 @@
 
 ![Reflex CTRL NES](https://github.com/misteraddons/Reflex-CTRL/raw/main/Images/nes.png)
 
-Open source replacement PCB for Nintendo NES-004 controllers
+Open source replacement PCB for Nintendo NES-004 and NES-039 (Dogbone) controllers
 
 Purchase: <https://misteraddons.com/products/Reflex-CTRL>
 
@@ -18,5 +18,6 @@ GitHub: <https://github.com/misteraddons/Reflex-CTRL>
 | GPIO_PIN_05| GpioAction::BUTTON_PRESS_LEFT | LEFT   | LEFT   | LEFT    | LEFT    | LEFT   | LEFT   |
 | GPIO_PIN_06| GpioAction::BUTTON_PRESS_B1   | B1     | A      | B       | Cross   | 2      | K1     |
 | GPIO_PIN_07| GpioAction::BUTTON_PRESS_B2   | B2     | B      | A       | Circle  | 3      | K2     |
+| GPIO_PIN_14| GpioAction::BUTTON_PRESS_TURBO| Turbo  | Turbo  | Turbo   | Turbo   | Turbo  | Turbo  |
 | GPIO_PIN_16| GpioAction::BUTTON_PRESS_S1   | S1     | Back   | Minus   | Select  | 9      | Coin   |
 | GPIO_PIN_17| GpioAction::BUTTON_PRESS_S2   | S2     | Start  | Plus    | Start   | 10     | Start  |

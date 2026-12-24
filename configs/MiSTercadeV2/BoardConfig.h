@@ -14,6 +14,11 @@
 #define DEFAULT_INPUT_MODE INPUT_MODE_GENERIC
 #define DEFAULT_DPAD_MODE DPAD_MODE_DIGITAL
 
+// Official MiSTercade V2 USB VID:PID (matches *_input_16D0_1358_v3.map on MiSTer)
+#define DEFAULT_USB_ID_OVERRIDE true
+#define DEFAULT_USB_VENDOR_ID 0x16D0
+#define DEFAULT_USB_PRODUCT_ID 0x1358
+
 // Main pin mapping Configuration
 //                                                  // GP2040 | Xinput | Switch  | PS3/4/5  | Dinput | Arcade |
 #define GPIO_PIN_02 GpioAction::BUTTON_PRESS_UP     // UP     | UP     | UP      | UP       | UP     | UP     |
@@ -36,7 +41,12 @@
 #define GPIO_PIN_19 GpioAction::BUTTON_PRESS_E2     // Twin Stick Down
 #define GPIO_PIN_20 GpioAction::BUTTON_PRESS_E3     // Twin Stick Left
 #define GPIO_PIN_21 GpioAction::BUTTON_PRESS_E4     // Twin Stick Right
-#define GPIO_PIN_22 GpioAction::BUTTON_PRESS_E4     // Player 2 Start
+
+// Setting GPIO pins to assigned by add-on
+//
+#define GPIO_PIN_00 GpioAction::ASSIGNED_TO_ADDON
+#define GPIO_PIN_01 GpioAction::ASSIGNED_TO_ADDON
+#define GPIO_PIN_28 GpioAction::ASSIGNED_TO_ADDON
 
 
 // Keyboard Mapping Configuration
@@ -61,36 +71,39 @@
 #define KEY_BUTTON_A2   HID_KEY_F2            // A2     | ~      | Capture | ~        | 14     | ~      |
 #define KEY_BUTTON_FN   -1                    // Hotkey Function                                        |
 
-#define BOARD_LEDS_PIN 28 // Addressible RGB LED for buttons
-
-#define LED_BRIGHTNESS_MAXIMUM 150
+#define BOARD_LEDS_PIN 28 // Addressable RGB LED for buttons
+#define LED_BRIGHTNESS_MAXIMUM 60
 #define LED_FORMAT LED_FORMAT_GRB
-#define LEDS_PER_PIXEL 1
 
-#define LEDS_DPAD_LEFT   11
-#define LEDS_DPAD_DOWN   10
-#define LEDS_DPAD_RIGHT  9
-#define LEDS_DPAD_UP     0
-#define LEDS_BUTTON_B3   8
-#define LEDS_BUTTON_B4   7
-#define LEDS_BUTTON_R1   6
-#define LEDS_BUTTON_L1   5
-#define LEDS_BUTTON_B1   1
-#define LEDS_BUTTON_B2   2
-#define LEDS_BUTTON_R2   3
-#define LEDS_BUTTON_L2   4
-#define LEDS_BUTTON_S1   -1
-#define LEDS_BUTTON_S2   -1
-#define LEDS_BUTTON_L3   -1
-#define LEDS_BUTTON_R3   -1
-#define LEDS_BUTTON_A1   -1
-#define LEDS_BUTTON_A2   -1
+#define LIGHT_DATA_NAME_DEFAULT "MiSTercade V2"
+#define LIGHT_DATA_SIZE_DEFAULT 12
+#define LIGHT_DATA_DEFAULT \
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   1,   5,   6,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       1,   1,   6,   4,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+       2,   1,   8,   3,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+       3,   1,  10,   3,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+       4,   1,  12,   3,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K4    */ \
+       5,   1,  12,   1,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+       6,   1,  10,   1,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       7,   1,   8,   1,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+       8,   1,   6,   2,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       9,   1,   4,   3,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+      10,   1,   2,   2,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+      11,   1,   0,   2,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* Left  */
+
+// LED Profile 0
+#define LEDS_PROFILE0_ENABLED 1
+#define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_ROTATE
+#define LEDS_PROFILE0_PRESSED_ANIMATION_INDEX AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
 
 #define HAS_I2C_DISPLAY 1
-#define I2C_SDA_PIN 0
-#define I2C_SCL_PIN 1
-#define I2C_BLOCK i2c0
-#define I2C_SPEED 400000
+#define I2C0_ENABLED 1
+#define I2C0_PIN_SDA 0
+#define I2C0_PIN_SCL 1
+#define I2C0_SPEED 400000
+#define DISPLAY_I2C_BLOCK i2c0
 #define DISPLAY_FLIP 0
 #define DISPLAY_INVERT 0
 
@@ -173,11 +186,6 @@
 //#define HOTKEY_01_BUTTONS_MASK 514 // Down + Start
 //#define HOTKEY_01_DPAD_MASK 0      // None
 //#define HOTKEY_01_ACTION 4        // A1 / Home
-
-#define HOTKEY_00_AUX_MASK 0
-#define HOTKEY_00_BUTTONS_MASK 0
-#define HOTKEY_00_DPAD_MASK 0
-#define HOTKEY_00_ACTION 0
 
 #define HOTKEY_01_AUX_MASK 0
 #define HOTKEY_01_BUTTONS_MASK 0
