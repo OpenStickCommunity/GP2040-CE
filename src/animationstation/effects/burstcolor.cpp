@@ -36,18 +36,21 @@ BurstColor::BurstColor(Lights& InRGBLights, std::vector<int32_t> &InPressedPins,
     }
 
     // Get burst length from the context param (1-100% of biggest X or Y dimension, 0 = default)
-    int MaxDimension = MAX(MaxXCoord - MinYCoord, MaxYCoord - MinYCoord) + 1;
+    int MaxDimension = MAX(MaxXCoord - MinXCoord, MaxYCoord - MinYCoord) + 1;
     BurstTailLength = (options.profiles[options.baseProfileIndex].effectContextParam >> 8) & 0xFF;
     if(BurstTailLength == 0)
         BurstTailLength = MaxDimension * DEFAULT_BURST_TAIL_PROP;
     else
         BurstTailLength = MaxDimension * ((float)BurstTailLength / 100.0f);
 
+    if(BurstTailLength < 1)
+        BurstTailLength = 1;
+
     if(IsSmall)
         BurstLength = MaxDimension * 0.34f;
     else
         BurstLength = MaxDimension;
-        
+
     OneLineGrid.assign(MaxYCoord+1, FGridEntry());
     FullGrid.assign(MaxXCoord+1, OneLineGrid);
 
