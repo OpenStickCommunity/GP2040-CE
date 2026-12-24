@@ -1,6 +1,7 @@
 #include "rain.h"
 #include "storagemanager.h"
 #include <algorithm>
+#include <math.h>
 
 #define RAIN_CYCLE_MAX         300
 #define RAIN_CYCLE_MIN         10
@@ -240,7 +241,7 @@ void Rain::Animate(RGB (&frame)[FRAME_MAX])
         }
 
         //Find closest light to this and the next y coord
-        int firstYIndex = (int)RainYCoords[rainIndex];
+        int firstYIndex = (int)floorf(RainYCoords[rainIndex]);
         int firstLightIndex = FindLightForCoord(RainXCoords[rainIndex], firstYIndex);
         int secondLightIndex = FindLightForCoord(RainXCoords[rainIndex], firstYIndex + 1);
 
