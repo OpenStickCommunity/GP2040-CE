@@ -56,6 +56,9 @@ extern struct fsdata_file file__index_html[];
 const static char* spaPaths[] = { "/animation", "/backup", "/display-config", "/led-config", "/pin-mapping", "/settings", "/reset-settings", "/add-ons", "/macro", "/peripheral-mapping", "/boot-mode-mapping" };
 const static char* excludePaths[] = { "/css", "/images", "/js", "/static" };
 const static uint32_t rebootDelayMs = 500;
+// NOTE: these POST buffers are shared across all connections (single global
+// state, no locking). Safe for the single-browser web-config use case, but a
+// second simultaneous client could corrupt an in-flight POST.
 static string http_post_uri;
 static char http_post_payload[LWIP_HTTPD_POST_MAX_PAYLOAD_LEN];
 static uint16_t http_post_payload_len = 0;
@@ -3772,6 +3775,11 @@ static const std::pair<const char*, HandlerFuncStatusCodePtr> handlerFuncsWithSt
 
 int fs_open_custom(struct fs_file *file, const char *name)
 {
+    // Excluded paths are real static files (css/images/js) — don't intercept them
+    for (const char* excludePath : excludePaths)
+        if (strcmp(excludePath, name) == 0)
+            return 0;
+
     for (const auto& handlerFunc : handlerFuncs)
     {
         if (strcmp(handlerFunc.first, name) == 0)
@@ -3788,17 +3796,15 @@ int fs_open_custom(struct fs_file *file, const char *name)
         }
     }
 
-    for (const char* excludePath : excludePaths)
-        if (strcmp(excludePath, name) == 0)
-            return 0;
-
     for (const char* spaPath : spaPaths)
     {
         if (strcmp(spaPath, name) == 0)
         {
             file->data = (const char *)file__index_html[0].data;
             file->len = file__index_html[0].len;
-            file->index = file__index_html[0].len;
+            // index is the read cursor; it must start at 0 (was len, which
+            // advertised zero bytes left and served an empty body)
+            file->index = 0;
             file->http_header_included = file__index_html[0].http_header_included;
             file->pextension = NULL;
             file->is_custom_file = 0;
