@@ -1029,6 +1029,11 @@ message AbsoluteAnalogOptions
     repeated AbsoluteAnalogEntry entries = 2 [(nanopb).max_count = 9];
 }
 
+message HauteWirelessOptions
+{
+    optional bytes bluetoothBond = 1 [(nanopb).max_size = 28];
+}
+
 message AddonOptions
 {
     optional BootselButtonOptions bootselButtonOptions = 1;
@@ -1066,6 +1071,7 @@ message AddonOptions
     optional HostLightingOptions hostLightingOptions = 33;
     optional LightingReportOptions lightingReportOptions = 34;
     optional AbsoluteAnalogOptions absoluteAnalogOptions = 35;
+    optional HauteWirelessOptions hauteWirelessOptions = 36 [(nanopb).disallow_export = true];
 }
 
 message MigrationHistory
