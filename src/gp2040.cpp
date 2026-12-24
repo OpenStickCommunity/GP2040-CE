@@ -39,6 +39,7 @@
 #include "addons/he_trigger.h"
 #include "addons/tg16_input.h"
 #include "addons/slider_profile.h"
+#include "addons/haute_wireless.h"
 
 // Pico includes
 #include "pico/bootrom.h"
@@ -132,6 +133,7 @@ void GP2040::setup() {
 	addons.LoadAddon(new ReverseInput());
 	addons.LoadAddon(new TurboInput()); // Turbo overrides button states and should be close to the end
 	addons.LoadAddon(new InputMacro());
+	addons.LoadAddon(new HauteWirelessAddon()); // Sends the finished state, keep it last
 
 	KeyboardHostAddon* keyboardHost = (KeyboardHostAddon*)addons.GetAddon(KeyboardHostName);
 	if (keyboardHost) {
@@ -465,10 +467,21 @@ GP2040::BootAction GP2040::getButtonMappedBootAction() {
 	bootActions.emplace(GAMEPAD_MASK_R2, gamepadOptions.inputModeR2);
 
 	if (!modeSwitchLocked) {
-		if (auto search = bootActions.find(gamepad->state.buttons); search != bootActions.end() && search->second >= 0) {
+		uint32_t bootButtons = gamepad->state.buttons;
+#if HAUTE_WIRELESS_ENABLED
+		bootButtons &= ~GAMEPAD_MASK_A1; // HOME is the power button, it is still down here
+#endif
+		if (auto search = bootActions.find(bootButtons); search != bootActions.end() && search->second >= 0) {
 			bootAction.inputMode = static_cast<InputMode>(search->second);
 			return bootAction;
 		}
+#if HAUTE_WIRELESS_ENABLED
+		// Unless L1 is set to another mode: Switch 2 over Bluetooth
+		if (bootButtons == GAMEPAD_MASK_L1) {
+			bootAction.inputMode = INPUT_MODE_SWITCH2_PRO;
+			return bootAction;
+		}
+#endif
 	}
 	return bootAction;
 }

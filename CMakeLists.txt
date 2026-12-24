@@ -245,6 +245,7 @@ src/drivers/xinput/XInputReportPolicy.cpp
 src/interfaces/i2c/i2cdevicebase.cpp
 src/interfaces/i2c/pcf8575/pcf8575.cpp
 src/interfaces/i2c/ssd1306/tiny_ssd1306.cpp
+src/interfaces/spi/st7789/st7789.cpp
 src/display/ui/elements/GPWidget.cpp
 src/display/ui/elements/GPButton.cpp
 src/display/ui/elements/GPLever.cpp
@@ -283,6 +284,8 @@ src/addons/absolute_analog.cpp
 src/addons/analog.cpp
 src/addons/board_led.cpp
 src/addons/bootsel_button.cpp
+src/addons/haute_ble.cpp
+src/addons/haute_wireless.cpp
 src/addons/focus_mode.cpp
 src/addons/he_trigger.cpp
 src/addons/buzzerspeaker.cpp
@@ -333,6 +336,11 @@ ${PROTO_OUTPUT_DIR}/config.pb.c
 
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME}_${CMAKE_PROJECT_VERSION}_${GP2040_BOARDCONFIG})
 
+# Boards can move code to RAM. The HauteBox One needs its Bluetooth code there.
+if (EXISTS "${CMAKE_CURRENT_LIST_DIR}/configs/${GP2040_BOARDCONFIG}/linker")
+  pico_add_linker_script_override_path(${PROJECT_NAME} "${CMAKE_CURRENT_LIST_DIR}/configs/${GP2040_BOARDCONFIG}/linker" GLOB_FILES)
+endif()
+
 pico_set_program_name(GP2040-CE "GP2040-CE")
 pico_set_program_version(GP2040-CE ${GIT_REPO_VERSION})
 
@@ -353,6 +361,7 @@ ArduinoJson
 rndis
 hardware_adc
 hardware_pwm
+hardware_spi
 PicoPeripherals
 WiiExtension
 SNESpad
@@ -373,6 +382,7 @@ headers/interfaces/i2c/ads1115
 headers/interfaces/i2c/ads1219
 headers/interfaces/i2c/pcf8575
 headers/interfaces/i2c/ssd1306
+headers/interfaces/spi/st7789
 headers/interfaces/i2c/wiiextension
 headers/gamepad
 headers/display
