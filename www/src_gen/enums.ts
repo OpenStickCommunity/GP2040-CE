@@ -763,7 +763,8 @@ export enum GPEventType {
     GP_EVENT_SYSTEM_REBOOT = 13,
     GP_EVENT_MENU_NAVIGATE = 14,
     GP_EVENT_SYSTEM_ERROR = 15,
-    GP_EVENT_LED_CHANGE = 16
+    GP_EVENT_LED_CHANGE = 16,
+    GP_EVENT_USB_DEVICE_DISCONNECT = 17
 }
 
 export enum MouseMovementMode {

@@ -36,6 +36,10 @@ public:
         if (a) a->unmount(dev_addr);
         if (b) b->unmount(dev_addr);
     }
+    virtual void disconnect() {
+        if (a) a->disconnect();
+        if (b) b->disconnect();
+    }
     virtual void report_received(uint8_t dev_addr, uint8_t instance, uint8_t const * report, uint16_t len) {
         if (a) a->report_received(dev_addr, instance, report, len);
         if (b) b->report_received(dev_addr, instance, report, len);

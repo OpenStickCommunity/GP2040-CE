@@ -147,6 +147,13 @@ void PS5AuthDetector::unmount(uint8_t dev_addr) {
     }
 }
 
+void PS5AuthDetector::disconnect() {
+    unbind();
+    numCandidates = 0;
+    numPS4Dongles = 0;
+    activeType = 0;
+}
+
 void PS5AuthDetector::report_received(uint8_t dev_addr, uint8_t instance, uint8_t const * report, uint16_t len) {
     if ( active != nullptr && active->owns(dev_addr, instance) ) {
         active->onReport(report, len);

@@ -84,6 +84,25 @@ void XInputAuthUSBListener::unmount(uint8_t dev_addr) {
     }
 }
 
+void XInputAuthUSBListener::disconnect() {
+    xinput_dev_addr = 0xFF;
+    xinput_instance = 0xFF;
+    dongleAuthState = DONGLE_AUTH_STATE::DONGLE_AUTH_IDLE;
+    wait_started_ms = 0;
+    wait_count = 0;
+    waitBufferID = 0;
+    sending = false;
+
+    if ( xinputAuthData != nullptr ) {
+        xinputAuthData->dongle_ready = false;
+        xinputAuthData->xinputState = GPAuthState::auth_idle_state;
+        xinputAuthData->passthruBufferLen = 0;
+        xinputAuthData->authCompleted = false;
+        xinputAuthData->hasInitAuth = false;
+        memset(xinputAuthData->dongleSerial, 0, X360_AUTHLEN_DONGLE_SERIAL);
+    }
+}
+
 void XInputAuthUSBListener::process() {
     // No Auth Data or Dongle is not ready (Unmounted or Not Connected)
     if ( xinputAuthData == nullptr || xinputAuthData->dongle_ready == false) {

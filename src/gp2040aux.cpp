@@ -5,6 +5,10 @@
 #include "drivermanager.h"
 #include "storagemanager.h"
 #include "usbhostmanager.h"
+#include "usbdriver.h"
+#include "eventmanager.h"
+
+#include "pico/stdlib.h"
 
 #include "addons/board_led.h"  // Add-Ons
 #include "addons/buzzerspeaker.h"
@@ -51,7 +55,7 @@ void GP2040Aux::setup() {
 }
 
 void GP2040Aux::run() {
-	while (1) {
+	while (!get_usb_unmount_requested()) {
 		// Pre, Process, and Post
 		addons.PreprocessAddons();
 		addons.ProcessAddons();
@@ -60,5 +64,25 @@ void GP2040Aux::run() {
 		if ( inputDriver != nullptr ) {
 			inputDriver->processAux();
 		}
+	}
+
+	// Core 0 requests disconnect on unmount or timeout. Dispatch the event here
+	// so display handlers run on the core that owns them.
+	EventManager::getInstance().triggerEvent(new GPUSBDeviceDisconnectEvent());
+
+	GPAddon* display = addons.GetAddon(DisplayName);
+	if (display != nullptr) {
+		const uint32_t disconnectBannerStart = getMillis();
+		while ((getMillis() - disconnectBannerStart) < 2000) {
+			display->process();
+		}
+	}
+
+	addons.Shutdown();
+	set_usb_shutdown_complete();
+
+	// Permanently Sleep Core 1 (low power)
+	while (1) {
+		__wfi();
 	}
 }

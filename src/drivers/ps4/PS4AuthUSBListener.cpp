@@ -385,6 +385,26 @@ void PS4AuthUSBListener::unmount(uint8_t dev_addr) {
     }
 }
 
+void PS4AuthUSBListener::disconnect() {
+    ps_dev_addr = 0xFF;
+    ps_instance = 0xFF;
+    num_candidates = 0;
+    timeout_retries = 0;
+    signing_errors = 0;
+    need_definition = false;
+    rotations = 0;
+    rotation_nonce_id = 0;
+    has_reset = false;
+    has_definition = false;
+    resetHostData();
+
+    if ( ps4AuthData != nullptr ) {
+        ps4AuthData->dongle_ready = false;
+        ps4AuthData->passthrough_state = GPAuthState::auth_idle_state;
+        ps4AuthData->nonce_id = 0;
+    }
+}
+
 void PS4AuthUSBListener::set_report_complete(uint8_t dev_addr, uint8_t instance, uint8_t report_id, uint8_t report_type, uint16_t len) {
     // Ignore completions we are not waiting for (e.g. one that arrives after
     // the timeout in process() already restarted the exchange).

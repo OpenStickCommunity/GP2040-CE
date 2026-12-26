@@ -195,6 +195,12 @@ void DisplayAddon::setDisplayPower(uint8_t status)
     }
 }
 
+void DisplayAddon::shutdown() {
+    if (gpDisplay != nullptr && gpDisplay->getDriver() != nullptr) {
+        setDisplayPower(0);
+    }
+}
+
 void DisplayAddon::setMenuMappings()
 {
     mapMenuToggle = new GamepadButtonMapping(0);

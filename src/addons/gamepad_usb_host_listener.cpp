@@ -115,6 +115,16 @@ void GamepadUSBHostListener::unmount(uint8_t dev_addr) {
     _controller_host = nullptr;
 }
 
+void GamepadUSBHostListener::disconnect() {
+    if ( _controller_host != nullptr ) {
+        _controller_host->shutdown();
+        delete _controller_host;
+        _controller_host = nullptr;
+    }
+    _controller_dev_addr = 0;
+    _controller_instance = 0;
+}
+
 void GamepadUSBHostListener::report_received(uint8_t dev_addr, uint8_t instance, uint8_t const* report, uint16_t len) {
     if ( _controller_host != nullptr && 
         _controller_dev_addr == dev_addr &&

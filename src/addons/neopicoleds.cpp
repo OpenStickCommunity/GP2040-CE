@@ -946,6 +946,12 @@ GamepadHotkey NeoPicoLEDAddon::ProcessAnimationHotkeys(Gamepad *gamepad)
 	return action;
 }
 
+void NeoPicoLEDAddon::shutdown() {
+	if (bHasSetupNeoPico) {
+		neopico.Off();
+	}
+}
+
 void NeoPicoLEDAddon::handleSystemReboot(GPEvent* e) {
 	neopico.Clear();
 	neopico.Show();

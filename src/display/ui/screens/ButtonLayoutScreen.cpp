@@ -19,6 +19,7 @@ void ButtonLayoutScreen::init() {
     EventManager::getInstance().registerEventHandler(GP_EVENT_PROFILE_CHANGE, GPEVENT_CALLBACK(this->handleProfileChange(event)), this);
     EventManager::getInstance().registerEventHandler(GP_EVENT_USBHOST_MOUNT, GPEVENT_CALLBACK(this->handleUSB(event)), this);
     EventManager::getInstance().registerEventHandler(GP_EVENT_USBHOST_UNMOUNT, GPEVENT_CALLBACK(this->handleUSB(event)), this);
+    EventManager::getInstance().registerEventHandler(GP_EVENT_USB_DEVICE_DISCONNECT, GPEVENT_CALLBACK(this->handleUSB(event)), this);
     EventManager::getInstance().registerEventHandler(GP_EVENT_LED_CHANGE, GPEVENT_CALLBACK(this->handleLEDChange(event)), this);
     EventManager::getInstance().registerEventHandler(GP_EVENT_SYSTEM_REBOOT, GPEVENT_CALLBACK(this->handleSystemReboot(event)), this);
 
@@ -634,8 +635,10 @@ void ButtonLayoutScreen::handleUSB(GPEvent* e) {
 
     if (e->eventType() == GP_EVENT_USBHOST_MOUNT) {
         bannerMessage = "    USB Connected";
-    } else if (e->eventType() == GP_EVENT_USBHOST_UNMOUNT) {
-        bannerMessage = "  USB Disconnnected";
+    } else if (e->eventType() == GP_EVENT_USBHOST_UNMOUNT ) {
+        bannerMessage = "  USB Disconnected";
+    } else if (e->eventType() == GP_EVENT_USB_DEVICE_DISCONNECT) {
+        bannerMessage = "Device Disconnected";
     }
 
     addCustomHeader(bannerMessage, "USB");

@@ -1029,6 +1029,24 @@ const schema = yup.object().shape({
 		.oneOf(AUTHENTICATION_TYPES.map((o) => o.value))
 		.label('X-Input Authentication Type'),
 	debounceDelay: yup.number().required().label('Debounce Delay'),
+	usbDisconnectTimeoutEnabled: yup
+		.number()
+		.required()
+		.oneOf([0, 1])
+		.label('USB Disconnect Timeout Enabled'),
+	usbDisconnectTimeout: yup
+		.number()
+		.transform((value, originalValue) =>
+			originalValue === '' ? undefined : value,
+		)
+		.min(50)
+		.max(60000)
+		.when('usbDisconnectTimeoutEnabled', {
+			is: (value) => Number(value) === 1,
+			then: (schema) => schema.required(),
+			otherwise: (schema) => schema.notRequired(),
+		})
+		.label('USB Disconnect Timeout (milliseconds)'),
 	miniMenuGamepadInput: yup.number().required().label('Mini Menu'),
 	keyboardInterfaceEnabled: yup.number().required().label('Keyboard Interface'),
 	keyboardInterfaceXInputMode: yup
@@ -1122,6 +1140,15 @@ const FormContext = ({ setButtonLabels, setKeyMappings }) => {
 		if (!!values.fourWayMode) values.fourWayMode = parseInt(values.fourWayMode);
 		if (!!values.profileNumber)
 			values.profileNumber = parseInt(values.profileNumber);
+		if (values.usbDisconnectTimeoutEnabled !== undefined)
+			values.usbDisconnectTimeoutEnabled = parseInt(
+				values.usbDisconnectTimeoutEnabled,
+			);
+		if (
+			values.usbDisconnectTimeout !== undefined &&
+			values.usbDisconnectTimeout !== ''
+		)
+			values.usbDisconnectTimeout = parseInt(values.usbDisconnectTimeout);
 		if (!!values.ps4AuthType) values.ps4AuthType = parseInt(values.ps4AuthType);
 		if (!!values.ps5AuthType) values.ps5AuthType = parseInt(values.ps5AuthType);
 		if (!!values.xinputAuthType)
@@ -3151,6 +3178,60 @@ export default function SettingsPage() {
 															/>
 														</Col>
 													</Form.Group>
+													<Form.Group className="row mb-3">
+														<Col sm={5}>
+															<Form.Check
+																label={t(
+																	'SettingsPage:usb-disconnect-timeout-enabled-label',
+																)}
+																type="checkbox"
+																id="usbDisconnectTimeoutEnabled"
+																isInvalid={false}
+																checked={Boolean(
+																	values.usbDisconnectTimeoutEnabled,
+																)}
+																onChange={(e) => {
+																	const enabled = e.target.checked ? 1 : 0;
+																	setFieldValue(
+																		'usbDisconnectTimeoutEnabled',
+																		enabled,
+																	);
+																	if (!enabled) {
+																		setFieldValue('usbDisconnectTimeout', '');
+																	}
+																}}
+															/>
+														</Col>
+													</Form.Group>
+													{Boolean(values.usbDisconnectTimeoutEnabled) && (
+														<Form.Group className="row mb-3">
+															<Form.Label>
+																{t('SettingsPage:usb-disconnect-timeout-label')}
+															</Form.Label>
+															<Col sm={3}>
+																<Form.Control
+																	type="number"
+																	name="usbDisconnectTimeout"
+																	className="form-control-sm"
+																	value={values.usbDisconnectTimeout ?? ''}
+																	isInvalid={errors.usbDisconnectTimeout}
+																	onChange={handleChange}
+																	min={1}
+																	max={60000}
+																/>
+																<Form.Control.Feedback type="invalid">
+																	{errors.usbDisconnectTimeout}
+																</Form.Control.Feedback>
+															</Col>
+															<Col sm={5}>
+																<Form.Text>
+																	{t(
+																		'SettingsPage:usb-disconnect-timeout-help',
+																	)}
+																</Form.Text>
+															</Col>
+														</Form.Group>
+													)}
 													<Form.Group className="row mb-5">
 														<Col sm={5}>
 															<Form.Check

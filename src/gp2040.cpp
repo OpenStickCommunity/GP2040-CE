@@ -16,6 +16,7 @@
 #include "addonmanager.h"
 #include "types.h"
 #include "usbhostmanager.h"
+#include "usbdriver.h"
 
 // Inputs for Core0
 #include "addons/absolute_analog.h"
@@ -287,7 +288,11 @@ void __not_in_flash_func(GP2040::run)() {
 		rndis_init(WEB_CONFIG_HOSTNAME);
 	}
 
-	while (1) { // LOOP
+	bool usbWasReady = false;
+	uint32_t usbLastReady = 0;
+	const GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
+
+	while (!get_usb_unmount_requested()) { // LOOP
 		this->getReinitGamepad(gamepad);
 
 		memcpy(&prevState, &gamepad->state, sizeof(GamepadState));
@@ -309,6 +314,14 @@ void __not_in_flash_func(GP2040::run)() {
 				processedGamepad->state.heTriggers = gamepad->state.heTriggers;
 			}
 			inputDriver->process(gamepad);
+			if (tud_ready()) {
+				usbWasReady = true;
+				usbLastReady = getMillis();
+			} else if (gamepadOptions.usbDisconnectTimeoutEnabled &&
+				gamepadOptions.usbDisconnectTimeout > 0 && usbWasReady &&
+				((getMillis() - usbLastReady) >= gamepadOptions.usbDisconnectTimeout)) {
+				request_usb_disconnect();
+			}
 			rebootHotkeys.process(gamepad, configMode);
 			checkSaveRebootState();
 			continue;
@@ -348,6 +361,17 @@ void __not_in_flash_func(GP2040::run)() {
 		// TinyUSB Task update
 		tud_task();
 
+		// Detect a USB disconnect using the shared timeout setting
+		if (tud_ready()) {
+			usbWasReady = true;
+			usbLastReady = getMillis();
+		} else if (gamepadOptions.usbDisconnectTimeoutEnabled &&
+			gamepadOptions.usbDisconnectTimeout > 0 && usbWasReady &&
+			((getMillis() - usbLastReady) >= gamepadOptions.usbDisconnectTimeout)) {
+			//tud_disconnect();
+			request_usb_disconnect();
+		}
+
 		// USB function per-pass work, after tud_task()
 		if (usbFunctions.hasActiveFunctions())
 			usbFunctions.process();
@@ -357,6 +381,16 @@ void __not_in_flash_func(GP2040::run)() {
 
 		// Check if we have a pending save
 		checkSaveRebootState();
+	}
+
+	// Wait for USB shutdown to occur
+	while (!get_usb_shutdown_complete()) {
+		tud_task();
+	}
+
+	// Permanently Sleep Core 0 (low power)
+	while (1) {
+		__wfi();
 	}
 }
 

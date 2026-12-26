@@ -136,6 +136,13 @@
     #define DEFAULT_DEBOUNCE_DELAY 5
 #endif
 
+#ifndef DEFAULT_USB_DISCONNECT_TIMEOUT_ENABLED
+    #define DEFAULT_USB_DISCONNECT_TIMEOUT_ENABLED false
+#endif
+#ifndef DEFAULT_USB_DISCONNECT_TIMEOUT
+    #define DEFAULT_USB_DISCONNECT_TIMEOUT 3000
+#endif
+
 #ifndef DEFAULT_PS4_REPORTHACK
     #define DEFAULT_PS4_REPORTHACK false
 #endif
@@ -575,6 +582,8 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.gamepadOptions, miniMenuGamepadInput, MINI_MENU_GAMEPAD_INPUT);
     INIT_UNSET_PROPERTY(config.gamepadOptions, keyboardInterfaceEnabled, !!DEFAULT_KEYBOARD_INTERFACE_ENABLED);
     INIT_UNSET_PROPERTY(config.gamepadOptions, keyboardInterfaceXInputMode, DEFAULT_KEYBOARD_INTERFACE_XINPUT_MODE);
+    INIT_UNSET_PROPERTY(config.gamepadOptions, usbDisconnectTimeoutEnabled, DEFAULT_USB_DISCONNECT_TIMEOUT_ENABLED);
+    INIT_UNSET_PROPERTY(config.gamepadOptions, usbDisconnectTimeout, DEFAULT_USB_DISCONNECT_TIMEOUT);
 
     // hotkeyOptions
     HotkeyOptions& hotkeyOptions = config.hotkeyOptions;

@@ -546,6 +546,7 @@ public:
 	virtual void process();
    	virtual void postprocess(bool sent) {}
     virtual void reinit() {}
+    virtual void shutdown();
 	virtual std::string name() { return NeoPicoLEDName; }
 	uint32_t frame[FRAME_MAX];
 private:
