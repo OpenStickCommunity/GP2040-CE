@@ -15,7 +15,8 @@
 #define CMD_TRANSPORT_USB     0x00
 #define CMD_ACK               0xF8
 #define CMD_HEADER_LEN        8
-#define CMD_BUFFER_LEN        64
+#define CMD_PACKET_LEN        64
+#define CMD_BUFFER_LEN        160
 #define CMD_REPLY_MAX         160
 
 #define VENDOR_REQ_DEVICE_INFO  0x02
@@ -42,7 +43,10 @@ typedef enum {
     CMD_UNKNOWN18    = 0x18,
 } Switch2ProCommand;
 
+static uint8_t cmdPacket[CMD_PACKET_LEN];
 static uint8_t cmdRequest[CMD_BUFFER_LEN];
+static uint16_t cmdRequestLen = 0;
+static uint16_t cmdExpectedLen = 0;
 static uint8_t cmdReply[CMD_REPLY_MAX];
 static uint16_t cmdReplyLen;
 static bool cmdReplyPending;
@@ -67,6 +71,8 @@ static uint8_t joyCon2Side = 0;
 static uint16_t stringDescriptor[64];
 
 static void resetProtocolState() {
+    cmdRequestLen = 0;
+    cmdExpectedLen = 0;
     cmdReplyLen = 0;
     cmdReplyPending = false;
     reportsEnabled = true;
@@ -386,7 +392,7 @@ static uint16_t switch2pro_open(uint8_t rhport, tusb_desc_interface_t const *itf
             tusb_desc_endpoint_t const *ep = (tusb_desc_endpoint_t const *)p;
             TU_ASSERT(usbd_edpt_open(rhport, ep), 0);
             if (ep->bEndpointAddress == SWITCH2_PRO_EP_BULK_OUT)
-                usbd_edpt_xfer(rhport, SWITCH2_PRO_EP_BULK_OUT, cmdRequest, sizeof(cmdRequest), false);
+                usbd_edpt_xfer(rhport, SWITCH2_PRO_EP_BULK_OUT, cmdPacket, sizeof(cmdPacket), false);
         }
         len += tu_desc_len(p);
         p = tu_desc_next(p);
@@ -407,16 +413,49 @@ static bool switch2pro_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t re
     switch (ep_addr) {
         case SWITCH2_PRO_EP_BULK_OUT:
             // Ignore firmware updates so the console fails cleanly instead of hanging
-            if (result == XFER_RESULT_SUCCESS && xferred_bytes >= 4 &&
-                    cmdRequest[1] == CMD_DIRECTION_REQUEST && cmdRequest[2] == CMD_TRANSPORT_USB &&
-                    cmdRequest[0] != CMD_FW_UPDATE) {
-                if (xferred_bytes < sizeof(cmdRequest))
-                    memset(&cmdRequest[xferred_bytes], 0, sizeof(cmdRequest) - xferred_bytes);
-                handleCommand(cmdRequest);
-                cmdReplyPending = true;
-                sendReply(rhport);
+            if (result == XFER_RESULT_SUCCESS && xferred_bytes > 0) {
+                if (cmdRequestLen > 0) {
+                    uint16_t copyLen = (uint16_t)xferred_bytes;
+                    if (cmdRequestLen + copyLen > CMD_BUFFER_LEN)
+                        copyLen = CMD_BUFFER_LEN - cmdRequestLen;
+                    memcpy(&cmdRequest[cmdRequestLen], cmdPacket, copyLen);
+                    cmdRequestLen += copyLen;
+                    if (cmdRequestLen >= cmdExpectedLen || xferred_bytes < CMD_PACKET_LEN) {
+                        if (cmdRequestLen < CMD_BUFFER_LEN)
+                            memset(&cmdRequest[cmdRequestLen], 0, CMD_BUFFER_LEN - cmdRequestLen);
+                        cmdRequestLen = 0;
+                        cmdExpectedLen = 0;
+                        handleCommand(cmdRequest);
+                        cmdReplyPending = true;
+                        sendReply(rhport);
+                    }
+                } else if (xferred_bytes >= 4 &&
+                           cmdPacket[1] == CMD_DIRECTION_REQUEST &&
+                           cmdPacket[2] == CMD_TRANSPORT_USB &&
+                           cmdPacket[0] != CMD_FW_UPDATE) {
+                    uint16_t expected = (xferred_bytes >= CMD_HEADER_LEN)
+                        ? (uint16_t)(CMD_HEADER_LEN + cmdPacket[5])
+                        : (uint16_t)xferred_bytes;
+                    if (expected > CMD_BUFFER_LEN)
+                        expected = CMD_BUFFER_LEN;
+                    uint16_t copyLen = (xferred_bytes <= CMD_BUFFER_LEN) ? (uint16_t)xferred_bytes : (uint16_t)CMD_BUFFER_LEN;
+                    memcpy(cmdRequest, cmdPacket, copyLen);
+                    if (copyLen < expected && xferred_bytes == CMD_PACKET_LEN) {
+                        cmdRequestLen = copyLen;
+                        cmdExpectedLen = expected;
+                    } else {
+                        if (copyLen < CMD_BUFFER_LEN)
+                            memset(&cmdRequest[copyLen], 0, CMD_BUFFER_LEN - copyLen);
+                        handleCommand(cmdRequest);
+                        cmdReplyPending = true;
+                        sendReply(rhport);
+                    }
+                }
+            } else {
+                cmdRequestLen = 0;
+                cmdExpectedLen = 0;
             }
-            usbd_edpt_xfer(rhport, SWITCH2_PRO_EP_BULK_OUT, cmdRequest, sizeof(cmdRequest), false);
+            usbd_edpt_xfer(rhport, SWITCH2_PRO_EP_BULK_OUT, cmdPacket, sizeof(cmdPacket), false);
             return true;
         case SWITCH2_PRO_EP_BULK_IN:
             sendReply(rhport);
