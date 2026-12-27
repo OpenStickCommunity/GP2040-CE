@@ -18,6 +18,10 @@ class ConfigScreen : public GPScreen {
         int8_t prevDisplayMode = 0;
         int8_t currDisplayMode = 0;
         std::string version;
+        std::string address;
+        uint16_t addressOffset = 0;
+        uint32_t addressStepTime = 0;
+        std::string getAddressText();
 };
 
 #endif
