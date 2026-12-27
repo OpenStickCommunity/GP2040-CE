@@ -620,9 +620,7 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
         return false;
     }
 
-    if (!reportsEnabled)
-        return false;
-    if (!tud_hid_n_ready(0))
+    if (!reportsEnabled || !tud_hid_n_ready(0))
         return false;
 
     uint8_t b0 = 0, b1 = 0, b2 = 0;
