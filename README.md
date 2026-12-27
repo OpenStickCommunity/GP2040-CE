@@ -57,7 +57,7 @@ These are the main things GP2040-CE can do. The links go to the site, where you 
 
 - [18 input modes](https://gp2040-ce.info/#works-with-your-system), including XInput, Generic HID, Keyboard, Nintendo Switch and Switch 2, PS3, PS4, PS5, Xbox One, Original Xbox and mini consoles.
 - [Built-in Web Configurator](https://gp2040-ce.info/web-configurator) in nine languages, with nothing to download.
-- Average input latency of 0.76 ms in XInput and 0.91 ms in PS5 mode (v0.7.12).
+- Average input latency of 0.76 ms in XInput and 0.88 ms in PS5 mode (v0.8.0).
 - [Ready-made firmware](https://gp2040-ce.info/downloads) for more than 90 boards and controllers.
 - [USB host port](https://gp2040-ce.info/controller-build/usb-host) for [console authentication devices](https://gp2040-ce.info/faq/faq-console-compatibility), [keyboards and mice](https://gp2040-ce.info/add-ons/keyboard-mouse-host) and [other controllers](https://gp2040-ce.info/add-ons/gamepad-usb-host).
 - [SOCD cleaning](https://gp2040-ce.info/socd-cleaning): Up Priority, Neutral, Last Win, First Win and Off, plus your own custom modes.
@@ -85,14 +85,14 @@ Input latency is tested with the method described on [inputlag.science](https://
 
 | Version | Mode    | Poll Rate | Min     | Max     | Avg     | Stdev   | % on time | %1f skip | %2f skip |
 | ------- | ------- | --------- | ------- | ------- | ------- | ------- | --------- | -------- | -------- |
-| v0.7.12 | Xinput  | 1 ms      | 0.45 ms | 1.28 ms | 0.76 ms | 0.24 ms | 98.48%    | 1.52%    | 0%       |
-| v0.7.12 | Switch  | 1 ms      | 0.41 ms | 1.22 ms | 0.72 ms | 0.24 ms | 98.53%    | 1.47%    | 0%       |
-| v0.7.12 | HID USB | 1 ms      | 0.42 ms | 1.25 ms | 0.73 ms | 0.24 ms | 98.52%    | 1.48%    | 0%       |
-| v0.7.12 | PS3     | 1 ms      | 0.52 ms | 1.46 ms | 0.83 ms | 0.24 ms | 98.37%    | 1.63%    | 0%       |
-| v0.7.12 | PS4     | 1 ms      | 0.55 ms | 2.33 ms | 0.90 ms | 0.32 ms | 98.19%    | 1.81%    | 0%       |
-| v0.7.12 | PS5     | 1 ms      | 0.55 ms | 2.38 ms | 0.91 ms | 0.32 ms | 98.18%    | 1.82%    | 0%       |
+| v0.8.0  | Xinput  | 1 ms      | 0.45 ms | 1.28 ms | 0.76 ms | 0.24 ms | 98.49%    | 1.51%    | 0%       |
+| v0.8.0  | Switch  | 1 ms      | 0.41 ms | 1.23 ms | 0.72 ms | 0.24 ms | 98.53%    | 1.47%    | 0%       |
+| v0.8.0  | HID USB | 1 ms      | 0.42 ms | 1.24 ms | 0.72 ms | 0.24 ms | 98.53%    | 1.47%    | 0%       |
+| v0.8.0  | PS3     | 1 ms      | 0.51 ms | 1.32 ms | 0.82 ms | 0.24 ms | 98.37%    | 1.63%    | 0%       |
+| v0.8.0  | PS4     | 1 ms      | 0.55 ms | 2.23 ms | 0.87 ms | 0.27 ms | 98.28%    | 1.72%    | 0%       |
+| v0.8.0  | PS5     | 1 ms      | 0.55 ms | 2.26 ms | 0.88 ms | 0.27 ms | 98.26%    | 1.74%    | 0%       |
 
-Full results are in the [v0.7.12 spreadsheet](https://github.com/OpenStickCommunity/Site/raw/main/latency_testing/GP2040-CE_Firmware_Latency_Test_Results_v0.7.12.xlsx). Results for earlier versions are in the [`latency_testing`](https://github.com/OpenStickCommunity/Site/tree/main/latency_testing) folder of the site repository.
+Full results are in the [v0.8.0 spreadsheet](https://github.com/OpenStickCommunity/Site/raw/main/latency_testing/GP2040-CE_Firmware_Latency_Test_Results_v0.8.0.xlsx). Results for earlier versions are in the [`latency_testing`](https://github.com/OpenStickCommunity/Site/tree/main/latency_testing) folder of the site repository.
 
 ---
 
