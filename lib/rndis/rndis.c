@@ -162,12 +162,17 @@ bool tud_network_recv_cb(const uint8_t *src, uint16_t size)
 
   if (size)
   {
+    /* Prefer a fixed pool buffer; fall back to a heap buffer when the pool
+       is momentarily exhausted so we don't drop the frame (and stall RX). */
     struct pbuf *p = pbuf_alloc(PBUF_RAW, size, PBUF_POOL);
+    if (!p)
+      p = pbuf_alloc(PBUF_RAW, size, PBUF_RAM);
 
     if (p)
     {
-      /* pbuf_alloc() has already initialized struct; all we need to do is copy the data */
-      memcpy(p->payload, src, size);
+      /* copy the frame in; for PBUF_POOL the struct is pre-initialized so a
+         straight memcpy works, but pbuf_take() is correct for either kind */
+      pbuf_take(p, src, size);
 
       /* store away the pointer for service_traffic() to later handle */
       received_frame = p;
