@@ -135,6 +135,7 @@ export const basePeripheralMapping = {
 			dm: -1,
 			enable5v: -1,
 			order: 0,
+			disablePulldowns: false,
 		},
 	},
 };

@@ -32,6 +32,12 @@ let peripheralFieldsSchema = {
 									...Array.from(Object.keys(device.options), (opt) => ({
 										[opt]: yup.number().label('${block.label} ${opt} Setting'),
 									})),
+									...Array.from(
+										Object.keys(device.checkboxes ?? {}),
+										(opt) => ({
+											[opt]: yup.boolean().default(false),
+										}),
+									),
 								),
 							),
 						};
@@ -287,6 +293,37 @@ export default function PeripheralMappingPage() {
 														</Form.Control.Feedback>
 													</div>
 												))}
+												{Object.entries(peripheral.checkboxes ?? {}).map(
+													([option, label]) => (
+														<div
+															key={`${block.label}.${option}`}
+															className="col-12 mt-3"
+														>
+															<FormCheck
+																type="checkbox"
+																id={`peripheral.${block.label}.${option}`}
+																name={`peripheral.${block.label}.${option}`}
+																label={t(`PeripheralMapping:${label}`)}
+																disabled={
+																	!Boolean(
+																		values.peripheral[`${block.label}`].enabled,
+																	)
+																}
+																checked={Boolean(
+																	values.peripheral[`${block.label}`][
+																		`${option}`
+																	],
+																)}
+																onChange={(e) => {
+																	setFieldValue(
+																		`peripheral.${block.label}.${option}`,
+																		e.target.checked,
+																	);
+																}}
+															/>
+														</div>
+													),
+												)}
 												{Object.keys(peripheral.options).map((option, i) => (
 													<div
 														key={`${block.label}.${option}`}

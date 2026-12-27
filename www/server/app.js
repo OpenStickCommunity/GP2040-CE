@@ -694,6 +694,7 @@ app.get('/api/getPeripheralOptions', (req, res) => {
 				dp: 28,
 				enable5v: -1,
 				order: 0,
+				disablePulldowns: false,
 			},
 		},
 	});

@@ -21,6 +21,10 @@
 #define USB_PERIPHERAL_PIN_ORDER 0
 #endif
 
+#ifndef USB_HOST_DISABLE_PULLDOWNS
+#define USB_HOST_DISABLE_PULLDOWNS 0
+#endif
+
 #define NUM_USBS 1
 
 class PeripheralUSB {
