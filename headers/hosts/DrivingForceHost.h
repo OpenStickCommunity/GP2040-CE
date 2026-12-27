@@ -6,24 +6,18 @@
 #ifndef _DRIVINGFORCEHOST_H_
 #define _DRIVINGFORCEHOST_H_
 
-#include <gphost.h>
-
-#include "drivers/ps3/PS3Descriptors.h"
+#include "hosts/ControllerHost.h"
 
 //
-// GP2040-CE USB Host Driver
+// Logitech wheels in Driving Force compatibility mode (046D:C294). Asks the
+// wheel to switch to Driving Force GT mode. Wheels that can do that come back
+// with another product ID, the rest are decoded here.
 //
-class DrivingForceHost : public GPHost {
+class DrivingForceHost : public ControllerHost {
 public:
-    static bool match(uint8_t dev_addr, uint8_t instance, uint16_t vendor_id, uint16_t product_id, uint8_t const* desc_report, uint16_t desc_len);   
-    virtual void initialize(uint8_t dev_addr, uint8_t instance, uint16_t vendor_id, uint16_t product_id, uint8_t const* desc_report, uint16_t desc_len);
-    virtual void gamepad(Gamepad * gamepad);
     virtual void process(uint8_t const* report, uint16_t len);
-    virtual void update() {}
-    virtual void shutdown() {}
-    virtual void set_report_complete(uint8_t dev_addr, uint8_t instance, uint8_t report_id, uint8_t report_type, uint16_t len) {}
-    virtual void get_report_complete(uint8_t dev_addr, uint8_t instance, uint8_t report_id, uint8_t report_type, uint16_t len) {}
-private:
+protected:
+    virtual void start(uint8_t const* desc_report, uint16_t desc_len);
 };
 
-#endif
+#endif // _DRIVINGFORCEHOST_H_

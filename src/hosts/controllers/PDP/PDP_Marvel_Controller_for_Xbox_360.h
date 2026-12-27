@@ -1,0 +1,8 @@
+#pragma once
+#include "hosts/HostController.h"
+
+HOST_CONTROLLER(PDP_Marvel_Controller_for_Xbox_360) {
+    .name = "PDP Marvel Controller for Xbox 360",
+    .protocol = HostProtocol::Xbox360,
+    .ids = { {0x0E6F, 0x0147} },
+};

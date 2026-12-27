@@ -5,18 +5,9 @@
 #include "device/usbd_pvt.h"
 #include "storagemanager.h"
 
-// Match
-bool SwitchProHost::match(uint8_t dev_addr, uint8_t instance, uint16_t vendor_id, uint16_t product_id, uint8_t const* desc_report, uint16_t desc_len) {
-    // Nintendo
-    if ( vendor_id == 0x057E) {
-        switch(product_id) {
-            case 0x2009:
-                return true;
-        }
-    }
-    
-    return false;
-}
+static constexpr uint16_t SWITCH_ONLINE_SNES = 0x2017;
+static constexpr uint16_t SWITCH_ONLINE_N64 = 0x2019;
+static constexpr uint16_t SWITCH_ONLINE_GENESIS = 0x201E;
 
 // init phase
 // https://github.com/wiredopposite/OGX-Mini/blob/ccccf6651b54bcca3c94b5d4e73e8f2796fc8c05/Firmware/RP2040/src/USBHost/HostDriver/SwitchPro/SwitchPro.cpp#L23
@@ -163,15 +154,24 @@ void SwitchProHost::process(uint8_t const* report, uint16_t len) {
     if (controller_report.inputs.buttonL) _controller_host_state.buttons |= GAMEPAD_MASK_L1;
     if (controller_report.inputs.buttonZL) _controller_host_state.buttons |= GAMEPAD_MASK_L2;
 
+    // The Nintendo Switch Online pads use the same report but leave the fields
+    // of the sticks they do not have at zero
+    const bool hasLeftStick = _product_id != SWITCH_ONLINE_SNES && _product_id != SWITCH_ONLINE_GENESIS;
+    const bool hasRightStick = hasLeftStick && _product_id != SWITCH_ONLINE_N64;
+
     uint16_t lx12 = controller_report.inputs.leftStick.getX() & 0x0FFFu;
     uint16_t ly12 = (0x1000u - (controller_report.inputs.leftStick.getY() & 0x0FFFu)) & 0x0FFFu;
     uint16_t rx12 = controller_report.inputs.rightStick.getX() & 0x0FFFu;
     uint16_t ry12 = (0x1000u - (controller_report.inputs.rightStick.getY() & 0x0FFFu)) & 0x0FFFu;
 
-    _controller_host_state.lx = map(lx12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
-    _controller_host_state.ly = map(ly12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
-    _controller_host_state.rx = map(rx12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
-    _controller_host_state.ry = map(ry12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
+    if (hasLeftStick) {
+        _controller_host_state.lx = map(lx12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
+        _controller_host_state.ly = map(ly12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
+    }
+    if (hasRightStick) {
+        _controller_host_state.rx = map(rx12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
+        _controller_host_state.ry = map(ry12, 0, 4095, GAMEPAD_JOYSTICK_MIN, GAMEPAD_JOYSTICK_MAX);
+    }
 
     memcpy(&prevReport, &controller_report, sizeof(SwitchProReport));
 }

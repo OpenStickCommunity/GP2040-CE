@@ -53,6 +53,8 @@ typedef enum
     UNKNOWN = 0,
     XBOX360,
     XBOXONE,
+    XBOX360W,       // Xbox 360 wireless receiver, one interface per controller
+    XBOXOG,
 } xinput_type_t;
 
 

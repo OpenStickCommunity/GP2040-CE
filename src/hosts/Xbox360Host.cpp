@@ -1,175 +1,129 @@
+/*
+ * SPDX-License-Identifier: MIT AND Zlib
+ * SPDX-FileCopyrightText: Copyright (c) 2026 OpenStickCommunity (gp2040-ce.info)
+ *
+ * The controller protocol is adapted from SDL and altered, see src/hosts/LICENSE-SDL.txt.
+ */
+
 #include "hosts/Xbox360Host.h"
-#include "tusb_config.h"
+
 #include "tusb.h"
 #include "drivers/shared/xinput_host.h"
-#include <storagemanager.h>
 
-bool Xbox360Host::match(uint8_t dev_addr, uint8_t instance, uint16_t vendor_id, uint16_t product_id, uint8_t controller_type) {    
-    if ( controller_type == 1 ) {    
-        // Microsoft
-        if ( vendor_id == 0x045E ) {
-            switch(product_id) {
-                case 0x028E: // Xbox 360 Controller
-                    return true;
-            }
-        }
-
-        // 8BitDo
-        if ( vendor_id == 0x2DC8 ) {
-            switch(product_id) {
-                case 0x3106: // 8BitDo Ultimate Wireless / 2.4G Receiver (XInput mode)
-                case 0x310B: // 8BitDo Ultimate 2 Wireless / 2.4G Receiver (XInput mode)
-                    return true;
-            }
-        }
-    }
-    return false;
-}
-
-void Xbox360Host::initialize(uint8_t dev_addr, uint8_t instance, uint16_t vendor_id, uint16_t product_id, uint8_t const* desc_report, uint16_t desc_len) {
-    // Setup our vars
-    _dev_addr = dev_addr;
-    _instance = instance;
-    _vendor_id = vendor_id;
-    _product_id = product_id;
-
-    _controller_host_state.buttons = 0;
-    _controller_host_state.dpad = 0;
-    _controller_host_state.lx = GAMEPAD_JOYSTICK_MID;
-    _controller_host_state.ly = GAMEPAD_JOYSTICK_MID;
-    _controller_host_state.rx = GAMEPAD_JOYSTICK_MID;
-    _controller_host_state.ry = GAMEPAD_JOYSTICK_MID;
-
-    last_left_rumble = 0;
-    last_right_rumble = 0;
-
-    memset(&prev_report, 0, sizeof(XInputReport));
-
-    Gamepad * gamepad = Storage::getInstance().GetProcessedGamepad();
-    
-    uint32_t quadrants = gamepad->auxState.playerID.value;
-    if (quadrants == 0)
-        quadrants = 1;
-    for (uint32_t i = 0; i < quadrants; i++) {
-        xbox360_set_led(i);
-    }
-
-    xinput_set_rumble(0, 0);
+void Xbox360Host::start(uint8_t const* desc_report, uint16_t desc_len) {
     tuh_xinput_receive_report(_dev_addr, _instance);
 }
 
 void Xbox360Host::update() {
-    Gamepad * gamepad = Storage::getInstance().GetProcessedGamepad();
-
-    // rumble
-    gamepad->auxState.haptics.leftActuator.enabled = 1;
-    gamepad->auxState.haptics.rightActuator.enabled = 1;
-    uint8_t leftRumble = 0;
-    uint8_t rightRumble = 0;
-    if (gamepad->auxState.haptics.leftActuator.active) {
-        leftRumble = gamepad->auxState.haptics.leftActuator.intensity;
-    }
-    if (gamepad->auxState.haptics.rightActuator.active) {
-        rightRumble = gamepad->auxState.haptics.rightActuator.intensity;
+    // A send fails while the previous one is still on the wire. The change is
+    // then picked up again on the next update.
+    const uint8_t player = playerNumber();
+    if ( player != _shownPlayer ) {
+        if ( sendLed(player) ) _shownPlayer = player;
+        return;
     }
 
-    if (leftRumble == last_left_rumble && rightRumble == last_right_rumble) {
-        return; // no change
+    const Rumble rumble = requestedRumble();
+    if ( rumble != _shownRumble && sendRumble(rumble) ) {
+        _shownRumble = rumble;
     }
-    last_left_rumble = leftRumble;
-    last_right_rumble = rightRumble;
+}
 
-    xinput_set_rumble(leftRumble, rightRumble);
+bool Xbox360Host::sendLed(uint8_t player) {
+    uint8_t out[sizeof(XBOX360_WIRED_LED)];
+    memcpy(out, XBOX360_WIRED_LED, sizeof(out));
+    out[2] = 5 + player;    // 6-9: one of the four segments stays on
+    return tuh_xinput_send_report(_dev_addr, _instance, out, sizeof(out));
+}
+
+bool Xbox360Host::sendRumble(const Rumble & rumble) {
+    uint8_t out[sizeof(XBOX360_WIRED_RUMBLE)];
+    memcpy(out, XBOX360_WIRED_RUMBLE, sizeof(out));
+    out[3] = rumble.left;
+    out[4] = rumble.right;
+    return tuh_xinput_send_report(_dev_addr, _instance, out, sizeof(out));
 }
 
 void Xbox360Host::process(uint8_t const* report, uint16_t len) {
+    // Other report IDs carry LED and rumble status
+    if ( len < sizeof(XInputReport) || report[0] != 0x00 ) return;
+
     XInputReport controller_report;
-
-   
-
-    if (len < sizeof(XInputReport)) {
-#ifdef GAMEPAD_HOST_DEBUG
-        printf("Xbox 360 report too small: %d bytes\n", len);
-#endif
-        return;
-    }
-
     memcpy(&controller_report, report, sizeof(controller_report));
+    decode(controller_report);
+}
 
-    if (memcmp(&prev_report, &controller_report, sizeof(XInputReport)) == 0)
-        return;
-
-    _controller_host_state.dpad = 0;
-    if (controller_report.buttons1 & XBOX_MASK_UP) _controller_host_state.dpad |= GAMEPAD_MASK_UP;
-    if (controller_report.buttons1 & XBOX_MASK_DOWN) _controller_host_state.dpad |= GAMEPAD_MASK_DOWN;
-    if (controller_report.buttons1 & XBOX_MASK_LEFT) _controller_host_state.dpad |= GAMEPAD_MASK_LEFT;
-    if (controller_report.buttons1 & XBOX_MASK_RIGHT) _controller_host_state.dpad |= GAMEPAD_MASK_RIGHT;
+void Xbox360Host::decode(const XInputReport & report) {
+    setDpad(report.buttons1 & XBOX_MASK_UP, report.buttons1 & XBOX_MASK_DOWN,
+        report.buttons1 & XBOX_MASK_LEFT, report.buttons1 & XBOX_MASK_RIGHT);
 
     _controller_host_state.buttons = 0;
-    if (controller_report.buttons1 & XBOX_MASK_START) _controller_host_state.buttons |= GAMEPAD_MASK_S2;
-    if (controller_report.buttons1 & XBOX_MASK_BACK) _controller_host_state.buttons |= GAMEPAD_MASK_S1;
-    if (controller_report.buttons1 & XBOX_MASK_LS) _controller_host_state.buttons |= GAMEPAD_MASK_L3;
-    if (controller_report.buttons1 & XBOX_MASK_RS) _controller_host_state.buttons |= GAMEPAD_MASK_R3;
-    if (controller_report.buttons2 & XBOX_MASK_LB) _controller_host_state.buttons |= GAMEPAD_MASK_L1;
-    if (controller_report.buttons2 & XBOX_MASK_RB) _controller_host_state.buttons |= GAMEPAD_MASK_R1;
-    if (controller_report.buttons2 & XBOX_MASK_HOME) _controller_host_state.buttons |= GAMEPAD_MASK_A1;
-    if (controller_report.buttons2 & XBOX_MASK_A) _controller_host_state.buttons |= GAMEPAD_MASK_B1;
-    if (controller_report.buttons2 & XBOX_MASK_B) _controller_host_state.buttons |= GAMEPAD_MASK_B2;
-    if (controller_report.buttons2 & XBOX_MASK_X) _controller_host_state.buttons |= GAMEPAD_MASK_B3;
-    if (controller_report.buttons2 & XBOX_MASK_Y) _controller_host_state.buttons |= GAMEPAD_MASK_B4;
+    setButton(GAMEPAD_MASK_S2, report.buttons1 & XBOX_MASK_START);
+    setButton(GAMEPAD_MASK_S1, report.buttons1 & XBOX_MASK_BACK);
+    setButton(GAMEPAD_MASK_L3, report.buttons1 & XBOX_MASK_LS);
+    setButton(GAMEPAD_MASK_R3, report.buttons1 & XBOX_MASK_RS);
+    setButton(GAMEPAD_MASK_L1, report.buttons2 & XBOX_MASK_LB);
+    setButton(GAMEPAD_MASK_R1, report.buttons2 & XBOX_MASK_RB);
+    setButton(GAMEPAD_MASK_A1, report.buttons2 & XBOX_MASK_HOME);
+    setButton(GAMEPAD_MASK_B1, report.buttons2 & XBOX_MASK_A);
+    setButton(GAMEPAD_MASK_B2, report.buttons2 & XBOX_MASK_B);
+    setButton(GAMEPAD_MASK_B3, report.buttons2 & XBOX_MASK_X);
+    setButton(GAMEPAD_MASK_B4, report.buttons2 & XBOX_MASK_Y);
 
-    int32_t inv_ly = (controller_report.ly == INT16_MIN) ? 32767 : -controller_report.ly;
-    int32_t inv_ry = (controller_report.ry == INT16_MIN) ? 32767 : -controller_report.ry;
-
-    _controller_host_state.lx = static_cast<uint16_t>(controller_report.lx - INT16_MIN);
-    _controller_host_state.ly = static_cast<uint16_t>(inv_ly - INT16_MIN);
-    _controller_host_state.rx = static_cast<uint16_t>(controller_report.rx - INT16_MIN);
-    _controller_host_state.ry = static_cast<uint16_t>(inv_ry - INT16_MIN);
-
-    _controller_host_state.lt = controller_report.lt;
-    _controller_host_state.rt = controller_report.rt;
-
-    memcpy(&prev_report, &controller_report, sizeof(XInputReport));
+    setTriggers(report.lt, report.rt);
+    setLeftStick(report.lx, report.ly);
+    setRightStick(report.rx, report.ry);
 }
 
+static constexpr uint8_t WIRELESS_OUT_SIZE = 12;
 
-void Xbox360Host::gamepad(Gamepad * gamepad) {
-    // Override the Gamepad
-    gamepad->hasAnalogTriggers   = true;
-    gamepad->hasLeftAnalogStick  = true;
-    gamepad->hasRightAnalogStick = true;
-    gamepad->state.dpad     |= _controller_host_state.dpad;
-    gamepad->state.dpadOriginal |= _controller_host_state.dpad;
-    gamepad->state.buttons  |= _controller_host_state.buttons;
-    gamepad->state.lx       = _controller_host_state.lx;
-    gamepad->state.ly       = _controller_host_state.ly;
-    gamepad->state.rx       = _controller_host_state.rx;
-    gamepad->state.ry       = _controller_host_state.ry;
-    gamepad->state.rt       = _controller_host_state.rt;
-    gamepad->state.lt       = _controller_host_state.lt;
+// Offset of the wired-style report inside a wireless one
+static constexpr uint8_t WIRELESS_INPUT_OFFSET = 4;
+
+void Xbox360WirelessHost::start(uint8_t const* desc_report, uint16_t desc_len) {
+    tuh_xinput_receive_report(_dev_addr, _instance);
 }
 
-void Xbox360Host::xbox360_set_led(uint8_t quadrant) {
-    uint8_t out[32] = { 0 };
-
-    memcpy(out, XBOX360_WIRED_LED, sizeof(XBOX360_WIRED_LED));
-    out[2] = (quadrant == 0) ? 0 : (quadrant + 5);
-    bool ret = tuh_xinput_send_report(_dev_addr, _instance, out, sizeof(XBOX360_WIRED_LED));
-    if (ret) {
-        tuh_xinput_wait_for_tx(_dev_addr, _instance);
+void Xbox360WirelessHost::update() {
+    if ( !_presenceRequested ) {
+        // Reports a controller that was already on when the receiver was plugged in
+        static constexpr uint8_t request[WIRELESS_OUT_SIZE] = { 0x08, 0x00, 0x0F, 0xC0 };
+        _presenceRequested = tuh_xinput_send_report(_dev_addr, _instance, request, sizeof(request));
+        return;
     }
+    if ( _connected ) Xbox360Host::update();
 }
 
-void Xbox360Host::xinput_set_rumble(uint8_t left, uint8_t right) {
-    uint8_t out[32];
-    memset(out, 0, 32);
-    uint16_t len = sizeof(XBOX360_WIRED_RUMBLE);
-    memcpy(out, XBOX360_WIRED_RUMBLE, sizeof(XBOX360_WIRED_RUMBLE));
-    out[3] = left;
-    out[4] = right;
-    tuh_xinput_wait_for_tx(_dev_addr, _instance);
-    bool ret = tuh_xinput_send_report(_dev_addr, _instance, out, len);
-    if (ret) {
-        tuh_xinput_wait_for_tx(_dev_addr, _instance);
+void Xbox360WirelessHost::process(uint8_t const* report, uint16_t len) {
+    if ( len < 2 ) return;
+
+    if ( report[0] & 0x08 ) {
+        setConnected(report[1] & 0x80);
+        return;
     }
+    if ( !(report[1] & 0x01) || len < WIRELESS_INPUT_OFFSET + 14 ) return;
+
+    setConnected(true);
+    XInputReport controller_report;
+    memset(&controller_report, 0, sizeof(controller_report));
+    memcpy(&controller_report, report + WIRELESS_INPUT_OFFSET, 14);
+    decode(controller_report);
+}
+
+void Xbox360WirelessHost::setConnected(bool connected) {
+    if ( connected == _connected ) return;
+    _connected = connected;
+    _shownPlayer = 0;
+    _shownRumble = Rumble();
+    resetState();
+}
+
+bool Xbox360WirelessHost::sendLed(uint8_t player) {
+    const uint8_t out[WIRELESS_OUT_SIZE] = { 0x00, 0x00, 0x08, static_cast<uint8_t>(0x40 | (5 + player)) };
+    return tuh_xinput_send_report(_dev_addr, _instance, out, sizeof(out));
+}
+
+bool Xbox360WirelessHost::sendRumble(const Rumble & rumble) {
+    const uint8_t out[WIRELESS_OUT_SIZE] = { 0x00, 0x01, 0x0F, 0xC0, 0x00, rumble.left, rumble.right };
+    return tuh_xinput_send_report(_dev_addr, _instance, out, sizeof(out));
 }
