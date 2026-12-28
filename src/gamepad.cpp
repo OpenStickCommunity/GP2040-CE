@@ -958,6 +958,24 @@ void Gamepad::processHotkeyAction(GamepadHotkey action) {
 			applyAbsoluteAnalogValue(state, 8);
 			break;
 
+		case HOTKEY_LEDS_PROFILE_UP:
+		case HOTKEY_LEDS_PROFILE_DOWN:
+		case HOTKEY_LEDS_PRESS_PARAMETER_CYCLE:
+		case HOTKEY_LEDS_CASE_PARAMETER_CYCLE:
+		case HOTKEY_LEDS_PARAMETER_CYCLE:
+		case HOTKEY_LEDS_PARAMETER_UNUSED:
+		case HOTKEY_LEDS_BRIGHTNESS_UP:
+		case HOTKEY_LEDS_BRIGHTNESS_DOWN:
+		case HOTKEY_LEDS_PROFILE_1:
+		case HOTKEY_LEDS_PROFILE_2:
+		case HOTKEY_LEDS_PROFILE_3:
+		case HOTKEY_LEDS_PROFILE_4:
+		case HOTKEY_LEDS_OFF:
+			if (action != lastAction) {
+				EventManager::getInstance().triggerEvent(new GPLEDHotkeyEvent(action));
+			}
+			break;
+
 		default: // Unknown action
 			break;
 	}
