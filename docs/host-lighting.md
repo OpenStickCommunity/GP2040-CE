@@ -286,6 +286,7 @@ their change counters, which start again at 0 with each boot.
 | Stream a whole frame | 8 |
 | Per-light effects with geometry | 8, 12 |
 | Light single reactive LEDs | `STAGE` by reactive LED; 14 |
+| Light only the reactive LEDs and leave the lights as they are | `CONFIGURE` for overlay takeover, then `STAGE` by reactive LED; 14 |
 | Hand single lights back to the animation | `UNSTAGE` in overlay takeover. No pages |
 | Configure host inputs from the board | 9, 10 |
 | Read or set the codes the Keyboard input mode and the keyboard interface send | `SET_KEYBOARD_MAPPING`, when `HELLO` lists it; 1, 10, 11 |
@@ -640,7 +641,7 @@ Each pixel and reactive LED of the staged frame is staged or unstaged.
 | Command | Effect |
 |---|---|
 | `STAGE`, `UNSTAGE` | Change chosen LEDs and reactive LEDs (Staging) |
-| `FILL` | Stages every LED below the addressable LED limit with one pixel |
+| `FILL` | Stages every LED below the addressable LED limit with one pixel, and no reactive LED |
 | `CLEAR` | Unstages every pixel and reactive LED, and sets every pixel to off |
 
 To fill the lights of one kind, send `STAGE` by kind with one entry. An
@@ -648,6 +649,9 @@ unstaged pixel shows off in whole-frame takeover and the on-board animation in
 overlay. An unstaged reactive LED shows its modes (page 14) in either, or the
 lighting report's level when it sets one. The takeover mode decides nothing
 else.
+
+In whole-frame takeover, a frame that stages only reactive LEDs turns the
+lights off. In overlay it leaves them as they are.
 
 `COMMIT` publishes the staged frame in one step and starts a takeover when none
 is live. The staged frame is kept while the takeover lasts, so the next frame
@@ -1515,7 +1519,9 @@ again.
 
 A reactive LED takes one level from its pixel, the highest of the pixel's
 channels. Level 0 is off and 255 is the Reactive LED add-on's full brightness.
-A reactive LED is never scaled by the board's brightness.
+A reactive LED is never scaled by the board's brightness. To set a level, a
+host sends it in every channel of an RGB pixel. RGB565 cannot carry every
+level.
 
 Pixel formats:
 

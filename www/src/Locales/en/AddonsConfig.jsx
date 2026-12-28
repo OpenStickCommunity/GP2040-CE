@@ -143,7 +143,7 @@ export default {
 	'focus-mode-header-text': 'Focus Mode Configuration',
 	'host-lighting-header-text': 'Host Lighting Configuration',
 	'host-lighting-sub-header-text':
-		'For apps that support Host Lighting. They drive the RGB(W) LEDs over a dedicated USB interface in XInput, Keyboard, Generic HID and SInput modes, and can read the board and change its settings. On-board animations resume automatically when the app releases control or goes quiet. It does not need the Lighting Report add-on, which is intended for simpler lighting control.',
+		'For apps that support Host Lighting. They drive the RGB(W) and reactive LEDs over a dedicated USB interface in XInput, Keyboard, Generic HID and SInput modes, and can read the board and change its settings. On-board animations resume automatically when the app releases control or goes quiet. It does not need the Lighting Report add-on, which is intended for simpler lighting control.',
 	'host-lighting-xinput-mode-label': 'XInput Lighting',
 	'host-lighting-xinput-mode-off': 'Off (stock identity, console-safe)',
 	'host-lighting-xinput-mode-on': 'Always On (PC-only identity)',
