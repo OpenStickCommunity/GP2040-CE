@@ -8,8 +8,7 @@
 
 #include "hosts/HostController.h"
 
-// Vendor-class controllers and HID controllers are looked up separately, since
-// some devices use the same IDs for both.
+// Some devices use the same ID for both
 enum class HostTransport : uint8_t { XInput, HID };
 
 constexpr HostTransport hostTransport(HostProtocol protocol) {
@@ -24,17 +23,20 @@ constexpr HostTransport hostTransport(HostProtocol protocol) {
     }
 }
 
-// Lookup result. protocol is None if the controller is not listed.
 struct HostMatch {
+    static constexpr uint16_t NO_LAYOUT = 0xFFFF;
+
     HostProtocol protocol = HostProtocol::None;
-    const HidBinding * bindings = nullptr;
-    uint8_t bindingCount = 0;
     bool windowsAxes = false;
+    uint16_t layout = NO_LAYOUT;
 };
 
 namespace HostRegistry {
-    HostMatch find(HostTransport transport, uint16_t vid, uint16_t pid);
-    size_t size();
+    // HID only, Xbox controllers are identified by their USB interface
+    HostMatch find(uint16_t vid, uint16_t pid);
+
+    // Returns the number of bindings
+    uint8_t loadBindings(const HostMatch & match, HidBinding (&bindings)[HidMapping::MAX_BINDINGS]);
 }
 
 #endif // _HOSTREGISTRY_H_

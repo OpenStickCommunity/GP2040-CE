@@ -1,6 +1,4 @@
-# Collects every USB controller file in src/hosts/controllers/ into the header
-# that src/hosts/HostRegistry.cpp includes. New files are picked up by the next
-# build without changing anything else.
+# Generates HostControllerList.h from src/hosts/controllers/
 
 set(HOST_CONTROLLER_DIR "${CMAKE_CURRENT_LIST_DIR}/../src/hosts/controllers")
 set(HOST_CONTROLLER_LIST_DIR "${CMAKE_CURRENT_BINARY_DIR}/hosts")
@@ -12,20 +10,13 @@ set(HOST_CONTROLLER_INCLUDES "")
 set(HOST_CONTROLLER_ENTRIES "")
 set(HOST_CONTROLLER_IDS "")
 foreach(HOST_CONTROLLER_FILE ${HOST_CONTROLLER_FILES})
-	get_filename_component(HOST_CONTROLLER_NAME "${HOST_CONTROLLER_FILE}" NAME_WE)
-
-	# The compiler would report these mistakes too, but far less clearly
 	file(STRINGS "${HOST_CONTROLLER_DIR}/${HOST_CONTROLLER_FILE}" HOST_CONTROLLER_LINES REGEX "^HOST_CONTROLLER\\(")
 	if(NOT HOST_CONTROLLER_LINES)
-		message(FATAL_ERROR "src/hosts/controllers/${HOST_CONTROLLER_FILE} must contain a line starting with HOST_CONTROLLER(${HOST_CONTROLLER_NAME})")
+		message(FATAL_ERROR "src/hosts/controllers/${HOST_CONTROLLER_FILE} must contain at least one line starting with HOST_CONTROLLER(")
 	endif()
 
-	# One entry per mode or version of the controller
 	foreach(HOST_CONTROLLER_LINE IN LISTS HOST_CONTROLLER_LINES)
 		string(REGEX REPLACE "^HOST_CONTROLLER\\(([^)]*)\\).*" "\\1" HOST_CONTROLLER_ID "${HOST_CONTROLLER_LINE}")
-		if(NOT HOST_CONTROLLER_ID MATCHES "^${HOST_CONTROLLER_NAME}(_[A-Za-z0-9_]+)?$")
-			message(FATAL_ERROR "src/hosts/controllers/${HOST_CONTROLLER_FILE}: HOST_CONTROLLER(${HOST_CONTROLLER_ID}) must be called ${HOST_CONTROLLER_NAME}, or start with ${HOST_CONTROLLER_NAME}_")
-		endif()
 		if(HOST_CONTROLLER_ID IN_LIST HOST_CONTROLLER_IDS)
 			message(FATAL_ERROR "src/hosts/controllers/${HOST_CONTROLLER_FILE}: HOST_CONTROLLER(${HOST_CONTROLLER_ID}) already exists")
 		endif()
@@ -42,3 +33,6 @@ file(CONFIGURE OUTPUT "${HOST_CONTROLLER_LIST_DIR}/HostControllerList.h"
 
 set_source_files_properties(src/hosts/HostRegistry.cpp PROPERTIES
 	INCLUDE_DIRECTORIES "${HOST_CONTROLLER_LIST_DIR};${HOST_CONTROLLER_DIR}")
+
+file(GLOB HOST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../src/hosts/*.cpp")
+set_source_files_properties(${HOST_SOURCES} src/addons/gamepad_usb_host_listener.cpp PROPERTIES COMPILE_OPTIONS "-Os")

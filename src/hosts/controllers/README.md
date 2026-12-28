@@ -1,23 +1,34 @@
 # USB controllers
 
-Every file in these folders describes one controller that can be plugged into the USB host port. The folders are only there for sorting. The build finds all files by itself, so adding, moving or deleting a controller never needs a change anywhere else.
+These files list the controllers that can be plugged into the USB host port, with one file per brand. Brands with only a few controllers are in `Other.h`. The build finds all files by itself, so adding, moving or deleting a controller or a whole file never needs a change anywhere else.
 
 ## Add a controller
 
-Create a file such as `Hori/Hori_My_Stick.h`:
+Add a line to the file of the brand, such as `Hori.h`:
+
+```cpp
+HOST_CONTROLLER(Hori_My_Stick) { "Hori My Stick", HostProtocol::PS4, { {0x0F0D, 0x1234} } };
+```
+
+In order, these are the name, the protocol and the USB IDs. The longer form is the same thing with room for a button mapping:
+
+```cpp
+HOST_CONTROLLER(Hori_My_Stick) {
+    .name = "Hori My Stick",
+    .protocol = HostProtocol::HID,
+    .ids = { {0x0F0D, 0x1234} },
+    .mapping = "...",
+};
+```
+
+A new brand file starts with these two lines:
 
 ```cpp
 #pragma once
 #include "hosts/HostController.h"
-
-HOST_CONTROLLER(Hori_My_Stick) {
-    .name = "Hori My Stick",
-    .protocol = HostProtocol::PS4,
-    .ids = { {0x0F0D, 0x1234} },
-};
 ```
 
-- The text in `HOST_CONTROLLER(...)` has to match the file name.
+- The text in `HOST_CONTROLLER(...)` has to be different for every entry. Start it with the brand.
 - `.ids` lists the USB vendor and product ID of every version that behaves the same.
 - `.protocol` says how the controller talks:
 
@@ -33,11 +44,11 @@ HOST_CONTROLLER(Hori_My_Stick) {
 | `HID` | Everything else that shows up as a standard gamepad |
 | `GameCubeAdapter`, `Stadia`, `SInput`, `SteamController`, `SteamController2`, `DrivingForce`, `Ultrastik360` | The device in the name |
 
-The build stops with an explanation when a file name does not match, an ID is listed twice, or a mapping has a typo.
+The build stops with an explanation when a name or an ID is listed twice, or a mapping has a typo.
 
 ## Several modes or versions
 
-Many controllers show up with a different USB ID in each mode, or changed it between versions. Those stay together in one file, with one `HOST_CONTROLLER(...)` for each that behaves differently. Every name starts with the file name, followed by the mode or the USB ID. `Qanba/Qanba_Drone.h` is an example:
+Many controllers show up with a different USB ID in each mode, or changed it between versions. Those stay next to each other, with one `HOST_CONTROLLER(...)` for each that behaves differently. The names start the same, followed by the mode or the USB ID. The Qanba Drone in `Qanba.h` is an example:
 
 ```cpp
 HOST_CONTROLLER(Qanba_Drone_HID) {
@@ -47,14 +58,8 @@ HOST_CONTROLLER(Qanba_Drone_HID) {
     .mapping = "...",
 };
 
-HOST_CONTROLLER(Qanba_Drone_PS4) {
-    .name = "Qanba Drone (PS4)",
-    .protocol = HostProtocol::PS4,
-    .ids = { {0x2C22, 0x2000} },
-};
+HOST_CONTROLLER(Qanba_Drone_PS4) { "Qanba Drone (PS4)", HostProtocol::PS4, { {0x2C22, 0x2000} } };
 ```
-
-Controllers that only share a name get their own files.
 
 ## Button mappings
 
@@ -93,7 +98,7 @@ On the left of each colon is the GP2040-CE button, on the right the control on t
 
 ## Controllers that are not listed
 
-A controller without a file usually works too. XInput, Xbox One and standard HID gamepads are recognized by their USB interface. A file is needed when the buttons come out wrong, or for the PS4, PS5, Switch Pro and other special protocols.
+A controller that is not listed usually works too. XInput, Xbox One and standard HID gamepads are recognized by their USB interface. Xbox entries are therefore only a record and take no flash. An entry is needed when the buttons come out wrong, or for the PS4, PS5, Switch Pro and other special protocols.
 
 ## Sources
 

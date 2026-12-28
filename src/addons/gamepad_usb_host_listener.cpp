@@ -1,4 +1,5 @@
 #include "addons/gamepad_usb_host_listener.h"
+#include "drivermanager.h"
 #include "storagemanager.h"
 #include "class/hid/hid.h"
 #include "class/hid/hid_host.h"
@@ -22,12 +23,9 @@
 #include "hosts/XboxOneHost.h"
 #include "hosts/XboxOriginalHost.h"
 
-// A stick has to move this far from the center to select its controller
 static constexpr int32_t STICK_SELECT_DISTANCE = 0x2000;
 static constexpr uint8_t TRIGGER_SELECT_DISTANCE = 0x40;
 
-// Dongles that hold no controls of their own. Without this they would be
-// treated as an unknown gamepad.
 static bool isAuthDongle(uint16_t vid, uint16_t pid) {
     return MayflashS5Dongle::matches(vid, pid) || P5GeneralDongle::matches(vid, pid);
 }
@@ -53,8 +51,7 @@ void GamepadUSBHostListener::update() {
         if ( _slots[i].host != nullptr && isBeingUsed(_slots[i].host->state()) ) _active = _slots[i].host;
     }
 
-    // Controller host updates (rumble, LEDs, etc. outside of gamepad input reports).
-    // Unknown devices are left alone until somebody plays on them.
+    // Rumble, LEDs, etc. Unknown devices are left alone until they are used.
     if (getMillis() - _last_update > GAMEPAD_HOST_POLL_INTERVAL_MS) {
         for (Slot & slot : _slots) {
             if ( slot.host != nullptr && (slot.listed || slot.host == _active) ) slot.host->update();
@@ -62,7 +59,6 @@ void GamepadUSBHostListener::update() {
         _last_update = getMillis();
     }
 
-    // Controller host driver changes gamepad
     if ( _active != nullptr ) {
         _active->gamepad(Storage::getInstance().GetGamepad());
     }
@@ -118,7 +114,7 @@ void GamepadUSBHostListener::mount(uint8_t dev_addr, uint8_t instance, uint8_t c
     tuh_vid_pid_get(dev_addr, &vid, &pid);
     if ( isAuthDongle(vid, pid) ) return;
 
-    const HostMatch match = HostRegistry::find(HostTransport::HID, vid, pid);
+    const HostMatch match = HostRegistry::find(vid, pid);
     GPHost * host = createHIDHost(match, desc_report, desc_len);
     if ( host == nullptr ) return;
     attach(*slot, host, match.protocol != HostProtocol::None, dev_addr, instance, vid, pid, desc_report, desc_len);
@@ -128,8 +124,6 @@ void GamepadUSBHostListener::xmount(uint8_t dev_addr, uint8_t instance, uint8_t 
     Slot * slot = findFreeSlot();
     if ( slot == nullptr || findSlot(dev_addr, instance) != nullptr ) return;
 
-    // The interface already tells which protocol it is, so controllers that are
-    // not listed work as well
     GPHost * host = nullptr;
     switch ( controllerType ) {
         case xinput_type_t::XBOX360:  host = new Xbox360Host(); break;
@@ -141,8 +135,12 @@ void GamepadUSBHostListener::xmount(uint8_t dev_addr, uint8_t instance, uint8_t 
 
     uint16_t vid = 0, pid = 0;
     tuh_vid_pid_get(dev_addr, &vid, &pid);
-    const HostMatch match = HostRegistry::find(HostTransport::XInput, vid, pid);
-    attach(*slot, host, match.protocol != HostProtocol::None, dev_addr, instance, vid, pid, nullptr, 0);
+
+    // Xbox One controllers send nothing until update() has started them. In XInput
+    // mode a wired Xbox 360 device may be an auth dongle, so that one has to wait.
+    const bool mayBeAuthDongle = controllerType == xinput_type_t::XBOX360 &&
+        DriverManager::getInstance().getInputMode() == INPUT_MODE_XINPUT;
+    attach(*slot, host, !mayBeAuthDongle, dev_addr, instance, vid, pid, nullptr, 0);
 }
 
 void GamepadUSBHostListener::attach(Slot & slot, GPHost * host, bool listed, uint8_t dev_addr, uint8_t instance, uint16_t vid, uint16_t pid, uint8_t const* desc_report, uint16_t desc_len) {

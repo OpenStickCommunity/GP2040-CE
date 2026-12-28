@@ -15,8 +15,7 @@ constexpr HidMapping PLAYSTATION_BUTTONS =
     "back:b8,start:b9,leftstick:b10,rightstick:b11,guide:b12,misc1:b13,"
     "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8";
 
-// Button order of Android and Bluetooth-style pads, which also report their
-// triggers as pedals
+// Button order of Android and Bluetooth-style pads
 constexpr HidMapping ANDROID_BUTTONS =
     "a:b0,b:b1,x:b3,y:b4,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,"
     "back:b10,start:b11,guide:b12,leftstick:b13,rightstick:b14,"
@@ -39,16 +38,15 @@ constexpr uint8_t OUTPUT_DPAD[] = { GAMEPAD_MASK_UP, GAMEPAD_MASK_DOWN, GAMEPAD_
 void GenericHIDHost::start(uint8_t const* desc_report, uint16_t desc_len) {
     _layout.parse(desc_report, desc_len);
 
-    if ( _match.bindingCount == 0 ) {
+    _bindingCount = HostRegistry::loadBindings(_match, _bindings);
+    if ( _bindingCount == 0 ) {
         chooseAutomaticMapping();
     } else if ( _match.windowsAxes &&
         (_layout.findAxis(HIDReportLayout::AXIS_ACCELERATOR) >= 0 || _layout.findAxis(HIDReportLayout::AXIS_BRAKE) >= 0) ) {
-        // The button numbers are right, but Windows counts the axes differently
         replaceAxisBindings();
     }
 
-    // Only claim the sticks and triggers this controller really has, so a stick
-    // without analog controls leaves the ones on the GP2040-CE board alone
+    // Leave analog controls the device does not have to the GP2040-CE board
     _hasLeftStick = _hasRightStick = _hasAnalogTriggers = false;
     auto noteAnalog = [this](const HidBinding & binding) {
         switch ( binding.output ) {
@@ -60,8 +58,8 @@ void GenericHIDHost::start(uint8_t const* desc_report, uint16_t desc_len) {
             default: break;
         }
     };
-    for (uint8_t i = 0; i < _match.bindingCount; i++) {
-        if ( _axisOverrideCount == 0 || !isStickOrTrigger(_match.bindings[i].output) ) noteAnalog(_match.bindings[i]);
+    for (uint8_t i = 0; i < _bindingCount; i++) {
+        if ( _axisOverrideCount == 0 || !isStickOrTrigger(_bindings[i].output) ) noteAnalog(_bindings[i]);
     }
     for (uint8_t i = 0; i < _axisOverrideCount; i++) noteAnalog(_axisOverrides[i]);
 }
@@ -69,8 +67,8 @@ void GenericHIDHost::start(uint8_t const* desc_report, uint16_t desc_len) {
 void GenericHIDHost::chooseAutomaticMapping() {
     const bool pedals = _layout.findAxis(HIDReportLayout::AXIS_ACCELERATOR) >= 0;
     const HidMapping & buttons = pedals ? ANDROID_BUTTONS : PLAYSTATION_BUTTONS;
-    _match.bindings = buttons.bindings;
-    _match.bindingCount = buttons.count;
+    std::copy(buttons.bindings, buttons.bindings + buttons.count, _bindings);
+    _bindingCount = buttons.count;
     replaceAxisBindings();
 }
 
@@ -111,8 +109,8 @@ void GenericHIDHost::process(uint8_t const* report, uint16_t len) {
     if ( !_layout.read(report, len) ) return;
 
     resetState();
-    for (uint8_t i = 0; i < _match.bindingCount; i++) {
-        const HidBinding & binding = _match.bindings[i];
+    for (uint8_t i = 0; i < _bindingCount; i++) {
+        const HidBinding & binding = _bindings[i];
         // Trigger buttons stay, only the axes are replaced
         if ( _axisOverrideCount > 0 && binding.input() == HidInput::Axis && isStickOrTrigger(binding.output) ) continue;
         apply(binding);
@@ -121,7 +119,7 @@ void GenericHIDHost::process(uint8_t const* report, uint16_t len) {
 }
 
 void GenericHIDHost::apply(const HidBinding & binding) {
-    // Input as 0..0xFFFF. Half axes are stretched over the whole range.
+    // Half axes are stretched over the whole range
     uint32_t value = 0;
     switch ( binding.input() ) {
         case HidInput::Button:

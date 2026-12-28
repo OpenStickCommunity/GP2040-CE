@@ -10,11 +10,7 @@
 #include "hosts/HIDReportLayout.h"
 #include "hosts/HostRegistry.h"
 
-//
-// Any HID gamepad. The report descriptor says where the controls are, and the
-// mapping from the controller's file says what they do. Controllers without a
-// mapping get one that fits their layout.
-//
+// Any HID gamepad. Without a mapping, one is picked from the report descriptor.
 class GenericHIDHost : public ControllerHost {
 public:
     explicit GenericHIDHost(const HostMatch & match) : _match(match) {}
@@ -31,9 +27,10 @@ private:
     bool isStickOrTrigger(HidOutput output) const { return output >= HidOutput::LeftX || output == HidOutput::L2 || output == HidOutput::R2; }
 
     HostMatch _match;
+    HidBinding _bindings[HidMapping::MAX_BINDINGS];
+    uint8_t _bindingCount = 0;
     HIDReportLayout _layout;
 
-    // Axes picked by meaning instead of by number
     HidBinding _axisOverrides[MAX_AXIS_OVERRIDES];
     uint8_t _axisOverrideCount = 0;
 };
