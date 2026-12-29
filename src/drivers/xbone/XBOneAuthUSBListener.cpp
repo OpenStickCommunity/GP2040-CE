@@ -182,6 +182,40 @@ void XBOneAuthUSBListener::unmount(uint8_t dev_addr) {
     }
 }
 
+void XBOneAuthUSBListener::disconnect() {
+    xbone_dev_addr = 0;
+    xbone_instance = 0;
+    mounted = false;
+    heardFromDevice = false;
+    initKicked = false;
+    mountTime = 0;
+    incomingXGIP.reset();
+    outgoingXGIP.reset();
+
+    if ( report_queue_ready ) {
+        report_queue_t dropped;
+        while ( queue_try_remove(&report_queue, &dropped) );
+    }
+
+    if ( xboxOneAuthData != nullptr ) {
+        xboxOneAuthData->deviceMounted = false;
+        xboxOneAuthData->dongle_ready = false;
+        xboxOneAuthData->auth_passthrough_enabled = false;
+        xboxOneAuthData->auth_passthrough = false;
+        xboxOneAuthData->authCompleted = false;
+        xboxOneAuthData->consoleAuthOrphaned = false;
+        xboxOneAuthData->reconnectRequested = false;
+        xboxOneAuthData->xboneState = GPAuthState::auth_idle_state;
+        xboxOneAuthData->consoleBuffer.reset();
+        xboxOneAuthData->dongleBuffer.reset();
+        xboxOneAuthData->relayDropped = 0;
+
+        XBOneRelayPacket packet;
+        while ( queue_try_remove(&xboxOneAuthData->relayToDevice, &packet) );
+        while ( queue_try_remove(&xboxOneAuthData->relayToConsole, &packet) );
+    }
+}
+
 void XBOneAuthUSBListener::report_received(uint8_t dev_addr, uint8_t instance, uint8_t const* report, uint16_t len) {
     if ( mounted == false || xboxOneAuthData == nullptr || dev_addr != xbone_dev_addr || instance != xbone_instance ) {
         return;

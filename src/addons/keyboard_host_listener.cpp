@@ -148,6 +148,11 @@ void KeyboardHostListener::unmount(uint8_t dev_addr) {
     }
 }
 
+void KeyboardHostListener::disconnect() {
+    unmount(_keyboard_dev_addr);
+    unmount(_mouse_dev_addr);
+}
+
 void KeyboardHostListener::report_received(uint8_t dev_addr, uint8_t instance, uint8_t const* report, uint16_t len){
   // do nothing if we haven't mounted
 if ( _keyboard_host_mounted == false && _mouse_host_mounted == false )

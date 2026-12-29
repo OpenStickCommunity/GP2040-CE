@@ -97,6 +97,8 @@ message GamepadOptions
     optional bool advancedSOCDEnabled = 67;
     optional bool keyboardInterfaceEnabled = 68;
     optional KeyboardInterfaceXInputMode keyboardInterfaceXInputMode = 69;
+    optional bool usbDisconnectTimeoutEnabled = 70;
+    optional uint32 usbDisconnectTimeout = 71;
 }
 
 message KeyboardMapping

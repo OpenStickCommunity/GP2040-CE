@@ -10,8 +10,13 @@
 #include "drivermanager.h"
 #include "usbfunctionmanager.h"
 
-static bool usb_mounted;
-static bool usb_suspended;
+#include "pico/time.h"
+#include "pico/stdlib.h"
+
+static volatile bool usb_mounted;
+static volatile bool usb_suspended;
+static volatile bool usb_unmount_requested;
+static volatile bool usb_shutdown_complete;
 
 bool get_usb_mounted(void) {
 	return usb_mounted;
@@ -19,6 +24,29 @@ bool get_usb_mounted(void) {
 
 bool get_usb_suspended(void) {
 	return usb_suspended;
+}
+
+bool get_usb_unmount_requested(void) {
+	return usb_unmount_requested;
+}
+
+bool get_usb_shutdown_complete(void) {
+	return usb_shutdown_complete;
+}
+
+void set_usb_shutdown_complete(void) {
+	usb_shutdown_complete = true;
+}
+
+void request_usb_disconnect(void) {
+	if (usb_unmount_requested) {
+		return;
+	}
+
+	usb_mounted = false;
+	usb_suspended = false;
+	usb_unmount_requested = true;
+	USBFunctionManager::getInstance().usbUnmounted();
 }
 
 const usbd_class_driver_t *usbd_app_driver_get_cb(uint8_t *driver_count) {
@@ -54,9 +82,7 @@ void tud_mount_cb(void)
 // Invoked when device is unmounted
 void tud_umount_cb(void)
 {
-	usb_mounted = false;
-	usb_suspended = false;
-	USBFunctionManager::getInstance().usbUnmounted();
+	request_usb_disconnect();
 }
 
 // Invoked when usb bus is suspended

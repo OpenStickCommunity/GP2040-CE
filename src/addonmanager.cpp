@@ -50,6 +50,12 @@ void __not_in_flash_func(AddonManager::PostprocessAddons)(bool reportSent) {
     }
 }
 
+void AddonManager::Shutdown() {
+    for (auto it = addons.rbegin(); it != addons.rend(); ++it) {
+        (*it)->ptr->shutdown();
+    }
+}
+
 // HACK : change this for NeoPicoLED
 GPAddon * AddonManager::GetAddon(std::string name) { // hack for NeoPicoLED
     for (std::vector<AddonBlock*>::iterator it = addons.begin(); it != addons.end(); it++) {

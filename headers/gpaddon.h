@@ -24,6 +24,8 @@ public:
      */
     virtual void reinit() = 0;
 
+    virtual void shutdown() {}
+
     // For add-ons that require a USB-host listener, get listener
     virtual USBListener * getListener() { return listener; }
 

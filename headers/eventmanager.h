@@ -22,6 +22,7 @@
 #include "GPSystemErrorEvent.h"
 #include "GPSystemRebootEvent.h"
 #include "GPUSBHostEvent.h"
+#include "GPUSBDeviceEvent.h"
 
 #define EVENTMGR EventManager::getInstance()
 

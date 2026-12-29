@@ -97,6 +97,14 @@ void ReactiveLEDAddon::process() {
     }
 }
 
+void ReactiveLEDAddon::shutdown() {
+    for (uint8_t led = 0; led < REACTIVE_LED_COUNT; led++) {
+        if (isValidPin(ledPins[led].pinNumber)) {
+            pwm_set_gpio_level(ledPins[led].pinNumber, 0);
+        }
+    }
+}
+
 void ReactiveLEDAddon::setLEDByMode(ReactiveLEDPinState &ledState, bool pressed) {
     ledState.currState = pressed;
 

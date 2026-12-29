@@ -143,6 +143,18 @@ void PlayerLEDAddon::process()
 	}
 }
 
+void PlayerLEDAddon::shutdown() {
+	if (pwmLEDs != nullptr) {
+		const LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
+		const int32_t pledPins[] = { ledOptions.pledPin1, ledOptions.pledPin2, ledOptions.pledPin3, ledOptions.pledPin4 };
+		for (int i = 0; i < PLED_COUNT; i++) {
+			if (pledPins[i] > -1) {
+				pwm_set_gpio_level(pledPins[i], 0);
+			}
+		}
+	}
+}
+
 void PWMPlayerLEDs::setup()
 {
 	pwm_config config = pwm_get_default_config();

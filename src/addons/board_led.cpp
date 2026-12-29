@@ -22,6 +22,10 @@ void BoardLedAddon::setup() {
     gpio_set_dir(BOARD_LED_PIN, GPIO_OUT);
 }
 
+void BoardLedAddon::shutdown() {
+    gpio_put(BOARD_LED_PIN, 0);
+}
+
 void BoardLedAddon::process() {
     bool state = 0;
     Gamepad * processedGamepad;

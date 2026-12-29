@@ -197,6 +197,7 @@ class ReactiveLEDAddon : public GPAddon
         virtual void process();
         virtual void postprocess(bool sent) {}
         virtual void reinit() {}
+        virtual void shutdown();
         virtual std::string name() { return ReactiveLEDName; }
     private:
         struct ReactiveLEDPinState {

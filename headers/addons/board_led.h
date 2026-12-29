@@ -39,6 +39,7 @@ public:
     virtual void preprocess() {}
     virtual void postprocess(bool sent) {}
     virtual void reinit() {}
+    virtual void shutdown();
     virtual std::string name() { return OnBoardLedName; }
 private:
     OnBoardLedMode onBoardLedMode;
