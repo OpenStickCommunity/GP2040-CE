@@ -4,6 +4,7 @@
 #include "drivers/shared/USBReportScheduler.h"
 #include "drivers/shared/switchidentity.h"
 #include "storagemanager.h"
+#include <cmath>
 
 // force a report to be sent every X ms
 #define SWITCH_PRO_KEEPALIVE_TIMER 5
@@ -30,9 +31,86 @@ static void setSwitchColor(SwitchColorDefinition& color, uint32_t rgb) {
 
 static constexpr uint8_t SWITCH_PRO_INPUT_ENDPOINT = 0x81;
 
+// File-static so paired Joy-Con instances share one watchdog state.
+static bool rumbleWatchdogActive = false;
+static uint32_t lastRumbleTime = 0;
+
+static void setSwitchProRumbleZero() {
+    Gamepad * processedGamepad = Storage::getInstance().GetProcessedGamepad();
+    if (processedGamepad != nullptr) {
+        if (processedGamepad->auxState.haptics.leftActuator.enabled) {
+            processedGamepad->auxState.haptics.leftActuator.active = false;
+            processedGamepad->auxState.haptics.leftActuator.intensity = 0;
+        }
+        if (processedGamepad->auxState.haptics.rightActuator.enabled) {
+            processedGamepad->auxState.haptics.rightActuator.active = false;
+            processedGamepad->auxState.haptics.rightActuator.intensity = 0;
+        }
+    }
+    rumbleWatchdogActive = false;
+    lastRumbleTime = 0;
+}
+
+static uint8_t decodeSwitchProMotor(const uint8_t *r) {
+    if (r[0] == 0x00 && r[1] == 0x01 && r[2] == 0x40 && r[3] == 0x40)
+        return 0;
+
+    uint8_t hf_amp = (r[1] & 0xFE) >> 1;
+    if (hf_amp > 100) hf_amp = 100;
+
+    uint8_t lf_amp = 0;
+    if (r[3] >= 0x40) {
+        uint16_t step = ((uint16_t)(r[3] - 0x40) << 1) + ((r[2] & 0x80) ? 1 : 0);
+        lf_amp = (step > 100) ? 100 : (uint8_t)step;
+    }
+
+    uint16_t combined = (uint16_t)hf_amp * 2 + (uint16_t)lf_amp * 4;
+    if (combined == 0) return 0;
+    if (combined > 255) combined = 255;
+
+    uint32_t scaled = (uint32_t)(sqrtf((float)combined / 255.0f) * 255.0f);
+    return (scaled > 255) ? 255 : (uint8_t)scaled;
+}
+
+static void setSwitchProRumble(SwitchControllerType controllerType, const uint8_t *rumbleData) {
+    Gamepad * processedGamepad = Storage::getInstance().GetProcessedGamepad();
+    if (processedGamepad == nullptr) return;
+
+    if (controllerType == SWITCH_TYPE_LEFT_JOYCON) {
+        if (processedGamepad->auxState.haptics.leftActuator.enabled) {
+            uint8_t left = decodeSwitchProMotor(&rumbleData[0]);
+            processedGamepad->auxState.haptics.leftActuator.active = (left > 0);
+            processedGamepad->auxState.haptics.leftActuator.intensity = left;
+        }
+    } else if (controllerType == SWITCH_TYPE_RIGHT_JOYCON) {
+        if (processedGamepad->auxState.haptics.rightActuator.enabled) {
+            uint8_t right = decodeSwitchProMotor(&rumbleData[4]);
+            processedGamepad->auxState.haptics.rightActuator.active = (right > 0);
+            processedGamepad->auxState.haptics.rightActuator.intensity = right;
+        }
+    } else {
+        if (processedGamepad->auxState.haptics.leftActuator.enabled) {
+            uint8_t left = decodeSwitchProMotor(&rumbleData[0]);
+            processedGamepad->auxState.haptics.leftActuator.active = (left > 0);
+            processedGamepad->auxState.haptics.leftActuator.intensity = left;
+        }
+        if (processedGamepad->auxState.haptics.rightActuator.enabled) {
+            uint8_t right = decodeSwitchProMotor(&rumbleData[4]);
+            processedGamepad->auxState.haptics.rightActuator.active = (right > 0);
+            processedGamepad->auxState.haptics.rightActuator.intensity = right;
+        }
+    }
+
+    rumbleWatchdogActive =
+        processedGamepad->auxState.haptics.leftActuator.active ||
+        processedGamepad->auxState.haptics.rightActuator.active;
+    lastRumbleTime = rumbleWatchdogActive ? to_ms_since_boot(get_absolute_time()) : 0;
+}
+
 static void switchpro_reset(uint8_t rhport) {
     hidd_reset(rhport);
     USBReportScheduler::getInstance().reset();
+    setSwitchProRumbleZero();
 }
 
 static uint16_t switchpro_open(uint8_t rhport, tusb_desc_interface_t const *itf, uint16_t max_len) {
@@ -442,8 +520,15 @@ bool SwitchProDriver::process(Gamepad * gamepad) {
     //switchReport.reportID = inputMode;
 
 	// Wake up TinyUSB device
-	if (tud_suspended())
-		tud_remote_wakeup();
+    if (tud_suspended()) {
+        tud_remote_wakeup();
+        if (rumbleWatchdogActive)
+            setSwitchProRumbleZero();
+    }
+
+    if (rumbleWatchdogActive && (uint32_t)(now - lastRumbleTime) > 1000) {
+        setSwitchProRumbleZero();
+    }
 
     bool const protocolQueued = isReportQueued;
     if (protocolQueued && (now - last_report_timer) > SWITCH_PRO_KEEPALIVE_TIMER) {
@@ -801,7 +886,20 @@ void SwitchProDriver::set_report(uint8_t report_id, hid_report_type_t report_typ
     uint8_t switchReportSubID = buffer[1];
     //printf("SwitchProDriver::set_report Rpt: %02x, Type: %d, Len: %d :: SID: %02x, SSID: %02x\n", report_id, report_type, bufsize, switchReportID, switchReportSubID);
     if (switchReportID == SwitchReportID::REPORT_OUTPUT_00) {
+    } else if (switchReportID == SwitchReportID::REPORT_OUTPUT_10) {
+        if (isVibrationEnabled) {
+            if (bufsize >= 10)
+                setSwitchProRumble(controllerType, &buffer[2]);
+        } else if (rumbleWatchdogActive) {
+            setSwitchProRumbleZero();
+        }
     } else if (switchReportID == SwitchReportID::REPORT_FEATURE) {
+        if (isVibrationEnabled) {
+            if (bufsize >= 10)
+                setSwitchProRumble(controllerType, &buffer[2]);
+        } else if (rumbleWatchdogActive) {
+            setSwitchProRumbleZero();
+        }
         memset(report, 0x00, bufsize);
         queuedReportID = report_id;
         handleFeatureReport(switchReportID, switchReportSubID, buffer, bufsize);
