@@ -161,3 +161,4 @@ There are also guides for [adding a board](https://gp2040-ce.info/development/bo
 - [Santroller](https://github.com/Santroller/Santroller) for the code necessary to have Xbox 360 run without a dongle
 - [Dycool](https://github.com/Dycool)'s [NS-PC-Control](https://github.com/Dycool/NS-PC-Control) for the technical details on wired Joy-Con, NES and Famicom controller identities
 - [PVS-Studio](https://pvs-studio.com/en/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) for static code analysis
+- [SDL](https://github.com/libsdl-org/SDL) and [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) for USB host support for a number of controllers

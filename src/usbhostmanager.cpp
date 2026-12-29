@@ -56,6 +56,12 @@ void __not_in_flash_func(USBHostManager::process)() {
     }
 }
 
+void USBHostManager::device_removed_cb(uint8_t dev_addr) {
+    for (USBListener * listener : listeners) {
+        listener->device_removed(dev_addr);
+    }
+}
+
 void USBHostManager::hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const* desc_report, uint16_t desc_len) {
     if ( listeners.size() == 0 ) return;
     for( std::vector<USBListener*>::iterator it = listeners.begin(); it != listeners.end(); it++ ){
@@ -150,6 +156,8 @@ void tuh_mount_cb(uint8_t dev_addr) {
 }
 
 void tuh_umount_cb(uint8_t dev_addr) {
+    USBHostManager::getInstance().device_removed_cb(dev_addr);
+
     uint16_t vid, pid;
     if (!tuh_vid_pid_get(dev_addr, &vid, &pid)) {
         vid = 0xFFFF;

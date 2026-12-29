@@ -189,6 +189,8 @@ endif()
 # We want a larger stack of 4kb per core instead of the default 2kb
 add_compile_definitions(PICO_STACK_SIZE=0x1000)
 
+include(cmake/HostControllers.cmake)
+
 add_executable(${PROJECT_NAME}
 src/main.cpp
 src/gp2040.cpp
@@ -320,13 +322,23 @@ src/animationstation/effects/rain.cpp
 src/animationstation/effects/rainbow.cpp
 src/animationstation/effects/randomcolor.cpp
 src/animationstation/effects/staticcolor.cpp
+src/hosts/ControllerHost.cpp
+src/hosts/HIDReportLayout.cpp
+src/hosts/HostRegistry.cpp
 src/hosts/DualsensePS5Host.cpp
+src/hosts/DualShock3Host.cpp
 src/hosts/DualshockPS4Host.cpp
-src/hosts/GoogleStadioHost.cpp
+src/hosts/GameCubeAdapterHost.cpp
+src/hosts/GenericHIDHost.cpp
+src/hosts/GoogleStadiaHost.cpp
 src/hosts/DrivingForceHost.cpp
+src/hosts/SInputHost.cpp
+src/hosts/SteamControllerHost.cpp
 src/hosts/Ultrastik360Host.cpp
 src/hosts/SwitchProHost.cpp
 src/hosts/Xbox360Host.cpp
+src/hosts/XboxOneHost.cpp
+src/hosts/XboxOriginalHost.cpp
 ${PROTO_OUTPUT_DIR}/enums.pb.c
 ${PROTO_OUTPUT_DIR}/config.pb.c
 )

@@ -61,6 +61,11 @@ static xinputh_device_t _xinputh_dev[CFG_TUH_DEVICE_MAX];
 
 #define XINPUT_DESC_TYPE_RESERVED 0x21
 
+#define XINPUT_PROTOCOL_WIRELESS 0x81   // Xbox 360 wireless receiver, controller data
+
+#define XID_INTERFACE_CLASS_OG 0x58
+#define XID_INTERFACE_SUBCLASS_OG 0x42
+
 typedef struct {
     uint8_t bLength; // Length of this descriptor.
     uint8_t bDescriptorType; // CONFIGURATION descriptor type (USB_DESCRIPTOR_CONFIGURATION).
@@ -83,6 +88,7 @@ TU_ATTR_ALWAYS_INLINE static inline xinputh_device_t *get_dev(uint8_t dev_addr);
 TU_ATTR_ALWAYS_INLINE static inline xinputh_interface_t *get_instance(uint8_t dev_addr, uint8_t instance);
 static uint8_t get_instance_id_by_itfnum(uint8_t dev_addr, uint8_t itf);
 static uint8_t get_instance_id_by_epaddr(uint8_t dev_addr, uint8_t ep_addr);
+static uint16_t open_endpoints(uint8_t dev_addr, tusb_desc_interface_t const *desc_itf, uint16_t max_len, xinputh_interface_t *p_xinput);
 
 //--------------------------------------------------------------------+
 // Interface API
@@ -246,7 +252,8 @@ void xinputh_close(uint8_t dev_addr) {
 
 uint16_t xinputh_open(uint8_t rhport, uint8_t dev_addr, tusb_desc_interface_t const *desc_itf, uint16_t max_len) {
     (void)rhport;
-    TU_VERIFY(TUSB_CLASS_VENDOR_SPECIFIC == desc_itf->bInterfaceClass || TUSB_CLASS_HID == desc_itf->bInterfaceClass, 0);
+    TU_VERIFY(TUSB_CLASS_VENDOR_SPECIFIC == desc_itf->bInterfaceClass || TUSB_CLASS_HID == desc_itf->bInterfaceClass ||
+              XID_INTERFACE_CLASS_OG == desc_itf->bInterfaceClass, 0);
     xinputh_interface_t *p_xinput = NULL;
     for (uint8_t i = 0; i < CFG_TUH_XINPUT; i++) {
         xinputh_interface_t *xid_itf = get_instance(dev_addr, i);
@@ -322,8 +329,47 @@ uint16_t xinputh_open(uint8_t rhport, uint8_t dev_addr, tusb_desc_interface_t co
         _xinputh_dev->inst_count++;
         usbh_edpt_xfer(dev_addr, p_xinput->ep_in, p_xinput->epin_buf, p_xinput->epin_size);
         return pos;
-    } 
+    // Xbox 360 wireless receiver. The first interface belongs to the controller
+    // that syncs first, which is the only one supported.
+    } else if (desc_itf->bInterfaceClass == TUSB_CLASS_VENDOR_SPECIFIC &&
+               desc_itf->bInterfaceSubClass == 0x5D &&
+               desc_itf->bInterfaceProtocol == XINPUT_PROTOCOL_WIRELESS) {
+        pos = open_endpoints(dev_addr, desc_itf, max_len, p_xinput);
+        p_xinput->type = XBOX360W;
+        return pos;
+    } else if (desc_itf->bInterfaceClass == XID_INTERFACE_CLASS_OG &&
+               desc_itf->bInterfaceSubClass == XID_INTERFACE_SUBCLASS_OG) {
+        pos = open_endpoints(dev_addr, desc_itf, max_len, p_xinput);
+        p_xinput->type = XBOXOG;
+        return pos;
+    }
     return 0;
+}
+
+// Open every endpoint of an interface. Returns the length of its descriptors, or 0 on failure.
+static uint16_t open_endpoints(uint8_t dev_addr, tusb_desc_interface_t const *desc_itf, uint16_t max_len, xinputh_interface_t *p_xinput) {
+    uint8_t const *p_desc = (uint8_t const *)desc_itf;
+    uint16_t pos = 0;
+    uint8_t ep = 0;
+    while (ep < desc_itf->bNumEndpoints && pos < max_len) {
+        TU_VERIFY(tu_desc_len(p_desc), 0);
+        if (tu_desc_type(p_desc) == TUSB_DESC_ENDPOINT) {
+            tusb_desc_endpoint_t const *ep_desc = (tusb_desc_endpoint_t const *)p_desc;
+            TU_ASSERT(tuh_edpt_open(dev_addr, ep_desc), 0);
+            if (tu_edpt_dir(ep_desc->bEndpointAddress) == TUSB_DIR_IN) {
+                p_xinput->ep_in = ep_desc->bEndpointAddress;
+                p_xinput->epin_size = TU_MIN(tu_edpt_packet_size(ep_desc), CFG_TUH_XINPUT_EPIN_BUFSIZE);
+            } else {
+                p_xinput->ep_out = ep_desc->bEndpointAddress;
+                p_xinput->epout_size = TU_MIN(tu_edpt_packet_size(ep_desc), CFG_TUH_XINPUT_EPOUT_BUFSIZE);
+            }
+            ep++;
+        }
+        pos += tu_desc_len(p_desc);
+        p_desc = tu_desc_next(p_desc);
+    }
+    p_xinput->itf_num = desc_itf->bInterfaceNumber;
+    return pos;
 }
 
 //--------------------------------------------------------------------+
