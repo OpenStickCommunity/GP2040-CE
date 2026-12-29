@@ -629,8 +629,10 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
     if (gamepad->pressedB3()) b0 |= SWITCH2_PRO_MASK_Y;
     if (gamepad->pressedB4()) b0 |= SWITCH2_PRO_MASK_X;
     const bool gamecube = firmwareType == SWITCH2_FW_TYPE_GAMECUBE;
+    const bool zlPressed = gamepad->pressedL2() || (!gamecube && gamepad->hasAnalogTriggers && gamepad->state.lt > 0);
+    const bool zrPressed = gamepad->pressedR2() || (!gamecube && gamepad->hasAnalogTriggers && gamepad->state.rt > 0);
     if (gamepad->pressedR1()) b0 |= gamecube ? SWITCH2_GAMECUBE_MASK_Z : SWITCH2_PRO_MASK_R;
-    if (gamepad->pressedR2()) b0 |= gamecube ? SWITCH2_GAMECUBE_MASK_R : SWITCH2_PRO_MASK_ZR;
+    if (zrPressed) b0 |= gamecube ? SWITCH2_GAMECUBE_MASK_R : SWITCH2_PRO_MASK_ZR;
     if (gamepad->pressedS2()) b0 |= SWITCH2_PRO_MASK_PLUS;
     if (gamepad->pressedR3()) b0 |= SWITCH2_PRO_MASK_RSTICK;
 
@@ -639,7 +641,7 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
     if (gamepad->pressedLeft())  b1 |= SWITCH2_PRO_MASK_LEFT;
     if (gamepad->pressedUp())    b1 |= SWITCH2_PRO_MASK_UP;
     if (gamepad->pressedL1())    b1 |= gamecube ? SWITCH2_GAMECUBE_MASK_ZL : SWITCH2_PRO_MASK_L;
-    if (gamepad->pressedL2())    b1 |= gamecube ? SWITCH2_GAMECUBE_MASK_L : SWITCH2_PRO_MASK_ZL;
+    if (zlPressed)               b1 |= gamecube ? SWITCH2_GAMECUBE_MASK_L : SWITCH2_PRO_MASK_ZL;
     if (gamepad->pressedS1())    b1 |= SWITCH2_PRO_MASK_MINUS;
     if (gamepad->pressedL3())    b1 |= SWITCH2_PRO_MASK_LSTICK;
 
@@ -686,8 +688,8 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
             if (gamepad->pressedA1()) j1 |= 0x01;
             if (gamepad->pressedA3()) j1 |= 0x10;
         }
-        if (gamepad->pressedL2()) j0 |= 0x10;
-        if (gamepad->pressedR2()) j0 |= 0x20;
+        if (zlPressed) j0 |= 0x10;
+        if (zrPressed) j0 |= 0x20;
         if (gamepad->pressedL1()) j1 |= 0x80;
         if (gamepad->pressedR1()) j1 |= 0x40;
         memset(&inputReport[1], 0, sizeof(inputReport) - 1);
