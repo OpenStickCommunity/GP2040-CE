@@ -11,6 +11,7 @@ import FormControl from '../Components/FormControl';
 import FormSelect from '../Components/FormSelect';
 import Section from '../Components/Section';
 import JsonEditor from '../Components/JsonEditor';
+import CustomLayoutEditor from '../Components/CustomLayoutEditor';
 import WebApi from '../Services/WebApi';
 import { getButtonLabels } from '../Data/Buttons';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
@@ -621,9 +622,6 @@ export default function DisplayConfigPage() {
 												</h1>
 												<Row className="mb-4">
 													<p>
-														{t('DisplayConfig:form.custom-layout-description')}
-													</p>
-													<p>
 														{t('DisplayConfig:form.custom-layout-preview-tip', {
 															button: currentButtonLabels.B1,
 														})}
@@ -631,6 +629,16 @@ export default function DisplayConfigPage() {
 													{Number(values.buttonLayout) ===
 														ButtonLayout.BUTTON_LAYOUT_CUSTOM_DEFINED_A && (
 														<Col sm="6">
+															<CustomLayoutEditor
+																label={t(
+																	'DisplayConfig:form.custom-layout-editor.side-left',
+																)}
+																name="customLayoutA"
+																code={values.customLayoutA}
+																setFieldValue={setFieldValue}
+																maxPin={customLayoutMaxPin}
+																buttonLabels={currentButtonLabels}
+															/>
 															<CustomLayoutCodeEditor
 																label={t(
 																	'DisplayConfig:form.custom-layout-left-label',
@@ -645,6 +653,16 @@ export default function DisplayConfigPage() {
 													{Number(values.buttonLayoutRight) ===
 														ButtonLayoutRight.BUTTON_LAYOUT_CUSTOM_DEFINED_B && (
 														<Col sm="6">
+															<CustomLayoutEditor
+																label={t(
+																	'DisplayConfig:form.custom-layout-editor.side-right',
+																)}
+																name="customLayoutB"
+																code={values.customLayoutB}
+																setFieldValue={setFieldValue}
+																maxPin={customLayoutMaxPin}
+																buttonLabels={currentButtonLabels}
+															/>
 															<CustomLayoutCodeEditor
 																label={t(
 																	'DisplayConfig:form.custom-layout-right-label',

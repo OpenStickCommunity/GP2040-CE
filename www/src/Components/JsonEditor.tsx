@@ -1,4 +1,10 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import {
+	forwardRef,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from 'react';
 import { Editor, PrismEditor } from 'prism-react-editor';
 import { usePrismEditor } from 'prism-react-editor/extensions';
 import { useBracketMatcher } from 'prism-react-editor/match-brackets';
@@ -41,9 +47,14 @@ type JsonEditorProps = {
 const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
 	function JsonEditor({ name, value, onChange, isInvalid, isValid }, ref) {
 		const editorRef = useRef<PrismEditor>(null);
-		const initialValue = useRef(value).current;
+		const [editorValue, setEditorValue] = useState(value);
 		const latestValue = useRef(value);
 		latestValue.current = value;
+
+		useEffect(() => {
+			const editor = editorRef.current;
+			if (editor && value !== editor.value) setEditorValue(value);
+		}, [value]);
 
 		useImperativeHandle(ref, () => ({
 			format: () => {
@@ -67,7 +78,7 @@ const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(
 				<Editor
 					ref={editorRef}
 					language="json"
-					value={initialValue}
+					value={editorValue}
 					lineNumbers={true}
 					textareaProps={{ name, 'aria-label': name }}
 					onUpdate={(newValue) => {

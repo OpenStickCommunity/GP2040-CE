@@ -34,8 +34,6 @@ export default {
 		'button-layout-label': 'ボタンレイアウト（左）',
 		'button-layout-right-label': 'ボタンレイアウト（右）',
 		'button-layout-orientation': 'ボタンレイアウト',
-		'custom-layout-description':
-			'カスタムレイアウトをJSON配列要素として入力してください。フォーマットの詳細仕様についてはドキュメントを確認してください。',
 		'custom-layout-preview-tip':
 			'コントローラの {{button}} 押下でライブプレビューを切り替えてください',
 		'custom-layout-left-label': 'カスタムレイアウトコード（左）',
