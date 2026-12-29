@@ -5,6 +5,7 @@
 
 #include "peripheralmanager.h"
 #include "tiny_ssd1306.h"
+#include "st7789.h"
 
 std::map<GPGFX_DisplayType, std::map<GPGFX_DisplaySize, GPGFX_DisplayMetrics>> GPGFX_DisplayModes = {
     {
@@ -14,6 +15,14 @@ std::map<GPGFX_DisplayType, std::map<GPGFX_DisplaySize, GPGFX_DisplayMetrics>> G
             {SIZE_128x64,{128,64,1}},
         },
     },
+#if HAS_ST7789_DISPLAY
+    {
+        {DISPLAY_TYPE_ST7789},
+        {
+            {SIZE_128x64,{128,64,1}},
+        },
+    },
+#endif
 };
 
 GPGFX::GPGFX() {
@@ -25,6 +34,11 @@ void GPGFX::init(GPGFX_DisplayTypeOptions options) {
         case GPGFX_DisplayType::DISPLAY_TYPE_SSD1306:
             this->displayDriver = new GPGFX_TinySSD1306();
             break;
+#if HAS_ST7789_DISPLAY
+        case GPGFX_DisplayType::DISPLAY_TYPE_ST7789:
+            this->displayDriver = new GPGFX_ST7789();
+            break;
+#endif
         default:
             options.displayType = GPGFX_DisplayType::DISPLAY_TYPE_NONE;
     }
@@ -55,6 +69,14 @@ GPGFX_DisplayTypeOptions GPGFX::getAvailableDisplay(GPGFX_DisplayType displayTyp
 
 bool GPGFX::detectDisplay(GPGFX_DisplayTypeOptions* display, GPGFX_DisplayType displayType) {
     GPGFX_DisplayBase* driver = nullptr;
+
+#if HAS_ST7789_DISPLAY
+    // Write only panel, there is nothing to scan for
+    if (displayType == GPGFX_DisplayType::DISPLAY_TYPE_ST7789) {
+        display->displayType = displayType;
+        return true;
+    }
+#endif
 
     if (displayType == GPGFX_DisplayType::DISPLAY_TYPE_SSD1306) {
         driver = new GPGFX_TinySSD1306();
