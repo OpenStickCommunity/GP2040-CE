@@ -9,6 +9,7 @@
 #include "drivers/shared/switchidentity.h"
 
 #include <string.h>
+#include <cmath>
 
 #define CMD_DIRECTION_REQUEST 0x91
 #define CMD_DIRECTION_REPLY   0x01
@@ -65,12 +66,17 @@ static uint8_t otherSpeedConfiguration[sizeof(switch2pro_configuration_descripto
 static uint8_t configuration[sizeof(switch2pro_configuration_descriptor)];
 static uint8_t joyCon2Side = 0;
 static uint16_t stringDescriptor[64];
+static bool rumbleWatchdogActive = false;
+static uint32_t lastRumblePacketTime = 0;
+
+static void setSwitch2ProRumble(uint8_t left, uint8_t right);
 
 static void resetProtocolState() {
     cmdReplyLen = 0;
     cmdReplyPending = false;
     reportsEnabled = true;
     playerLedMask = 0;
+    setSwitch2ProRumble(0, 0);
 }
 
 static void setReply(uint8_t command, uint8_t subcommand, const uint8_t *payload, uint16_t payloadLen) {
@@ -597,6 +603,9 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
     processedGamepad->auxState.playerID.ledValue = playerLedMask;
     processedGamepad->auxState.playerID.value = playerLedMask;
     const uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (rumbleWatchdogActive && (uint32_t)(now - lastRumblePacketTime) > 1000) {
+        setSwitch2ProRumble(0, 0);
+    }
 
     static bool previousWakeInput = false;
     static bool lastWakeupValid = false;
@@ -611,6 +620,8 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
     previousWakeInput = currentWakeInput;
 
     if (tud_suspended()) {
+        if (rumbleWatchdogActive)
+            setSwitch2ProRumble(0, 0);
         if (wakeEdge &&
             (!lastWakeupValid || (uint32_t)(now - lastWakeupMs) >= 2000) &&
             tud_remote_wakeup()) {
@@ -620,7 +631,12 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
         return false;
     }
 
-    if (!reportsEnabled || !tud_hid_n_ready(0))
+    if (!reportsEnabled) {
+        if (rumbleWatchdogActive)
+            setSwitch2ProRumble(0, 0);
+        return false;
+    }
+    if (!tud_hid_n_ready(0))
         return false;
 
     uint8_t b0 = 0, b1 = 0, b2 = 0;
@@ -720,7 +736,73 @@ uint16_t Switch2ProDriver::get_report(uint8_t report_id, hid_report_type_t repor
     return 0;
 }
 
+// Decode 16-byte Switch 2 HD rumble block (header byte + three 5-byte slices).
+// Bit layout matches Linux hid-nintendo switch2_encode_rumble():
+//   bits  0..9 : hi_freq, bits 10..19: hi_amp
+//   bits 20..29: lo_freq, bits 30..39: lo_amp
+static uint8_t decodeSwitch2Motor(const uint8_t *d) {
+    uint32_t peak = 0;
+
+    for (int s = 0; s < 3; s++) {
+        const uint8_t *slice = &d[1 + s * 5];
+        const uint16_t hf_amp = ((uint16_t)(slice[1] >> 2)) | ((uint16_t)(slice[2] & 0x0F) << 6);
+        const uint16_t lf_amp = ((uint16_t)(slice[3] >> 6)) | ((uint16_t)slice[4] << 2);
+
+        uint32_t slice_total = (uint32_t)lf_amp + ((uint32_t)hf_amp * 3 / 4);
+        if (slice_total > peak)
+            peak = slice_total;
+    }
+
+    if (peak == 0) return 0;
+    if (peak > 1023) peak = 1023;
+
+    uint32_t scaled = (uint32_t)(sqrtf((float)peak / 1023.0f) * 255.0f);
+    return (scaled > 255) ? 255 : (uint8_t)scaled;
+}
+
+static void setSwitch2ProRumble(uint8_t left, uint8_t right) {
+    Gamepad * processedGamepad = Storage::getInstance().GetProcessedGamepad();
+    bool active = false;
+    if (processedGamepad != nullptr) {
+        if (processedGamepad->auxState.haptics.leftActuator.enabled) {
+            processedGamepad->auxState.haptics.leftActuator.active = (left > 0);
+            processedGamepad->auxState.haptics.leftActuator.intensity = left;
+            active |= (left > 0);
+        }
+        if (processedGamepad->auxState.haptics.rightActuator.enabled) {
+            processedGamepad->auxState.haptics.rightActuator.active = (right > 0);
+            processedGamepad->auxState.haptics.rightActuator.intensity = right;
+            active |= (right > 0);
+        }
+    }
+    rumbleWatchdogActive = active;
+    lastRumblePacketTime = active ? to_ms_since_boot(get_absolute_time()) : 0;
+}
+
 void Switch2ProDriver::set_report(uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer, uint16_t bufsize) {
+    if (report_type != HID_REPORT_TYPE_OUTPUT || bufsize == 0 || buffer == nullptr) return;
+
+    uint8_t switchReportID = report_id;
+    const uint8_t *data = buffer;
+    uint16_t dataLen = bufsize;
+
+    if (report_id == 0) {
+        switchReportID = buffer[0];
+        data = buffer + 1;
+        dataLen = bufsize - 1;
+    }
+
+    if (switchReportID == 0x02 && dataLen >= 32) {
+        setSwitch2ProRumble(decodeSwitch2Motor(data), decodeSwitch2Motor(data + 16));
+    } else if (switchReportID == 0x01 && dataLen >= 16 && (data[0] & 0xF0) == 0x50) {
+        uint8_t rumble = decodeSwitch2Motor(data);
+        if (joyCon2Side == 1)
+            setSwitch2ProRumble(rumble, 0);
+        else if (joyCon2Side == 2)
+            setSwitch2ProRumble(0, rumble);
+        else
+            setSwitch2ProRumble(rumble, rumble);
+    }
 }
 
 bool Switch2ProDriver::vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
