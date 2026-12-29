@@ -4,8 +4,9 @@ import { GPElement, GPLever_Mode, GPShape_Type } from '@proto/enums';
 import { BUTTON_MASKS, DPAD_MASKS } from '../Data/Buttons';
 import { createEnumRecord } from './Utilities';
 
-const MAX_CUSTOM_LAYOUT_ELEMENTS = 24;
-const DEFAULT_MAX_PIN = 47;
+export const MAX_CUSTOM_LAYOUT_ELEMENTS = 24;
+export const DEFAULT_MAX_PIN = 47;
+export const MAX_HE_SENSOR = 31;
 
 const ELEMENT_VALUES: Record<string, number> = Object.fromEntries(
 	[
@@ -19,7 +20,7 @@ const ELEMENT_VALUES: Record<string, number> = Object.fromEntries(
 );
 
 const MAX_VALUE: Record<number, number> = {
-	[GPElement.GP_ELEMENT_HE_BUTTON]: 31,
+	[GPElement.GP_ELEMENT_HE_BUTTON]: MAX_HE_SENSOR,
 };
 
 const SHAPE_VALUES: Record<string, number> = createEnumRecord(GPShape_Type);
@@ -41,8 +42,8 @@ const SHAPE_NAMES = invert(SHAPE_VALUES);
 const LEVER_MODE_NAMES = invert(LEVER_MODE_VALUES);
 
 const BYTES_PER_ELEMENT = 12;
-const MAX_ANGLE = 720;
-const MAX_POLYGON_SIDES = 32;
+export const MAX_ANGLE = 720;
+export const MAX_POLYGON_SIDES = 32;
 
 const resolveNames =
 	(names: Record<string, number>) => (value: unknown, original: unknown) => {
@@ -198,7 +199,7 @@ export function parseLayoutCode(
 	}
 }
 
-function generateLayoutCode(elements: LayoutElement[]) {
+export function generateLayoutCode(elements: LayoutElement[]) {
 	if (elements.length === 0) return '';
 	const layout = elements.map(({ type, value, shape, ...rest }) => {
 		const isLever = type === GPElement.GP_ELEMENT_LEVER;
@@ -212,7 +213,8 @@ function generateLayoutCode(elements: LayoutElement[]) {
 			fill: rest.fill,
 			value: (isLever && LEVER_MODE_NAMES[value]) || value,
 		};
-		if (!isLever || shape !== 0) fields.shape = SHAPE_NAMES[shape] ?? shape;
+		if (!isLever || shape !== GPShape_Type.GP_SHAPE_ELLIPSE)
+			fields.shape = SHAPE_NAMES[shape] ?? shape;
 		if (rest.angleStart) fields.angleStart = rest.angleStart;
 		if (rest.angleEnd) fields.angleEnd = rest.angleEnd;
 		if (rest.closed) fields.closed = rest.closed;

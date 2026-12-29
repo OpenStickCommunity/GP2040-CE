@@ -34,8 +34,6 @@ export default {
 		'button-layout-label': 'Disposition des boutons (Gauche)',
 		'button-layout-right-label': 'Disposition des boutons (Droite)',
 		'button-layout-orientation': 'Orientation de la disposition des boutons',
-		'custom-layout-description':
-			"Saisissez votre disposition personnalisée sous forme de tableau JSON d'éléments. Consultez la documentation pour le format correct et des exemples.",
 		'custom-layout-preview-tip':
 			"Activez ou désactivez l'aperçu en direct en appuyant sur {{button}} sur votre manette.",
 		'custom-layout-left-label': 'Code de la disposition personnalisée (gauche)',

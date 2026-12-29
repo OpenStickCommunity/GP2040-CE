@@ -34,8 +34,6 @@ export default {
 		'button-layout-label': '버튼 레이아웃 (좌)',
 		'button-layout-right-label': '버튼 레이아웃 (우)',
 		'button-layout-orientation': '버튼 레이아웃 방향',
-		'custom-layout-description':
-			'사용자 레이아웃을 JSON 형태로 입력합니다. 정확한 형식와 예제는 문서를 참고해주세요.',
 		'custom-layout-preview-tip':
 			'컨트롤러의 {{button}} 버튼을 눌러 실시간 미리보기를 확인해주세요.',
 		'custom-layout-left-label': '사용자 레이아웃 코드 (왼쪽)',

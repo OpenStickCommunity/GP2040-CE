@@ -34,8 +34,6 @@ export default {
 		'button-layout-label': '按键布局 (左侧)',
 		'button-layout-right-label': '按键布局 (右侧)',
 		'button-layout-orientation': '按键布局方向',
-		'custom-layout-description':
-			'以 JSON 数组形式输入自定义布局元素。请查阅文档了解正确的格式和示例。',
 		'custom-layout-preview-tip':
 			'按下控制器上的 {{button}} 可切换实时预览。',
 		'custom-layout-left-label': '自定义布局代码 (左侧)',
