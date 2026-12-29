@@ -620,7 +620,7 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
         return false;
     }
 
-    if (!reportsEnabled)
+    if (!reportsEnabled || !tud_hid_n_ready(0))
         return false;
 
     uint8_t b0 = 0, b1 = 0, b2 = 0;
@@ -702,8 +702,6 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
     }
     const bool changed = memcmp(&inputReport[2], &lastSentState[0], sizeof(lastSentState)) != 0;
     if (!changed && (now - lastSentMs) < SWITCH2_PRO_KEEPALIVE_MS)
-        return false;
-    if (!tud_hid_n_ready(0))
         return false;
 
     inputReport[0] = reportCounter;
