@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { Button, Form, Modal, Nav, Row, Col, Tab } from 'react-bootstrap';
 import { Formik, useFormikContext } from 'formik';
 import { NavLink } from 'react-router-dom';
@@ -855,6 +855,14 @@ const hotkeySchema = {
 	auxMask: yup.number().required().label('Function Key'),
 };
 
+const HOTKEY_MODIFIERS = ['S1', 'S2', 'A1', 'A2', 'A3', 'A4'];
+const HOTKEY_BUTTON_ORDER = BUTTON_MASKS_OPTIONS.filter((o) => o.value)
+	.sort(
+		(a, b) =>
+			HOTKEY_MODIFIERS.includes(b.label) - HOTKEY_MODIFIERS.includes(a.label),
+	)
+	.map((o) => o.value);
+
 const hotkeyFields = Array(16)
 	.fill(0)
 	.reduce((acc, a, i) => {
@@ -1207,6 +1215,16 @@ export default function SettingsPage() {
 	const [validated, setValidated] = useState(false);
 	const [keyMappings, setKeyMappings] = useState([baseButtonMappings]);
 	const [keyboardProfile, setKeyboardProfile] = useState(0);
+
+	const hotkeyButtonOrder = useRef({});
+	const orderHotkeyButtons = (hotkey, buttonsMask) => {
+		const isSet = (value) => (buttonsMask & value) !== 0;
+		const kept = [...new Set(hotkeyButtonOrder.current[hotkey])].filter(isSet);
+		const added = HOTKEY_BUTTON_ORDER.filter(
+			(v) => isSet(v) && !kept.includes(v),
+		);
+		return [...kept, ...added];
+	};
 
 	const [message, setMessage] = useState(null);
 	const [PS4Key, setPS4Key] = useState();
@@ -3313,19 +3331,14 @@ export default function SettingsPage() {
 																		</Form.Control.Feedback>
 																	</Col>
 																	<Col sm="auto">+</Col>
-																	{BUTTON_MASKS_OPTIONS.map((mask) =>
-																		values[o] &&
-																		values[o]?.buttonsMask & mask.value ? (
-																			<>
+																	{orderHotkeyButtons(o, values[o]?.buttonsMask).map(
+																		(maskValue, position) => (
+																			<Fragment key={position}>
 																				<Col sm="auto">
 																					<Form.Select
 																						name={`${o}.buttonsMask`}
 																						className="form-select-sm sm-1"
-																						value={
-																							values[o] &&
-																							values[o]?.buttonsMask &
-																								mask.value
-																						}
+																						value={maskValue}
 																						error={
 																							errors[o] ||
 																							errors[o]?.buttonsMask
@@ -3335,11 +3348,17 @@ export default function SettingsPage() {
 																							errors[o]?.buttonsMask
 																						}
 																						onChange={(e) => {
+																							const order = orderHotkeyButtons(
+																								o,
+																								values[o]?.buttonsMask,
+																							);
+																							order[position] = Number(e.target.value);
+																							hotkeyButtonOrder.current[o] = order;
 																							setFieldValue(
 																								`${o}.buttonsMask`,
 																								(values[o] &&
 																									values[o]?.buttonsMask ^
-																										mask.value) |
+																										maskValue) |
 																									e.target.value,
 																							);
 																						}}
@@ -3362,9 +3381,7 @@ export default function SettingsPage() {
 																					</Form.Select>
 																				</Col>
 																				<Col sm="auto">+</Col>
-																			</>
-																		) : (
-																			<></>
+																			</Fragment>
 																		),
 																	)}
 																	<Col sm="auto">
@@ -3373,6 +3390,10 @@ export default function SettingsPage() {
 																			className="form-select-sm sm-1"
 																			value={0}
 																			onChange={(e) => {
+																				hotkeyButtonOrder.current[o] = [
+																					...orderHotkeyButtons(o, values[o]?.buttonsMask),
+																					Number(e.target.value),
+																				];
 																				setFieldValue(
 																					`${o}.buttonsMask`,
 																					(values[o] &&
