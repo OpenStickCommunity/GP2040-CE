@@ -125,6 +125,10 @@ static void replyFlashRead(const uint8_t *req) {
         overlayFlash(address, data, length, 0x13080, switch2pro_flash_13080, sizeof(switch2pro_flash_13080));
         overlayFlash(address, data, length, 0x130C0, switch2pro_flash_130c0, sizeof(switch2pro_flash_130c0));
         overlayFlash(address, data, length, 0x13100, switch2pro_flash_13100, sizeof(switch2pro_flash_13100));
+        if (firmwareType == SWITCH2_FW_TYPE_GAMECUBE) {
+            static const uint8_t switch2gamecube_flash_13140[] = { 0x00, 0x00 };
+            overlayFlash(address, data, length, 0x13140, switch2gamecube_flash_13140, sizeof(switch2gamecube_flash_13140));
+        }
     }
     setReply(CMD_FLASH_MEMORY, req[3], payload, 8 + length);
 }
