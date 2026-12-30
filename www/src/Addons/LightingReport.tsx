@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -8,15 +12,16 @@ import FormSelect from '../Components/FormSelect';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const lightingReportScheme = {
-	LightingReportAddonEnabled: yup
-		.number()
-		.required()
-		.label('Lighting Report Add-On Enabled'),
-	lightingReportXInputMode: yup
-		.number()
-		.label('Lighting Report XInput Mode')
-		.validateRangeWhenValue('LightingReportAddonEnabled', 0, 2),
-};
+	LightingReportAddonEnabled: formNumber('Lighting Report Add-On Enabled', {
+		required: true,
+	}),
+	lightingReportXInputMode: rangeWhen(
+		'LightingReportAddonEnabled',
+		'Lighting Report XInput Mode',
+		0,
+		2,
+	),
+} satisfies AddonFields;
 
 export const lightingReportState = {
 	LightingReportAddonEnabled: 0,

@@ -1,7 +1,8 @@
 import { Col, Form, FormCheck, Row } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import * as yup from 'yup';
+import * as z from 'zod/mini';
 
+import { formNumber } from '../Services/FormSchema';
 import FormSelect from './FormSelect';
 
 const SOCD_AXIS_MODES = [
@@ -70,12 +71,16 @@ export const getEnabledAdvancedSOCDSlots = (values: Record<string, any>) =>
 export const advancedSOCDScheme = ADVANCED_SOCD_SLOTS.reduce(
 	(scheme, { label, enabledKey, upDownKey, leftRightKey, nameKey }) => ({
 		...scheme,
-		[enabledKey]: yup.number().label(`${label} Enabled`),
-		[nameKey]: yup.string().max(6).label(`${label} Name`),
-		[upDownKey]: yup.number().min(0).max(4).label(`${label} Up + Down`),
-		[leftRightKey]: yup.number().min(0).max(3).label(`${label} Left + Right`),
+		[enabledKey]: formNumber(`${label} Enabled`),
+		[nameKey]: z.optional(
+			z
+				.string()
+				.check(z.maxLength(6, `${label} Name must be at most 6 characters`)),
+		),
+		[upDownKey]: formNumber(`${label} Up + Down`, { min: 0, max: 4 }),
+		[leftRightKey]: formNumber(`${label} Left + Right`, { min: 0, max: 3 }),
 	}),
-	{ advancedSOCDEnabled: yup.number().label('Advanced SOCD Enabled') },
+	{ advancedSOCDEnabled: formNumber('Advanced SOCD Enabled') },
 );
 
 const AdvancedSOCD = ({ values, errors, handleChange, setFieldValue }) => {

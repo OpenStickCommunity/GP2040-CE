@@ -325,6 +325,7 @@ export default function BootModeMappingPage() {
 		clearErrors,
 		setEnabled,
 		setDirty,
+		validatePins,
 		validateRequired,
 	} = useBootModeStoreActions();
 
@@ -346,7 +347,13 @@ export default function BootModeMappingPage() {
 	);
 
 	const handleSubmit = () => {
-		if (!validateRequired(t('BootModeMapping:required-validation-err'))) return;
+		// The rows are hidden and not used when it is off
+		if (
+			enabled &&
+			(!validateRequired(t('BootModeMapping:required-validation-err')) ||
+				!validatePins(t('BootModeMapping:unique-validation-err')))
+		)
+			return;
 		saveBootModeOptions(t('BootModeMapping:generic-save-err'));
 	};
 
@@ -372,6 +379,7 @@ export default function BootModeMappingPage() {
 						checked={enabled}
 						onChange={(e) => {
 							setEnabled(e.target.checked);
+							clearErrors();
 							setDirty();
 						}}
 					/>

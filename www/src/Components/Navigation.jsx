@@ -124,12 +124,17 @@ const Navigation = () => {
 						</NavDropdown.Item>
 					</NavDropdown>
 					<NavDropdown title={t('Navigation:links-label')}>
-						<NavDropdown.Item href="https://gp2040-ce.info/" target="_blank">
+						<NavDropdown.Item
+							href="https://gp2040-ce.info/"
+							target="_blank"
+							rel="noreferrer"
+						>
 							{t('Navigation:docs-label')}
 						</NavDropdown.Item>
 						<NavDropdown.Item
 							href="https://github.com/OpenStickCommunity/GP2040-CE"
 							target="_blank"
+							rel="noreferrer"
 						>
 							{t('Navigation:github-label')}
 						</NavDropdown.Item>

@@ -3,7 +3,13 @@ import { useContext, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { FormCheck, Row, FormLabel } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	pinWhen,
+	rangeWhen,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormControl from '../Components/FormControl';
@@ -21,25 +27,26 @@ const ANALOG_MAX_VALUES = [
 ];
 
 export const analog1256Scheme = {
-	Analog1256Enabled: yup.number().label('Analog1256 Input Enabled'),
-	analog1256Block: yup
-		.number()
-		.label('Analog1256 Block')
-		.validateSelectionWhenValue('Analog1256Enabled', SPI_BLOCKS),
-	analog1256CsPin: yup.number().label('Analog1256 CS Pin'),
-	analog1256DrdyPin: yup
-		.number()
-		.label('Analog1256 DRDY Pin')
-		.validatePinWhenValue('Analog1256Enabled'),
-	analog1256AnalogMax: yup
-		.number()
-		.label('Analog1256 Analog Max')
-		.validateSelectionWhenValue('Analog1256Enabled', ANALOG_MAX_VALUES),
-	analog1256EnableTriggers: yup
-		.number()
-		.label('Analog1256 Enable Triggers')
-		.validateRangeWhenValue('Analog1256Enabled', 0, 1),
-};
+	Analog1256Enabled: formNumber('Analog1256 Input Enabled'),
+	analog1256Block: selectionWhen(
+		'Analog1256Enabled',
+		'Analog1256 Block',
+		SPI_BLOCKS,
+	),
+	analog1256CsPin: formNumber('Analog1256 CS Pin'),
+	analog1256DrdyPin: pinWhen('Analog1256Enabled', 'Analog1256 DRDY Pin'),
+	analog1256AnalogMax: selectionWhen(
+		'Analog1256Enabled',
+		'Analog1256 Analog Max',
+		ANALOG_MAX_VALUES,
+	),
+	analog1256EnableTriggers: rangeWhen(
+		'Analog1256Enabled',
+		'Analog1256 Enable Triggers',
+		0,
+		1,
+	),
+} satisfies AddonFields;
 
 export const analog1256State = {
 	Analog1256Enabled: 0,
@@ -110,6 +117,7 @@ const Analog1256 = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/i2c-analog-ads1256-spi"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:analog1256-header-text')}

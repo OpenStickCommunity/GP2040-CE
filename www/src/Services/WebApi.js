@@ -1,12 +1,6 @@
-import { set } from 'lodash';
-import Http from './Http';
-import { hexToInt, rgbIntToHex } from './Utilities';
+import { omitBy } from 'lodash';
+import Api from './Api';
 import { BUTTON_MASKS_OPTIONS } from '../Data/Buttons';
-
-export const baseUrl =
-	process.env.NODE_ENV === 'production'
-		? ''
-		: import.meta.env.VITE_DEV_BASE_URL;
 
 export const baseBoardDefinitions = {
 	pico: {
@@ -210,14 +204,14 @@ export const baseWiiControls = {
 };
 
 async function resetSettings() {
-	return Http.get(`${baseUrl}/api/resetSettings`)
+	return Api.get('resetSettings')
 		.then((response) => response.data)
 		.catch(console.error);
 }
 
 async function getDisplayOptions() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getDisplayOptions`);
+		const response = await Api.get('getDisplayOptions');
 
 		response.data.splashDuration = response.data.splashDuration / 1000; // milliseconds to seconds
 		response.data.splashTextDuration = response.data.splashTextDuration / 1000; // milliseconds to seconds
@@ -247,20 +241,13 @@ async function setDisplayOptions(options, isPreview) {
 	newOptions.splashChoice = parseInt(options.splashChoice);
 
 	delete newOptions.splashImage;
-	const url = !isPreview
-		? `${baseUrl}/api/setDisplayOptions`
-		: `${baseUrl}/api/setPreviewDisplayOptions`;
-	return Http.post(url, newOptions)
-		.then((response) => response.data?.success !== false)
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	const url = !isPreview ? 'setDisplayOptions' : 'setPreviewDisplayOptions';
+	return Api.save(url, newOptions);
 }
 
 async function getSplashImage() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getSplashImage`);
+		const response = await Api.get('getSplashImage');
 		return response.data;
 	} catch (error) {
 		console.error(error);
@@ -268,22 +255,18 @@ async function getSplashImage() {
 }
 
 async function setSplashImage({ splashImage }) {
-	return Http.post(`${baseUrl}/api/setSplashImage`, {
+	return Api.save('setSplashImage', {
 		splashImage: btoa(
 			String.fromCharCode.apply(null, new Uint8Array(splashImage)),
 		),
-	})
-		.then((response) => {
-			return response.data;
-		})
-		.catch(console.error);
+	});
 }
 
 async function getGamepadOptions(setLoading) {
 	setLoading(true);
 
 	try {
-		const response = await Http.get(`${baseUrl}/api/getGamepadOptions`);
+		const response = await Api.get('getGamepadOptions');
 		setLoading(false);
 		return response.data;
 	} catch (error) {
@@ -293,19 +276,12 @@ async function getGamepadOptions(setLoading) {
 }
 
 async function setGamepadOptions(options) {
-	return Http.post(`${baseUrl}/api/setGamepadOptions`, sanitizeRequest(options))
-		.then((response) => {
-			return true;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setGamepadOptions', sanitizeRequest(options));
 }
 
 async function getLedOptions() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getLedOptions`);
+		const response = await Api.get('getLedOptions');
 
 		return response.data;
 	} catch (error) {
@@ -314,19 +290,14 @@ async function getLedOptions() {
 }
 
 async function setLedOptions(options) {
-	return Http.post(`${baseUrl}/api/setLedOptions`, sanitizeRequest(options))
-		.then((response) => {
-			return true;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	// The firmware refuses an empty field, but keeps the value of a missing one
+	const newOptions = omitBy(sanitizeRequest(options), (value) => value === '');
+	return Api.save('setLedOptions', newOptions);
 }
 
 async function getButtonLayouts() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getButtonLayouts`);
+		const response = await Api.get('getButtonLayouts');
 
 		return response.data;
 	} catch (error) {
@@ -336,7 +307,7 @@ async function getButtonLayouts() {
 
 async function getButtonLayoutDefs() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getButtonLayoutDefs`);
+		const response = await Api.get('getButtonLayoutDefs');
 
 		return response.data;
 	} catch (error) {
@@ -346,7 +317,7 @@ async function getButtonLayoutDefs() {
 
 async function getAnimationOptions() {
 	try {
-		const { data } = await Http.get(`${baseUrl}/api/getAnimationProtoOptions`);
+		const { data } = await Api.get('getAnimationProtoOptions');
 		return data;
 	} catch (error) {
 		console.log(error);
@@ -354,12 +325,12 @@ async function getAnimationOptions() {
 }
 
 async function setAnimationOptions(options) {
-	return Http.post(`${baseUrl}/api/setAnimationProtoOptions`, options);
+	return Api.post('setAnimationProtoOptions', options);
 }
 
 async function getPinMappings() {
 	try {
-		const { data } = await Http.get(`${baseUrl}/api/getPinMappings`);
+		const { data } = await Api.get('getPinMappings');
 		return data;
 	} catch (error) {
 		console.log(error);
@@ -367,12 +338,12 @@ async function getPinMappings() {
 }
 
 async function setPinMappings(mappings) {
-	return Http.post(`${baseUrl}/api/setPinMappings`, mappings);
+	return Api.post('setPinMappings', mappings);
 }
 
 async function getProfileOptions() {
 	try {
-		const { data } = await Http.get(`${baseUrl}/api/getProfileOptions`);
+		const { data } = await Api.get('getProfileOptions');
 		return data?.alternativePinMappings;
 	} catch (error) {
 		console.log(error);
@@ -380,17 +351,17 @@ async function getProfileOptions() {
 }
 
 async function setProfileOptions(mappings) {
-	return Http.post(`${baseUrl}/api/setProfileOptions`, {
+	return Api.post('setProfileOptions', {
 		alternativePinMappings: mappings,
 	});
 }
 
 async function getBootModeOptions() {
-	return Http.get(`${baseUrl}/api/getBootModeOptions`);
+	return Api.get('getBootModeOptions');
 }
 
 async function setBootModeOptions(options) {
-	return Http.post(`${baseUrl}/api/setBootModeOptions`, options);
+	return Api.post('setBootModeOptions', options);
 }
 
 // The keyboard interface's button mask uses the hotkey and macro button bits
@@ -431,7 +402,7 @@ async function getKeyMappings(setLoading) {
 	setLoading(true);
 
 	try {
-		const response = await Http.get(`${baseUrl}/api/getKeyMappings`);
+		const response = await Api.get('getKeyMappings');
 		setLoading(false);
 		return toButtonMappings(response.data);
 	} catch (error) {
@@ -441,20 +412,12 @@ async function getKeyMappings(setLoading) {
 }
 
 async function setKeyMappings(mappings) {
-	return Http.post(
-		`${baseUrl}/api/setKeyMappings`,
-		sanitizeRequest(toKeyCodes(mappings)),
-	)
-		.then(() => true)
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setKeyMappings', sanitizeRequest(toKeyCodes(mappings)));
 }
 
 async function getProfileKeyMappings() {
 	try {
-		const { data } = await Http.get(`${baseUrl}/api/getProfileKeyMappings`);
+		const { data } = await Api.get('getProfileKeyMappings');
 		return (data?.profiles ?? []).map(toButtonMappings);
 	} catch (error) {
 		console.error(error);
@@ -463,21 +426,16 @@ async function getProfileKeyMappings() {
 }
 
 async function setProfileKeyMappings(profiles) {
-	return Http.post(`${baseUrl}/api/setProfileKeyMappings`, {
+	return Api.save('setProfileKeyMappings', {
 		profiles: profiles.map(toKeyCodes),
-	})
-		.then(() => true)
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	});
 }
 
 async function getAddonsOptions(setLoading) {
 	setLoading(true);
 
 	try {
-		const response = await Http.get(`${baseUrl}/api/getAddonsOptions`);
+		const response = await Api.get('getAddonsOptions');
 		const data = response.data;
 		setLoading(false);
 
@@ -503,21 +461,14 @@ async function setAddonsOptions(options) {
 		options.keyboardHostMap = data;
 	}
 
-	return Http.post(`${baseUrl}/api/setAddonsOptions`, sanitizeRequest(options))
-		.then((response) => {
-			return true;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setAddonsOptions', sanitizeRequest(options));
 }
 
 async function getMacroAddonOptions(setLoading) {
 	setLoading(true);
 
 	try {
-		const response = await Http.get(`${baseUrl}/api/getMacroAddonOptions`);
+		const response = await Api.get('getMacroAddonOptions');
 		const data = response.data;
 		setLoading(false);
 
@@ -529,35 +480,18 @@ async function getMacroAddonOptions(setLoading) {
 }
 
 async function setMacroAddonOptions(options) {
-	return Http.post(
-		`${baseUrl}/api/setMacroAddonOptions`,
-		sanitizeRequest(options),
-	)
-		.then((response) => {
-			return true;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setMacroAddonOptions', sanitizeRequest(options));
 }
 
 async function setPS4Options(options) {
-	return Http.post(`${baseUrl}/api/setPS4Options`, options)
-		.then((response) => {
-			return true;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setPS4Options', options);
 }
 
 async function getWiiControls(setLoading) {
 	setLoading(true);
 
 	try {
-		const response = await Http.get(`${baseUrl}/api/getWiiControls`);
+		const response = await Api.get('getWiiControls');
 		setLoading(false);
 
 		let mappings = { ...baseWiiControls, ...response.data };
@@ -569,22 +503,13 @@ async function getWiiControls(setLoading) {
 }
 
 async function setWiiControls(mappings) {
-	console.dir(mappings);
-
-	return Http.post(`${baseUrl}/api/setWiiControls`, sanitizeRequest(mappings))
-		.then((response) => {
-			return true;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setWiiControls', sanitizeRequest(mappings));
 }
 
 async function getReactiveLEDs(setLoading) {
 	setLoading(true);
 	try {
-		const response = await Http.get(`${baseUrl}/api/getReactiveLEDs`);
+		const response = await Api.get('getReactiveLEDs');
 		return response.data;
 	} catch (error) {
 		console.error(error);
@@ -594,13 +519,13 @@ async function getReactiveLEDs(setLoading) {
 async function setReactiveLEDs(leds) {
 	console.dir(leds);
 
-	return Http.post(`${baseUrl}/api/setReactiveLEDs`, leds);
+	return Api.post('setReactiveLEDs', leds);
 }
 
 async function getPeripheralOptions(setLoading) {
 	setLoading(true);
 	try {
-		const response = await Http.get(`${baseUrl}/api/getPeripheralOptions`);
+		const response = await Api.get('getPeripheralOptions');
 		setLoading(false);
 
 		let mappings = { ...basePeripheralMapping, ...response.data };
@@ -614,24 +539,14 @@ async function getPeripheralOptions(setLoading) {
 async function setPeripheralOptions(mappings) {
 	console.dir(mappings);
 
-	return Http.post(
-		`${baseUrl}/api/setPeripheralOptions`,
-		sanitizeRequest(mappings),
-	)
-		.then((response) => {
-			return !response.data.error;
-		})
-		.catch((err) => {
-			console.error(err);
-			return false;
-		});
+	return Api.save('setPeripheralOptions', sanitizeRequest(mappings));
 }
 
 async function getUsedPins(setLoading) {
 	setLoading(true);
 
 	try {
-		const response = await Http.get(`${baseUrl}/api/getUsedPins`);
+		const response = await Api.get('getUsedPins');
 		setLoading(false);
 		return response.data;
 	} catch (error) {
@@ -642,19 +557,19 @@ async function getUsedPins(setLoading) {
 
 async function getExpansionPins() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getExpansionPins`);
+		const response = await Api.get('getExpansionPins');
 		return response.data;
 	} catch (error) {
 		console.error(error);
 	}
 }
 async function setLightsDataOptions(options) {
-	return Http.post(`${baseUrl}/api/setLightsDataOptions`, options);
+	return Api.post('setLightsDataOptions', options);
 }
 
 async function getLightsDataOptions() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getLightsDataOptions`);
+		const response = await Api.get('getLightsDataOptions');
 		return response.data;
 	} catch (error) {
 		console.error(error);
@@ -663,7 +578,7 @@ async function getLightsDataOptions() {
 
 async function getLightsDataPresets() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getLightsDataPresets`);
+		const response = await Api.get('getLightsDataPresets');
 		return response.data;
 	} catch (error) {
 		console.error(error);
@@ -671,9 +586,7 @@ async function getLightsDataPresets() {
 }
 async function getLightsPresets(profileIndex) {
 	try {
-		const response = await Http.get(
-			`${baseUrl}/api/getLightsPresets/${profileIndex}`,
-		);
+		const response = await Api.get(`getLightsPresets/${profileIndex}`);
 		return response.data;
 	} catch (error) {
 		console.error(error);
@@ -683,27 +596,27 @@ async function getLightsPresets(profileIndex) {
 async function setExpansionPins(mappings) {
 	console.dir(mappings);
 
-	return Http.post(`${baseUrl}/api/setExpansionPins`, mappings);
+	return Api.post('setExpansionPins', mappings);
 }
 
 // POST function to get the ADC reading for one Hall Effect channel
 async function getHETriggerVoltage(settings) {
-	return Http.post(`${baseUrl}/api/getHETriggerVoltage`, settings);
+	return Api.post('getHETriggerVoltage', settings).catch(console.error);
 }
 
 // GET the ADC reading for every scanned Hall Effect trigger (-1 when not scanned)
 async function getHETriggerVoltages() {
-	return Http.get(`${baseUrl}/api/getHETriggerVoltages`);
+	return Api.get('getHETriggerVoltages');
 }
 
 // POST function to set our channels, select, and ADC pin
 async function setHETriggerOptions(settings) {
-	return Http.post(`${baseUrl}/api/setHETriggerOptions`, settings);
+	return Api.post('setHETriggerOptions', settings);
 }
 
 async function getHETriggerCalibrations() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getHETriggerCalibrations`);
+		const response = await Api.get('getHETriggerCalibrations');
 		return response.data;
 	} catch (error) {
 		console.error(error);
@@ -714,12 +627,12 @@ async function getHETriggerCalibrations() {
 async function setHETriggerCalibrations(triggers) {
 	console.dir(triggers);
 
-	return Http.post(`${baseUrl}/api/setHETriggerCalibrations`, triggers);
+	return Api.post('setHETriggerCalibrations', triggers);
 }
 
 async function getHeldPins(abortSignal) {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getHeldPins`, {
+		const response = await Api.get('getHeldPins', {
 			signal: abortSignal,
 		});
 		return response.data;
@@ -731,7 +644,7 @@ async function getHeldPins(abortSignal) {
 
 async function abortGetHeldPins() {
 	try {
-		await Http.get(`${baseUrl}/api/abortGetHeldPins`);
+		await Api.get('abortGetHeldPins');
 	} catch (error) {
 		// Expected to fail
 	}
@@ -739,7 +652,7 @@ async function abortGetHeldPins() {
 
 async function getBoardDefinition() {
 	try {
-		const response = await Http.get(`${baseUrl}/api/getBoardDefinition`);
+		const response = await Api.get('getBoardDefinition');
 		return response.data.pico;
 	} catch (error) {
 		console.error(error);
@@ -747,7 +660,7 @@ async function getBoardDefinition() {
 }
 
 async function reboot(bootMode) {
-	return Http.post(`${baseUrl}/api/reboot`, { bootMode })
+	return Api.post('reboot', { bootMode })
 		.then((response) => response.data)
 		.catch(console.error);
 }
@@ -760,28 +673,28 @@ function sanitizeRequest(request) {
 
 async function setAnimationButtonTestMode(options) {
 	try {
-		await Http.post(`${baseUrl}/api/setAnimationButtonTestMode`, options);
+		await Api.post('setAnimationButtonTestMode', options);
 	} catch (error) {
 		console.error(error);
 	}
 }
 async function setAnimationButtonTestState(options) {
 	try {
-		await Http.post(`${baseUrl}/api/setAnimationButtonTestState`, options);
+		await Api.post('setAnimationButtonTestState', options);
 	} catch (error) {
 		console.error(error);
 	}
 }
 async function setAnimationButtonTestLights(options) {
 	try {
-		await Http.post(`${baseUrl}/api/setAnimationButtonTestLights`, options);
+		await Api.post('setAnimationButtonTestLights', options);
 	} catch (error) {
 		console.error(error);
 	}
 }
 async function clearAnimationButtonTestMode(options) {
 	try {
-		await Http.post(`${baseUrl}/api/clearAnimationButtonTestMode`, options);
+		await Api.post('clearAnimationButtonTestMode', options);
 	} catch (error) {
 		console.error(error);
 	}

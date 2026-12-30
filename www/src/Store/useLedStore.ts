@@ -59,7 +59,7 @@ export type AnimationOptions = {
 export type LedOptions = {
 	dataPin: number;
 	ledFormat: number;
-	turnOffWhenSuspended: number;
+	turnOffWhenSuspended: boolean;
 	brightnessMaximum: number;
 	pledType: number;
 	pledPin1: number;
@@ -90,7 +90,7 @@ const INITIAL_STATE: State = {
 	ledOptions: {
 		dataPin: -1,
 		ledFormat: 0,
-		turnOffWhenSuspended: 0,
+		turnOffWhenSuspended: false,
 		brightnessMaximum: 0,
 		pledType: -1,
 		pledPin1: -1,

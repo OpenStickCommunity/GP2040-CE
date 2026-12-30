@@ -53,6 +53,7 @@ const SNES = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/snes-input"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:snes-extension-header-text')}

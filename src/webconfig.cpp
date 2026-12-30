@@ -12,6 +12,7 @@
 #include "rebootmodes.h"
 #include "system.h"
 #include "config_utils.h"
+#include "webapi_json.h"
 #include "types.h"
 #include "version.h"
 
@@ -44,12 +45,11 @@
 #include "addons/he_trigger.h"
 #include "addons/turbo.h"
 #include "addons/reactiveleds.h"
+#include "addons/i2c_gpio_pcf8575.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
 #define LWIP_HTTPD_POST_MAX_PAYLOAD_LEN (1024 * 16)
-
-#define MAX_MAPPED_INPUT_MODES 8
 
 extern struct fsdata_file file__index_html[];
 
@@ -67,47 +67,8 @@ static uint16_t http_post_payload_len = 0;
 template <typename T, typename K>
 static void __attribute__((noinline)) readDoc(T& var, const DynamicJsonDocument& doc, const K& key)
 {
-    var = doc[key];
-}
-
-// Don't inline this function, we do not want to consume stack space in the calling function
-template <typename T, typename K0, typename K1>
-static void __attribute__((noinline)) readDoc(T& var, const DynamicJsonDocument& doc, const K0& key0, const K1& key1)
-{
-    var = doc[key0][key1];
-}
-
-// Don't inline this function, we do not want to consume stack space in the calling function
-template <typename T, typename K0, typename K1, typename K2>
-static void __attribute__((noinline)) readDoc(T& var, const DynamicJsonDocument& doc, const K0& key0, const K1& key1, const K2& key2)
-{
-    var = doc[key0][key1][key2];
-}
-
-// Don't inline this function, we do not want to consume stack space in the calling function
-static bool __attribute__((noinline)) hasValue(const DynamicJsonDocument& doc, const char* key0, const char* key1)
-{
-    return doc[key0][key1] != nullptr;
-}
-
-// Don't inline this function, we do not want to consume stack space in the calling function
-template <typename T>
-static void __attribute__((noinline)) docToValue(T& value, const DynamicJsonDocument& doc, const char* key)
-{
-    if (doc[key] != nullptr)
-    {
-        value = doc[key];
-    }
-}
-
-// Don't inline this function, we do not want to consume stack space in the calling function
-template <typename T>
-static void __attribute__((noinline)) docToValue(T& value, const DynamicJsonDocument& doc, const char* key0, const char* key1)
-{
-    if (doc[key0][key1] != nullptr)
-    {
-        value = doc[key0][key1];
-    }
+    // A missing field keeps its saved value
+    if (!doc[key].isNull()) var = doc[key];
 }
 
 // Don't inline this function, we do not want to consume stack space in the calling function
@@ -119,50 +80,6 @@ static void __attribute__((noinline)) docToValue(T& value, const DynamicJsonDocu
         value = doc[key0][key1][key2];
     }
 }
-
-static const struct {
-    const char* enabled;
-    const char* upDown;
-    const char* leftRight;
-    const char* name;
-} ADVANCED_SOCD_KEYS[ADVANCED_SOCD_SLOT_COUNT] = {
-    { "advancedSOCD1Enabled", "advancedSOCD1UpDown", "advancedSOCD1LeftRight", "advancedSOCD1Name" },
-    { "advancedSOCD2Enabled", "advancedSOCD2UpDown", "advancedSOCD2LeftRight", "advancedSOCD2Name" },
-    { "advancedSOCD3Enabled", "advancedSOCD3UpDown", "advancedSOCD3LeftRight", "advancedSOCD3Name" },
-    { "advancedSOCD4Enabled", "advancedSOCD4UpDown", "advancedSOCD4LeftRight", "advancedSOCD4Name" },
-};
-
-static const struct {
-    const char* pin;
-    const char* buttonMask;
-} TURBO_TOGGLE_KEYS[TURBO_TOGGLE_SLOT_COUNT] = {
-    { "turboToggle1Pin", "turboToggle1ButtonMask" },
-    { "turboToggle2Pin", "turboToggle2ButtonMask" },
-    { "turboToggle3Pin", "turboToggle3ButtonMask" },
-    { "turboToggle4Pin", "turboToggle4ButtonMask" },
-    { "turboToggle5Pin", "turboToggle5ButtonMask" },
-    { "turboToggle6Pin", "turboToggle6ButtonMask" },
-    { "turboToggle7Pin", "turboToggle7ButtonMask" },
-    { "turboToggle8Pin", "turboToggle8ButtonMask" },
-};
-
-// ArduinoJson stores const char* keys by pointer, so these must be literals, not a stack buffer.
-static const struct {
-    const char* enabled;
-    const char* stick;
-    const char* x;
-    const char* y;
-} ABSOLUTE_ANALOG_KEYS[ABSOLUTE_ANALOG_COUNT] = {
-    { "absoluteAnalog1Enabled", "absoluteAnalog1Stick", "absoluteAnalog1X", "absoluteAnalog1Y" },
-    { "absoluteAnalog2Enabled", "absoluteAnalog2Stick", "absoluteAnalog2X", "absoluteAnalog2Y" },
-    { "absoluteAnalog3Enabled", "absoluteAnalog3Stick", "absoluteAnalog3X", "absoluteAnalog3Y" },
-    { "absoluteAnalog4Enabled", "absoluteAnalog4Stick", "absoluteAnalog4X", "absoluteAnalog4Y" },
-    { "absoluteAnalog5Enabled", "absoluteAnalog5Stick", "absoluteAnalog5X", "absoluteAnalog5Y" },
-    { "absoluteAnalog6Enabled", "absoluteAnalog6Stick", "absoluteAnalog6X", "absoluteAnalog6Y" },
-    { "absoluteAnalog7Enabled", "absoluteAnalog7Stick", "absoluteAnalog7X", "absoluteAnalog7Y" },
-    { "absoluteAnalog8Enabled", "absoluteAnalog8Stick", "absoluteAnalog8X", "absoluteAnalog8Y" },
-    { "absoluteAnalog9Enabled", "absoluteAnalog9Stick", "absoluteAnalog9X", "absoluteAnalog9Y" },
-};
 
 // Don't inline this function, we do not want to consume stack space in the calling function
 static void __attribute__((noinline)) cleanAddonGpioMappings(Pin_t& addonPin, Pin_t oldAddonPin)
@@ -209,27 +126,36 @@ static void __attribute__((noinline)) markAddonGpioMappings()
     }
 }
 
-// Don't inline this function, we do not want to consume stack space in the calling function
-static void __attribute__((noinline)) docToPin(Pin_t& pin, const DynamicJsonDocument& doc, const char* key)
+static void setAddonPin(Pin_t& pin, Pin_t newPin)
 {
-    Pin_t oldPin = pin;
-    if (doc.containsKey(key))
-    {
-        pin = doc[key];
-        cleanAddonGpioMappings(pin, oldPin);
-    }
+    const Pin_t oldPin = pin;
+    pin = newPin;
+    cleanAddonGpioMappings(pin, oldPin);
 }
 
-// Don't inline this function, we do not want to consume stack space in the calling function
-static void __attribute__((noinline)) docToPin(Pin_t& pin, const DynamicJsonDocument& doc, const char* key0, const char* key1)
+// Don't inline this function, it is called for many fields
+static void __attribute__((noinline)) copyString(char* target, size_t size, const char* value)
 {
-    Pin_t oldPin = pin;
-    if (doc.containsKey(key0) && doc[key0].containsKey(key1))
-    {
-        pin = doc[key0][key1];
-        cleanAddonGpioMappings(pin, oldPin);
-    }
+    snprintf(target, size, "%s", value);
 }
+
+template <size_t N>
+static void copyString(char (&target)[N], const char* value) { copyString(target, N, value); }
+
+// The displays and the web config can only show these
+static void __attribute__((noinline)) copyPrintable(char* target, size_t size, const char* value)
+{
+    size_t length = 0;
+    for (; *value != '\0' && length < size - 1; value++) {
+        if (*value >= ' ' && *value <= '~') {
+            target[length++] = *value;
+        }
+    }
+    target[length] = '\0';
+}
+
+template <size_t N>
+static void copyPrintable(char (&target)[N], const char* value) { copyPrintable(target, N, value); }
 
 // Don't inline this function, we do not want to consume stack space in the calling function
 static void __attribute__((noinline)) docToPin(Pin_t& pin, const DynamicJsonDocument& doc, const char* key0, const char* key1, const char* key2)
@@ -271,20 +197,6 @@ static void __attribute__((noinline)) writeDoc(DynamicJsonDocument& doc, const K
     doc[key0][key1][key2] = var;
 }
 
-// Don't inline this function, we do not want to consume stack space in the calling function
-template <typename T, typename K0, typename K1, typename K2, typename K3>
-static void __attribute__((noinline)) writeDoc(DynamicJsonDocument& doc, const K0& key0, const K1& key1, const K2& key2, const K3& key3, const T& var)
-{
-    doc[key0][key1][key2][key3] = var;
-}
-
-// Don't inline this function, we do not want to consume stack space in the calling function
-template <typename T, typename K0, typename K1, typename K2, typename K3, typename K4>
-static void __attribute__((noinline)) writeDoc(DynamicJsonDocument& doc, const K0& key0, const K1& key1, const K2& key2, const K3& key3, const K4& key4, const T& var)
-{
-    doc[key0][key1][key2][key3][key4] = var;
-}
-
 static int32_t cleanPin(int32_t pin) { return isValidPin(pin) ? pin : -1; }
 
 enum class HttpStatusCode
@@ -306,11 +218,28 @@ struct DataAndStatusCode
     HttpStatusCode statusCode;
 };
 
-// **** WEB SERVER Overrides and Special Functionality ****
-int set_file_data(fs_file* file, const DataAndStatusCode& dataAndStatusCode)
+static DataAndStatusCode invalidRequest()
 {
-    std::string* returnData = new std::string();
+    return DataAndStatusCode("{ \"error\": \"invalid JSON document\" }", HttpStatusCode::_400);
+}
 
+static std::string errorResponse(const char* error)
+{
+    webapi_Failure response = webapi_Failure_init_zero;
+    response.has_error = true; copyString(response.error, error);
+    return WebApi::toJSON(response);
+}
+
+static std::string successResponse()
+{
+    webapi_Success response = webapi_Success_init_zero;
+    response.has_success = true; response.success = true;
+    return WebApi::toJSON(response);
+}
+
+// **** WEB SERVER Overrides and Special Functionality ****
+int set_file_data(fs_file* file, DataAndStatusCode&& dataAndStatusCode)
+{
     const char* statusCodeStr = "";
     switch (dataAndStatusCode.statusCode)
     {
@@ -320,20 +249,33 @@ int set_file_data(fs_file* file, const DataAndStatusCode& dataAndStatusCode)
         case HttpStatusCode::_500: statusCodeStr = "500 Internal Server Error"; break;
     }
 
-    returnData->clear();
-    returnData->append("HTTP/1.0 ");
-    returnData->append(statusCodeStr);
-    returnData->append("\r\n");
-    returnData->append(
+    std::string header = "HTTP/1.0 ";
+    header.append(statusCodeStr);
+    header.append("\r\n");
+    header.append(
         "Server: GP2040-CE " GP2040VERSION "\r\n"
         "Content-Type: application/json\r\n"
         "Access-Control-Allow-Origin: *\r\n"
         "Content-Length: "
     );
 
-    returnData->append(std::to_string(dataAndStatusCode.data.length()));
-    returnData->append("\r\n\r\n");
-    returnData->append(dataAndStatusCode.data);
+    header.append(std::to_string(dataAndStatusCode.data.length()));
+    header.append("\r\n\r\n");
+
+    std::string& data = dataAndStatusCode.data;
+    std::string* returnData = new std::string();
+    if (data.capacity() - data.size() >= header.size())
+    {
+        // No second copy, there may be no memory for it
+        *returnData = std::move(data);
+        returnData->insert(0, header);
+    }
+    else
+    {
+        returnData->reserve(header.size() + data.size());
+        returnData->append(header);
+        returnData->append(data);
+    }
 
     file->data = returnData->c_str();
     file->len = returnData->size();
@@ -359,10 +301,14 @@ DynamicJsonDocument get_post_data()
     return doc;
 }
 
-void save_hotkey(HotkeyEntry* hotkey, const DynamicJsonDocument& doc, const string hotkey_key)
+static void save_hotkey(HotkeyEntry& hotkey, const webapi_Hotkey& request)
 {
-    readDoc(hotkey->auxMask, doc, hotkey_key, "auxMask");
-    uint32_t buttonsMask = doc[hotkey_key]["buttonsMask"];
+    if (request.has_auxMask) hotkey.auxMask = request.auxMask;
+    if (request.has_action) hotkey.action = request.action;
+    if (!request.has_buttonsMask)
+        return;
+
+    uint32_t buttonsMask = request.buttonsMask;
     uint32_t dpadMask = 0;
     if (buttonsMask & GAMEPAD_MASK_DU) {
         dpadMask |= GAMEPAD_MASK_UP;
@@ -377,29 +323,28 @@ void save_hotkey(HotkeyEntry* hotkey, const DynamicJsonDocument& doc, const stri
         dpadMask |= GAMEPAD_MASK_RIGHT;
     }
     buttonsMask &= ~(GAMEPAD_MASK_DU | GAMEPAD_MASK_DD | GAMEPAD_MASK_DL | GAMEPAD_MASK_DR);
-    hotkey->dpadMask = dpadMask;
-    hotkey->buttonsMask = buttonsMask;
-    readDoc(hotkey->action, doc, hotkey_key, "action");
+    hotkey.dpadMask = dpadMask;
+    hotkey.buttonsMask = buttonsMask;
 }
 
-void load_hotkey(const HotkeyEntry* hotkey, DynamicJsonDocument& doc, const string hotkey_key)
+static void load_hotkey(webapi_Hotkey& response, const HotkeyEntry& hotkey)
 {
-    writeDoc(doc, hotkey_key, "auxMask", hotkey->auxMask);
-    uint32_t buttonsMask = hotkey->buttonsMask;
-    if (hotkey->dpadMask & GAMEPAD_MASK_UP) {
+    uint32_t buttonsMask = hotkey.buttonsMask;
+    if (hotkey.dpadMask & GAMEPAD_MASK_UP) {
         buttonsMask |= GAMEPAD_MASK_DU;
     }
-    if (hotkey->dpadMask & GAMEPAD_MASK_DOWN) {
+    if (hotkey.dpadMask & GAMEPAD_MASK_DOWN) {
         buttonsMask |= GAMEPAD_MASK_DD;
     }
-    if (hotkey->dpadMask & GAMEPAD_MASK_LEFT) {
+    if (hotkey.dpadMask & GAMEPAD_MASK_LEFT) {
         buttonsMask |= GAMEPAD_MASK_DL;
     }
-    if (hotkey->dpadMask & GAMEPAD_MASK_RIGHT) {
+    if (hotkey.dpadMask & GAMEPAD_MASK_RIGHT) {
         buttonsMask |= GAMEPAD_MASK_DR;
     }
-    writeDoc(doc, hotkey_key, "buttonsMask", buttonsMask);
-    writeDoc(doc, hotkey_key, "action", hotkey->action);
+    response.has_auxMask = true; response.auxMask = hotkey.auxMask;
+    response.has_buttonsMask = true; response.buttonsMask = buttonsMask;
+    response.has_action = true; response.action = hotkey.action;
 }
 
 // LWIP callback on HTTP POST to validate the URI
@@ -470,21 +415,6 @@ void httpd_post_finished(void *connection, char *response_uri, uint16_t response
     }
 }
 
-void addUsedPinsArray(DynamicJsonDocument& doc)
-{
-    auto usedPins = doc.createNestedArray("usedPins");
-
-    GpioMappingInfo* gpioMappings = Storage::getInstance().getGpioMappings().pins;
-    for (unsigned int pin = 0; pin < NUM_BANK0_GPIOS; pin++) {
-        // NOTE: addons in webconfig break by seeing their own pins here; if/when they
-        // are refactored to ignore their own pins from this list, we can include them
-        if (gpioMappings[pin].action != GpioAction::NONE &&
-                gpioMappings[pin].action != GpioAction::ASSIGNED_TO_ADDON) {
-            usedPins.add(pin);
-        }
-    }
-}
-
 std::string serialize_json(DynamicJsonDocument &doc)
 {
     std::string data;
@@ -495,175 +425,157 @@ std::string serialize_json(DynamicJsonDocument &doc)
 
 std::string getUsedPins()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(100);
-    DynamicJsonDocument doc(capacity);
-    addUsedPinsArray(doc);
-    return serialize_json(doc);
-}
+    webapi_UsedPins response = webapi_UsedPins_init_zero;
 
-template <size_t N>
-static void __attribute__((noinline)) readSplashTextLine(char (&line)[N], const DynamicJsonDocument& doc, const char* key)
-{
-    const char* value = doc[key] | "";
-    size_t length = 0;
-    for (; *value != '\0' && length < N - 1; value++) {
-        if (*value >= ' ' && *value <= '~') {
-            line[length++] = *value;
+    GpioMappingInfo* gpioMappings = Storage::getInstance().getGpioMappings().pins;
+    for (unsigned int pin = 0; pin < NUM_BANK0_GPIOS; pin++) {
+        // NOTE: addons in webconfig break by seeing their own pins here; if/when they
+        // are refactored to ignore their own pins from this list, we can include them
+        if (gpioMappings[pin].action != GpioAction::NONE &&
+                gpioMappings[pin].action != GpioAction::ASSIGNED_TO_ADDON) {
+            response.usedPins[response.usedPins_count++] = pin;
         }
     }
-    line[length] = '\0';
+    return WebApi::toJSON(response);
 }
 
-static bool __attribute__((noinline)) decodeCustomLayout(const DynamicJsonDocument& doc, const char* key, size_t maxSize, std::string& decoded)
+static bool decodeCustomLayout(const char* base64, size_t maxSize, std::string& decoded)
 {
-    if (!doc.containsKey(key))
-        return true;
-    if (!doc[key].is<const char*>())
-        return false;
-    std::string base64String = doc[key];
-    if (!Base64::Decode(base64String, decoded))
-        return false;
-    return decoded.length() <= maxSize && (decoded.length() % CUSTOM_LAYOUT_ELEMENT_BYTES) == 0;
+    return Base64::Decode(base64, decoded) &&
+        decoded.length() <= maxSize && (decoded.length() % CUSTOM_LAYOUT_ELEMENT_BYTES) == 0;
 }
 
-static void __attribute__((noinline)) applyCustomLayout(bool& hasLayout, pb_byte_t* bytes, pb_size_t& size, const DynamicJsonDocument& doc, const char* key, const std::string& decoded)
-{
-    if (!doc.containsKey(key))
-        return;
-    memcpy(bytes, decoded.data(), decoded.length());
-    size = decoded.length();
-    hasLayout = true;
-}
-
-static void __attribute__((noinline)) writeCustomLayout(const pb_byte_t* bytes, pb_size_t size, DynamicJsonDocument& doc, const char* key)
-{
-    doc[key] = Base64::Encode(reinterpret_cast<const char*>(bytes), size);
-}
-
-std::string setDisplayOptions(DisplayOptions& displayOptions)
+static DataAndStatusCode setDisplayOptions(DisplayOptions& displayOptions)
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_DisplayOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
     std::string customLayoutA;
     std::string customLayoutB;
-    if (!decodeCustomLayout(doc, "customLayoutA", sizeof(displayOptions.customLayoutA.bytes), customLayoutA) ||
-        !decodeCustomLayout(doc, "customLayoutB", sizeof(displayOptions.customLayoutB.bytes), customLayoutB))
-        return "{\"success\":false,\"error\":\"Invalid custom layout\"}";
-    readDoc(displayOptions.enabled, doc, "enabled");
-    readDoc(displayOptions.flip, doc, "flipDisplay");
-    readDoc(displayOptions.invert, doc, "invertDisplay");
-    readDoc(displayOptions.buttonLayout, doc, "buttonLayout");
-    readDoc(displayOptions.buttonLayoutRight, doc, "buttonLayoutRight");
-    readDoc(displayOptions.splashMode, doc, "splashMode");
-    readDoc(displayOptions.splashChoice, doc, "splashChoice");
-    readDoc(displayOptions.splashDuration, doc, "splashDuration");
-    readDoc(displayOptions.displaySaverTimeout, doc, "displaySaverTimeout");
-    readDoc(displayOptions.displaySaverMode, doc, "displaySaverMode");
-    readDoc(displayOptions.buttonLayoutOrientation, doc, "buttonLayoutOrientation");
-    readDoc(displayOptions.turnOffWhenSuspended, doc, "turnOffWhenSuspended");
-    readDoc(displayOptions.inputMode, doc, "inputMode");
-    readDoc(displayOptions.turboMode, doc, "turboMode");
-    readDoc(displayOptions.dpadMode, doc, "dpadMode");
-    readDoc(displayOptions.socdMode, doc, "socdMode");
-    readDoc(displayOptions.macroMode, doc, "macroMode");
-    readDoc(displayOptions.profileMode, doc, "profileMode");
-    readDoc(displayOptions.inputHistoryEnabled, doc, "inputHistoryEnabled");
-    readDoc(displayOptions.inputHistoryLength, doc, "inputHistoryLength");
-    readDoc(displayOptions.inputHistoryCol, doc, "inputHistoryCol");
-    readDoc(displayOptions.inputHistoryRow, doc, "inputHistoryRow");
-    readDoc(displayOptions.contrast, doc, "displayContrast");
-    readDoc(displayOptions.splashTextEnabled, doc, "splashTextEnabled");
-    readDoc(displayOptions.splashTextDuration, doc, "splashTextDuration");
-    readDoc(displayOptions.splashTextFirst, doc, "splashTextFirst");
-    readDoc(displayOptions.splashTextLineCount, doc, "splashTextLineCount");
-    readSplashTextLine(displayOptions.splashTextLine1, doc, "splashTextLine1");
-    readSplashTextLine(displayOptions.splashTextLine2, doc, "splashTextLine2");
-    readSplashTextLine(displayOptions.splashTextLine3, doc, "splashTextLine3");
+    if (!decodeCustomLayout(request->customLayoutA, sizeof(displayOptions.customLayoutA.bytes), customLayoutA) ||
+        !decodeCustomLayout(request->customLayoutB, sizeof(displayOptions.customLayoutB.bytes), customLayoutB))
+        return DataAndStatusCode(errorResponse("Invalid custom layout"), HttpStatusCode::_400);
 
-    applyCustomLayout(displayOptions.has_customLayoutA, displayOptions.customLayoutA.bytes, displayOptions.customLayoutA.size, doc, "customLayoutA", customLayoutA);
-    applyCustomLayout(displayOptions.has_customLayoutB, displayOptions.customLayoutB.bytes, displayOptions.customLayoutB.size, doc, "customLayoutB", customLayoutB);
+    if (request->has_flipDisplay) displayOptions.flip = request->flipDisplay;
+    if (request->has_invertDisplay) displayOptions.invert = request->invertDisplay;
+    if (request->has_displayContrast) displayOptions.contrast = request->displayContrast;
+    if (request->has_enabled) displayOptions.enabled = request->enabled;
+    if (request->has_buttonLayout) displayOptions.buttonLayout = request->buttonLayout;
+    if (request->has_buttonLayoutRight) displayOptions.buttonLayoutRight = request->buttonLayoutRight;
+    if (request->has_buttonLayoutOrientation) displayOptions.buttonLayoutOrientation = request->buttonLayoutOrientation;
+    if (request->has_splashMode) displayOptions.splashMode = request->splashMode;
+    if (request->has_splashChoice) displayOptions.splashChoice = request->splashChoice;
+    if (request->has_splashDuration) displayOptions.splashDuration = request->splashDuration;
+    if (request->has_splashTextEnabled) displayOptions.splashTextEnabled = request->splashTextEnabled;
+    if (request->has_splashTextDuration) displayOptions.splashTextDuration = request->splashTextDuration;
+    if (request->has_splashTextFirst) displayOptions.splashTextFirst = request->splashTextFirst;
+    if (request->has_splashTextLineCount) displayOptions.splashTextLineCount = request->splashTextLineCount;
+    if (request->has_displaySaverTimeout) displayOptions.displaySaverTimeout = request->displaySaverTimeout;
+    if (request->has_displaySaverMode) displayOptions.displaySaverMode = request->displaySaverMode;
+    if (request->has_turnOffWhenSuspended) displayOptions.turnOffWhenSuspended = request->turnOffWhenSuspended;
+    if (request->has_inputMode) displayOptions.inputMode = request->inputMode;
+    if (request->has_turboMode) displayOptions.turboMode = request->turboMode;
+    if (request->has_dpadMode) displayOptions.dpadMode = request->dpadMode;
+    if (request->has_socdMode) displayOptions.socdMode = request->socdMode;
+    if (request->has_macroMode) displayOptions.macroMode = request->macroMode;
+    if (request->has_profileMode) displayOptions.profileMode = request->profileMode;
+    if (request->has_inputHistoryEnabled) displayOptions.inputHistoryEnabled = request->inputHistoryEnabled;
+    if (request->has_inputHistoryLength) displayOptions.inputHistoryLength = request->inputHistoryLength;
+    if (request->has_inputHistoryCol) displayOptions.inputHistoryCol = request->inputHistoryCol;
+    if (request->has_inputHistoryRow) displayOptions.inputHistoryRow = request->inputHistoryRow;
+    if (request->has_splashTextLine1) copyPrintable(displayOptions.splashTextLine1, request->splashTextLine1);
+    if (request->has_splashTextLine2) copyPrintable(displayOptions.splashTextLine2, request->splashTextLine2);
+    if (request->has_splashTextLine3) copyPrintable(displayOptions.splashTextLine3, request->splashTextLine3);
+    if (request->has_customLayoutA) {
+        memcpy(displayOptions.customLayoutA.bytes, customLayoutA.data(), customLayoutA.length());
+        displayOptions.customLayoutA.size = customLayoutA.length();
+        displayOptions.has_customLayoutA = true;
+    }
+    if (request->has_customLayoutB) {
+        memcpy(displayOptions.customLayoutB.bytes, customLayoutB.data(), customLayoutB.length());
+        displayOptions.customLayoutB.size = customLayoutB.length();
+        displayOptions.has_customLayoutB = true;
+    }
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
-std::string setDisplayOptions()
+DataAndStatusCode setDisplayOptions()
 {
-    std::string response = setDisplayOptions(Storage::getInstance().getDisplayOptions());
-    if (response.rfind("{\"success\":false", 0) != 0)
+    DataAndStatusCode response = setDisplayOptions(Storage::getInstance().getDisplayOptions());
+    if (response.statusCode == HttpStatusCode::_200)
         EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
     return response;
 }
 
-std::string setPreviewDisplayOptions()
+DataAndStatusCode setPreviewDisplayOptions()
 {
-    std::string response = setDisplayOptions(Storage::getInstance().getDisplayOptions());
-    return response;
+    return setDisplayOptions(Storage::getInstance().getDisplayOptions());
 }
 
-std::string getDisplayOptions() // Manually set Document Attributes for the display
+std::string getDisplayOptions()
 {
     const DisplayOptions& displayOptions = Storage::getInstance().getDisplayOptions();
-    const size_t capacity = JSON_OBJECT_SIZE(100)
-        + JSON_STRING_SIZE(4 * ((sizeof(displayOptions.customLayoutA.bytes) + 2) / 3))
-        + JSON_STRING_SIZE(4 * ((sizeof(displayOptions.customLayoutB.bytes) + 2) / 3));
-    DynamicJsonDocument doc(capacity);
-    writeDoc(doc, "enabled", displayOptions.enabled ? 1 : 0);
-    writeDoc(doc, "flipDisplay", displayOptions.flip);
-    writeDoc(doc, "invertDisplay", displayOptions.invert ? 1 : 0);
-    writeDoc(doc, "buttonLayout", displayOptions.buttonLayout);
-    writeDoc(doc, "buttonLayoutRight", displayOptions.buttonLayoutRight);
-    writeDoc(doc, "splashMode", displayOptions.splashMode);
-    writeDoc(doc, "splashChoice", displayOptions.splashChoice);
-    writeDoc(doc, "splashDuration", displayOptions.splashDuration);
-    writeDoc(doc, "displaySaverTimeout", displayOptions.displaySaverTimeout);
-    writeDoc(doc, "displaySaverMode", displayOptions.displaySaverMode);
-    writeDoc(doc, "buttonLayoutOrientation", displayOptions.buttonLayoutOrientation);
-    writeDoc(doc, "turnOffWhenSuspended", displayOptions.turnOffWhenSuspended);
-    writeDoc(doc, "inputMode", displayOptions.inputMode);
-    writeDoc(doc, "turboMode", displayOptions.turboMode);
-    writeDoc(doc, "dpadMode", displayOptions.dpadMode);
-    writeDoc(doc, "socdMode", displayOptions.socdMode);
-    writeDoc(doc, "macroMode", displayOptions.macroMode);
-    writeDoc(doc, "profileMode", displayOptions.profileMode);
-    writeDoc(doc, "inputHistoryEnabled", displayOptions.inputHistoryEnabled);
-    writeDoc(doc, "inputHistoryLength", displayOptions.inputHistoryLength);
-    writeDoc(doc, "inputHistoryCol", displayOptions.inputHistoryCol);
-    writeDoc(doc, "inputHistoryRow", displayOptions.inputHistoryRow);
-    writeDoc(doc, "displayContrast", displayOptions.contrast);
-    writeDoc(doc, "splashTextEnabled", displayOptions.splashTextEnabled ? 1 : 0);
-    writeDoc(doc, "splashTextDuration", displayOptions.splashTextDuration);
-    writeDoc(doc, "splashTextFirst", displayOptions.splashTextFirst ? 1 : 0);
-    writeDoc(doc, "splashTextLineCount", displayOptions.splashTextLineCount);
-    writeDoc(doc, "splashTextLine1", displayOptions.splashTextLine1);
-    writeDoc(doc, "splashTextLine2", displayOptions.splashTextLine2);
-    writeDoc(doc, "splashTextLine3", displayOptions.splashTextLine3);
-
-    writeCustomLayout(displayOptions.customLayoutA.bytes, displayOptions.customLayoutA.size, doc, "customLayoutA");
-    writeCustomLayout(displayOptions.customLayoutB.bytes, displayOptions.customLayoutB.size, doc, "customLayoutB");
-
-    return serialize_json(doc);
+    auto response = std::make_unique<webapi_DisplayOptions>();
+    response->has_flipDisplay = true; response->flipDisplay = displayOptions.flip;
+    response->has_invertDisplay = true; response->invertDisplay = displayOptions.invert;
+    response->has_displayContrast = true; response->displayContrast = displayOptions.contrast;
+    response->has_enabled = true; response->enabled = displayOptions.enabled;
+    response->has_buttonLayout = true; response->buttonLayout = displayOptions.buttonLayout;
+    response->has_buttonLayoutRight = true; response->buttonLayoutRight = displayOptions.buttonLayoutRight;
+    response->has_buttonLayoutOrientation = true; response->buttonLayoutOrientation = displayOptions.buttonLayoutOrientation;
+    response->has_splashMode = true; response->splashMode = displayOptions.splashMode;
+    response->has_splashChoice = true; response->splashChoice = displayOptions.splashChoice;
+    response->has_splashDuration = true; response->splashDuration = displayOptions.splashDuration;
+    response->has_splashTextEnabled = true; response->splashTextEnabled = displayOptions.splashTextEnabled;
+    response->has_splashTextDuration = true; response->splashTextDuration = displayOptions.splashTextDuration;
+    response->has_splashTextFirst = true; response->splashTextFirst = displayOptions.splashTextFirst;
+    response->has_splashTextLineCount = true; response->splashTextLineCount = displayOptions.splashTextLineCount;
+    response->has_displaySaverTimeout = true; response->displaySaverTimeout = displayOptions.displaySaverTimeout;
+    response->has_displaySaverMode = true; response->displaySaverMode = displayOptions.displaySaverMode;
+    response->has_turnOffWhenSuspended = true; response->turnOffWhenSuspended = displayOptions.turnOffWhenSuspended;
+    response->has_inputMode = true; response->inputMode = displayOptions.inputMode;
+    response->has_turboMode = true; response->turboMode = displayOptions.turboMode;
+    response->has_dpadMode = true; response->dpadMode = displayOptions.dpadMode;
+    response->has_socdMode = true; response->socdMode = displayOptions.socdMode;
+    response->has_macroMode = true; response->macroMode = displayOptions.macroMode;
+    response->has_profileMode = true; response->profileMode = displayOptions.profileMode;
+    response->has_inputHistoryEnabled = true; response->inputHistoryEnabled = displayOptions.inputHistoryEnabled;
+    response->has_inputHistoryLength = true; response->inputHistoryLength = displayOptions.inputHistoryLength;
+    response->has_inputHistoryCol = true; response->inputHistoryCol = displayOptions.inputHistoryCol;
+    response->has_inputHistoryRow = true; response->inputHistoryRow = displayOptions.inputHistoryRow;
+    response->has_splashTextLine1 = true; copyString(response->splashTextLine1, displayOptions.splashTextLine1);
+    response->has_splashTextLine2 = true; copyString(response->splashTextLine2, displayOptions.splashTextLine2);
+    response->has_splashTextLine3 = true; copyString(response->splashTextLine3, displayOptions.splashTextLine3);
+    response->has_customLayoutA = true; copyString(response->customLayoutA, Base64::Encode(reinterpret_cast<const char*>(displayOptions.customLayoutA.bytes), displayOptions.customLayoutA.size).c_str());
+    response->has_customLayoutB = true; copyString(response->customLayoutB, Base64::Encode(reinterpret_cast<const char*>(displayOptions.customLayoutB.bytes), displayOptions.customLayoutB.size).c_str());
+    return WebApi::toJSON(*response);
 }
 
 std::string getSplashImage()
 {
     const DisplayOptions& displayOptions = Storage::getInstance().getDisplayOptions();
-    const size_t capacity = JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(displayOptions.splashImage.size);
-    DynamicJsonDocument doc(capacity);
-    JsonArray splashImageArray = doc.createNestedArray("splashImage");
-    copyArray(displayOptions.splashImage.bytes, displayOptions.splashImage.size, splashImageArray);
-    return serialize_json(doc);
+    auto response = std::make_unique<webapi_SplashImage>();
+    static_assert(sizeof(response->splashImage) == sizeof(displayOptions.splashImage.bytes));
+    memcpy(response->splashImage, displayOptions.splashImage.bytes, displayOptions.splashImage.size);
+    response->splashImage_count = displayOptions.splashImage.size;
+    return WebApi::toJSON(*response);
 }
 
-std::string setSplashImage()
+DataAndStatusCode setSplashImage()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_SplashImageRequest>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     DisplayOptions& displayOptions = Storage::getInstance().getDisplayOptions();
-
     std::string decoded;
-    std::string base64String = doc["splashImage"] | "";
-    if (!Base64::Decode(base64String, decoded) ||
+    if (!Base64::Decode(request->splashImage, decoded) ||
             decoded.length() > sizeof(displayOptions.splashImage.bytes)) {
-        return "{\"error\":\"invalid splash image\"}";
+        return DataAndStatusCode(errorResponse("invalid splash image"), HttpStatusCode::_400);
     }
 
     memcpy(displayOptions.splashImage.bytes, decoded.data(), decoded.length());
@@ -671,477 +583,513 @@ std::string setSplashImage()
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
-static void readInvertedPins(GpioMappings& mappings, JsonVariantConst json)
+// Everything in a profile except its pins, which are saved differently for the base profile
+static void setProfileFields(GpioMappings& mappings, const webapi_PinMappings& request)
 {
-    mappings.pinInversionEnabled = json["pinInversionEnabled"];
+    copyString(mappings.profileLabel, request.profileLabel);
+    mappings.enabled = request.enabled;
+    mappings.pinInversionEnabled = request.pinInversionEnabled;
     ConfigUtils::clearInvertedPins(mappings);
-    for (int pin : json["invertedPins"].as<JsonArrayConst>()) {
-        if (pin >= 0 && pin < (int)NUM_BANK0_GPIOS)
+    for (pb_size_t i = 0; i < request.invertedPins_count; i++) {
+        const int32_t pin = request.invertedPins[i];
+        if (pin >= 0 && pin < (int32_t)NUM_BANK0_GPIOS)
             ConfigUtils::setPinInverted(mappings, pin, true);
     }
+    if (request.has_socdModeOverride) mappings.socdModeOverride = request.socdModeOverride;
+    if (request.has_socdMode) mappings.socdMode = request.socdMode;
 }
 
-static void writeInvertedPins(JsonVariant json, const GpioMappings& mappings)
+static void setPinMapping(GpioMappingInfo& mapping, const webapi_PinMapping& request)
 {
-    json["pinInversionEnabled"] = mappings.pinInversionEnabled;
-    JsonArray pins = json.createNestedArray("invertedPins");
+    mapping.action = request.action;
+    mapping.customButtonMask = request.customButtonMask;
+    mapping.customDpadMask = request.customDpadMask;
+}
+
+static void getPinMapping(webapi_PinMapping& response, const GpioMappingInfo& mapping)
+{
+    response.has_action = true; response.action = mapping.action;
+    response.has_customButtonMask = true; response.customButtonMask = mapping.customButtonMask;
+    response.has_customDpadMask = true; response.customDpadMask = mapping.customDpadMask;
+}
+
+static void getProfile(webapi_PinMappings& response, const GpioMappings& mappings)
+{
+    response.has_pin00 = true; getPinMapping(response.pin00, mappings.pins[0]);
+    response.has_pin01 = true; getPinMapping(response.pin01, mappings.pins[1]);
+    response.has_pin02 = true; getPinMapping(response.pin02, mappings.pins[2]);
+    response.has_pin03 = true; getPinMapping(response.pin03, mappings.pins[3]);
+    response.has_pin04 = true; getPinMapping(response.pin04, mappings.pins[4]);
+    response.has_pin05 = true; getPinMapping(response.pin05, mappings.pins[5]);
+    response.has_pin06 = true; getPinMapping(response.pin06, mappings.pins[6]);
+    response.has_pin07 = true; getPinMapping(response.pin07, mappings.pins[7]);
+    response.has_pin08 = true; getPinMapping(response.pin08, mappings.pins[8]);
+    response.has_pin09 = true; getPinMapping(response.pin09, mappings.pins[9]);
+    response.has_pin10 = true; getPinMapping(response.pin10, mappings.pins[10]);
+    response.has_pin11 = true; getPinMapping(response.pin11, mappings.pins[11]);
+    response.has_pin12 = true; getPinMapping(response.pin12, mappings.pins[12]);
+    response.has_pin13 = true; getPinMapping(response.pin13, mappings.pins[13]);
+    response.has_pin14 = true; getPinMapping(response.pin14, mappings.pins[14]);
+    response.has_pin15 = true; getPinMapping(response.pin15, mappings.pins[15]);
+    response.has_pin16 = true; getPinMapping(response.pin16, mappings.pins[16]);
+    response.has_pin17 = true; getPinMapping(response.pin17, mappings.pins[17]);
+    response.has_pin18 = true; getPinMapping(response.pin18, mappings.pins[18]);
+    response.has_pin19 = true; getPinMapping(response.pin19, mappings.pins[19]);
+    response.has_pin20 = true; getPinMapping(response.pin20, mappings.pins[20]);
+    response.has_pin21 = true; getPinMapping(response.pin21, mappings.pins[21]);
+    response.has_pin22 = true; getPinMapping(response.pin22, mappings.pins[22]);
+    response.has_pin23 = true; getPinMapping(response.pin23, mappings.pins[23]);
+    response.has_pin24 = true; getPinMapping(response.pin24, mappings.pins[24]);
+    response.has_pin25 = true; getPinMapping(response.pin25, mappings.pins[25]);
+    response.has_pin26 = true; getPinMapping(response.pin26, mappings.pins[26]);
+    response.has_pin27 = true; getPinMapping(response.pin27, mappings.pins[27]);
+    response.has_pin28 = true; getPinMapping(response.pin28, mappings.pins[28]);
+    response.has_pin29 = true; getPinMapping(response.pin29, mappings.pins[29]);
+#if NUM_BANK0_GPIOS > 32
+    response.has_pin30 = true; getPinMapping(response.pin30, mappings.pins[30]);
+    response.has_pin31 = true; getPinMapping(response.pin31, mappings.pins[31]);
+    response.has_pin32 = true; getPinMapping(response.pin32, mappings.pins[32]);
+    response.has_pin33 = true; getPinMapping(response.pin33, mappings.pins[33]);
+    response.has_pin34 = true; getPinMapping(response.pin34, mappings.pins[34]);
+    response.has_pin35 = true; getPinMapping(response.pin35, mappings.pins[35]);
+    response.has_pin36 = true; getPinMapping(response.pin36, mappings.pins[36]);
+    response.has_pin37 = true; getPinMapping(response.pin37, mappings.pins[37]);
+    response.has_pin38 = true; getPinMapping(response.pin38, mappings.pins[38]);
+    response.has_pin39 = true; getPinMapping(response.pin39, mappings.pins[39]);
+    response.has_pin40 = true; getPinMapping(response.pin40, mappings.pins[40]);
+    response.has_pin41 = true; getPinMapping(response.pin41, mappings.pins[41]);
+    response.has_pin42 = true; getPinMapping(response.pin42, mappings.pins[42]);
+    response.has_pin43 = true; getPinMapping(response.pin43, mappings.pins[43]);
+    response.has_pin44 = true; getPinMapping(response.pin44, mappings.pins[44]);
+    response.has_pin45 = true; getPinMapping(response.pin45, mappings.pins[45]);
+    response.has_pin46 = true; getPinMapping(response.pin46, mappings.pins[46]);
+    response.has_pin47 = true; getPinMapping(response.pin47, mappings.pins[47]);
+#endif
+    response.has_profileLabel = true; copyString(response.profileLabel, mappings.profileLabel);
+    response.has_enabled = true; response.enabled = mappings.enabled;
+    response.has_pinInversionEnabled = true; response.pinInversionEnabled = mappings.pinInversionEnabled;
     for (uint32_t pin = 0; pin < NUM_BANK0_GPIOS; pin++) {
         if (ConfigUtils::isPinInverted(mappings, pin))
-            pins.add(pin);
+            response.invertedPins[response.invertedPins_count++] = pin;
+    }
+    response.has_socdModeOverride = true; response.socdModeOverride = mappings.socdModeOverride;
+    response.has_socdMode = true; response.socdMode = mappings.socdMode;
+}
+
+static bool isAddonOrReserved(GpioAction action)
+{
+    return action == GpioAction::RESERVED || action == GpioAction::ASSIGNED_TO_ADDON;
+}
+
+static void setProfilePin(GpioMappingInfo& mapping, const GpioMappingInfo& coreMapping, const webapi_PinMapping& request)
+{
+    // setting a pin shouldn't change a new existing addon/reserved pin
+    // but if the profile definition is new, we should still capture the addon/reserved state
+    if (!isAddonOrReserved(mapping.action) && !isAddonOrReserved(request.action)) {
+        setPinMapping(mapping, request);
+    } else if (isAddonOrReserved(request.action) && coreMapping.action == request.action) {
+        mapping.action = request.action;
     }
 }
 
-static void readProfileSOCD(GpioMappings& mappings, JsonVariantConst json)
-{
-    if (!json["socdModeOverride"].isNull())
-        mappings.socdModeOverride = json["socdModeOverride"];
-    if (!json["socdMode"].isNull()) {
-        const int socdMode = json["socdMode"];
-        if (socdMode >= SOCD_MODE_UP_PRIORITY && socdMode <= SOCD_MODE_ADVANCED_4)
-            mappings.socdMode = (SOCDMode)socdMode;
-    }
-}
-
-static void writeProfileSOCD(JsonVariant json, const GpioMappings& mappings)
-{
-    json["socdModeOverride"] = mappings.socdModeOverride;
-    json["socdMode"] = (int)mappings.socdMode;
-}
-
-std::string setProfileOptions()
+DataAndStatusCode setProfileOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_ProfileOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
     GpioMappings& coreMappings = Storage::getInstance().getGpioMappings();
-    JsonObject options = doc.as<JsonObject>();
-    JsonArray alts = options["alternativePinMappings"];
     const pb_size_t previousCount = profileOptions.gpioMappingsSets_count;
-    int altsIndex = 0;
-    char pinName[6];
-    for (JsonObject alt : alts) {
-        for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
-            snprintf(pinName, 6, "pin%02d", (int)pin);
-            // setting a pin shouldn't change a new existing addon/reserved pin
-            // but if the profile definition is new, we should still capture the addon/reserved state
-            if (profileOptions.gpioMappingsSets[altsIndex].pins[pin].action != GpioAction::ASSIGNED_TO_ADDON &&
-                    profileOptions.gpioMappingsSets[altsIndex].pins[pin].action != GpioAction::RESERVED &&
-                    (GpioAction)alt[pinName]["action"] != GpioAction::RESERVED &&
-                    (GpioAction)alt[pinName]["action"] != GpioAction::ASSIGNED_TO_ADDON) {
-                profileOptions.gpioMappingsSets[altsIndex].pins[pin].action = (GpioAction)alt[pinName]["action"];
-                profileOptions.gpioMappingsSets[altsIndex].pins[pin].customButtonMask = (uint32_t)alt[pinName]["customButtonMask"];
-                profileOptions.gpioMappingsSets[altsIndex].pins[pin].customDpadMask = (uint8_t)alt[pinName]["customDpadMask"];
-            } else if ((coreMappings.pins[pin].action == GpioAction::RESERVED &&
-                        (GpioAction)alt[pinName]["action"] == GpioAction::RESERVED) ||
-                    (coreMappings.pins[pin].action == GpioAction::ASSIGNED_TO_ADDON &&
-                        (GpioAction)alt[pinName]["action"] == GpioAction::ASSIGNED_TO_ADDON)) {
-                profileOptions.gpioMappingsSets[altsIndex].pins[pin].action = (GpioAction)alt[pinName]["action"];
-            }
+    for (pb_size_t i = 0; i < request->alternativePinMappings_count; i++) {
+        const webapi_PinMappings& profile = request->alternativePinMappings[i];
+        GpioMappings& mappings = profileOptions.gpioMappingsSets[i];
+        setProfilePin(mappings.pins[0], coreMappings.pins[0], profile.pin00);
+        setProfilePin(mappings.pins[1], coreMappings.pins[1], profile.pin01);
+        setProfilePin(mappings.pins[2], coreMappings.pins[2], profile.pin02);
+        setProfilePin(mappings.pins[3], coreMappings.pins[3], profile.pin03);
+        setProfilePin(mappings.pins[4], coreMappings.pins[4], profile.pin04);
+        setProfilePin(mappings.pins[5], coreMappings.pins[5], profile.pin05);
+        setProfilePin(mappings.pins[6], coreMappings.pins[6], profile.pin06);
+        setProfilePin(mappings.pins[7], coreMappings.pins[7], profile.pin07);
+        setProfilePin(mappings.pins[8], coreMappings.pins[8], profile.pin08);
+        setProfilePin(mappings.pins[9], coreMappings.pins[9], profile.pin09);
+        setProfilePin(mappings.pins[10], coreMappings.pins[10], profile.pin10);
+        setProfilePin(mappings.pins[11], coreMappings.pins[11], profile.pin11);
+        setProfilePin(mappings.pins[12], coreMappings.pins[12], profile.pin12);
+        setProfilePin(mappings.pins[13], coreMappings.pins[13], profile.pin13);
+        setProfilePin(mappings.pins[14], coreMappings.pins[14], profile.pin14);
+        setProfilePin(mappings.pins[15], coreMappings.pins[15], profile.pin15);
+        setProfilePin(mappings.pins[16], coreMappings.pins[16], profile.pin16);
+        setProfilePin(mappings.pins[17], coreMappings.pins[17], profile.pin17);
+        setProfilePin(mappings.pins[18], coreMappings.pins[18], profile.pin18);
+        setProfilePin(mappings.pins[19], coreMappings.pins[19], profile.pin19);
+        setProfilePin(mappings.pins[20], coreMappings.pins[20], profile.pin20);
+        setProfilePin(mappings.pins[21], coreMappings.pins[21], profile.pin21);
+        setProfilePin(mappings.pins[22], coreMappings.pins[22], profile.pin22);
+        setProfilePin(mappings.pins[23], coreMappings.pins[23], profile.pin23);
+        setProfilePin(mappings.pins[24], coreMappings.pins[24], profile.pin24);
+        setProfilePin(mappings.pins[25], coreMappings.pins[25], profile.pin25);
+        setProfilePin(mappings.pins[26], coreMappings.pins[26], profile.pin26);
+        setProfilePin(mappings.pins[27], coreMappings.pins[27], profile.pin27);
+        setProfilePin(mappings.pins[28], coreMappings.pins[28], profile.pin28);
+        setProfilePin(mappings.pins[29], coreMappings.pins[29], profile.pin29);
+#if NUM_BANK0_GPIOS > 32
+        setProfilePin(mappings.pins[30], coreMappings.pins[30], profile.pin30);
+        setProfilePin(mappings.pins[31], coreMappings.pins[31], profile.pin31);
+        setProfilePin(mappings.pins[32], coreMappings.pins[32], profile.pin32);
+        setProfilePin(mappings.pins[33], coreMappings.pins[33], profile.pin33);
+        setProfilePin(mappings.pins[34], coreMappings.pins[34], profile.pin34);
+        setProfilePin(mappings.pins[35], coreMappings.pins[35], profile.pin35);
+        setProfilePin(mappings.pins[36], coreMappings.pins[36], profile.pin36);
+        setProfilePin(mappings.pins[37], coreMappings.pins[37], profile.pin37);
+        setProfilePin(mappings.pins[38], coreMappings.pins[38], profile.pin38);
+        setProfilePin(mappings.pins[39], coreMappings.pins[39], profile.pin39);
+        setProfilePin(mappings.pins[40], coreMappings.pins[40], profile.pin40);
+        setProfilePin(mappings.pins[41], coreMappings.pins[41], profile.pin41);
+        setProfilePin(mappings.pins[42], coreMappings.pins[42], profile.pin42);
+        setProfilePin(mappings.pins[43], coreMappings.pins[43], profile.pin43);
+        setProfilePin(mappings.pins[44], coreMappings.pins[44], profile.pin44);
+        setProfilePin(mappings.pins[45], coreMappings.pins[45], profile.pin45);
+        setProfilePin(mappings.pins[46], coreMappings.pins[46], profile.pin46);
+        setProfilePin(mappings.pins[47], coreMappings.pins[47], profile.pin47);
+#endif
+        mappings.pins_count = NUM_BANK0_GPIOS;
+        setProfileFields(mappings, profile);
+        if (i >= previousCount) {
+            mappings.keyboardMapping = Storage::getInstance().getKeyboardMapping();
+            mappings.keyboardButtonMask = coreMappings.keyboardButtonMask;
         }
-        profileOptions.gpioMappingsSets[altsIndex].pins_count = NUM_BANK0_GPIOS;
-
-        size_t profileLabelSize = sizeof(profileOptions.gpioMappingsSets[altsIndex].profileLabel);
-        strncpy(profileOptions.gpioMappingsSets[altsIndex].profileLabel, alt["profileLabel"] | "", profileLabelSize - 1);
-        profileOptions.gpioMappingsSets[altsIndex].profileLabel[profileLabelSize - 1] = '\0';
-        profileOptions.gpioMappingsSets[altsIndex].enabled = alt["enabled"];
-        readInvertedPins(profileOptions.gpioMappingsSets[altsIndex], alt);
-        readProfileSOCD(profileOptions.gpioMappingsSets[altsIndex], alt);
-        if (altsIndex >= previousCount) {
-            profileOptions.gpioMappingsSets[altsIndex].keyboardMapping = Storage::getInstance().getKeyboardMapping();
-            profileOptions.gpioMappingsSets[altsIndex].keyboardButtonMask = coreMappings.keyboardButtonMask;
-        }
-
-        profileOptions.gpioMappingsSets_count = ++altsIndex;
-        if (altsIndex > 4) break;
+        profileOptions.gpioMappingsSets_count = i + 1;
     }
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getProfileOptions()
 {
-    ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
-    // Make capacity slots dynamic, max for 5 profiles * 48 pins is 976 slots
-    const size_t capacity = JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(profileOptions.gpioMappingsSets_count)
-        + (profileOptions.gpioMappingsSets_count * (JSON_OBJECT_SIZE(4 * NUM_BANK0_GPIOS + 6) + JSON_ARRAY_SIZE(NUM_BANK0_GPIOS)));
-    DynamicJsonDocument doc(capacity);
-
-    const auto writePinDoc = [&](const int item, const char* key, const GpioMappingInfo& value) -> void
-    {
-        writeDoc(doc, "alternativePinMappings", item, key, "action", value.action);
-        writeDoc(doc, "alternativePinMappings", item, key, "customButtonMask", value.customButtonMask);
-        writeDoc(doc, "alternativePinMappings", item, key, "customDpadMask", value.customDpadMask);
-    };
-
-    // return an empty list if no profiles are currently set, since we no longer populate by default
-    if (profileOptions.gpioMappingsSets_count == 0) {
-        doc.createNestedArray("alternativePinMappings");
-    }
-
-    for (int i = 0; i < profileOptions.gpioMappingsSets_count; i++) {
-        // this looks duplicative, but something in arduinojson treats the doc
-        // field string by reference so you can't be "clever" and do an snprintf
-        // thing or else you only send the last field in the JSON
-        writePinDoc(i, "pin00", profileOptions.gpioMappingsSets[i].pins[0]);
-        writePinDoc(i, "pin01", profileOptions.gpioMappingsSets[i].pins[1]);
-        writePinDoc(i, "pin02", profileOptions.gpioMappingsSets[i].pins[2]);
-        writePinDoc(i, "pin03", profileOptions.gpioMappingsSets[i].pins[3]);
-        writePinDoc(i, "pin04", profileOptions.gpioMappingsSets[i].pins[4]);
-        writePinDoc(i, "pin05", profileOptions.gpioMappingsSets[i].pins[5]);
-        writePinDoc(i, "pin06", profileOptions.gpioMappingsSets[i].pins[6]);
-        writePinDoc(i, "pin07", profileOptions.gpioMappingsSets[i].pins[7]);
-        writePinDoc(i, "pin08", profileOptions.gpioMappingsSets[i].pins[8]);
-        writePinDoc(i, "pin09", profileOptions.gpioMappingsSets[i].pins[9]);
-        writePinDoc(i, "pin10", profileOptions.gpioMappingsSets[i].pins[10]);
-        writePinDoc(i, "pin11", profileOptions.gpioMappingsSets[i].pins[11]);
-        writePinDoc(i, "pin12", profileOptions.gpioMappingsSets[i].pins[12]);
-        writePinDoc(i, "pin13", profileOptions.gpioMappingsSets[i].pins[13]);
-        writePinDoc(i, "pin14", profileOptions.gpioMappingsSets[i].pins[14]);
-        writePinDoc(i, "pin15", profileOptions.gpioMappingsSets[i].pins[15]);
-        writePinDoc(i, "pin16", profileOptions.gpioMappingsSets[i].pins[16]);
-        writePinDoc(i, "pin17", profileOptions.gpioMappingsSets[i].pins[17]);
-        writePinDoc(i, "pin18", profileOptions.gpioMappingsSets[i].pins[18]);
-        writePinDoc(i, "pin19", profileOptions.gpioMappingsSets[i].pins[19]);
-        writePinDoc(i, "pin20", profileOptions.gpioMappingsSets[i].pins[20]);
-        writePinDoc(i, "pin21", profileOptions.gpioMappingsSets[i].pins[21]);
-        writePinDoc(i, "pin22", profileOptions.gpioMappingsSets[i].pins[22]);
-        writePinDoc(i, "pin23", profileOptions.gpioMappingsSets[i].pins[23]);
-        writePinDoc(i, "pin24", profileOptions.gpioMappingsSets[i].pins[24]);
-        writePinDoc(i, "pin25", profileOptions.gpioMappingsSets[i].pins[25]);
-        writePinDoc(i, "pin26", profileOptions.gpioMappingsSets[i].pins[26]);
-        writePinDoc(i, "pin27", profileOptions.gpioMappingsSets[i].pins[27]);
-        writePinDoc(i, "pin28", profileOptions.gpioMappingsSets[i].pins[28]);
-        writePinDoc(i, "pin29", profileOptions.gpioMappingsSets[i].pins[29]);
-#if NUM_BANK0_GPIOS > 32
-        writePinDoc(i, "pin30", profileOptions.gpioMappingsSets[i].pins[30]);
-        writePinDoc(i, "pin31", profileOptions.gpioMappingsSets[i].pins[31]);
-        writePinDoc(i, "pin32", profileOptions.gpioMappingsSets[i].pins[32]);
-        writePinDoc(i, "pin33", profileOptions.gpioMappingsSets[i].pins[33]);
-        writePinDoc(i, "pin34", profileOptions.gpioMappingsSets[i].pins[34]);
-        writePinDoc(i, "pin35", profileOptions.gpioMappingsSets[i].pins[35]);
-        writePinDoc(i, "pin36", profileOptions.gpioMappingsSets[i].pins[36]);
-        writePinDoc(i, "pin37", profileOptions.gpioMappingsSets[i].pins[37]);
-        writePinDoc(i, "pin38", profileOptions.gpioMappingsSets[i].pins[38]);
-        writePinDoc(i, "pin39", profileOptions.gpioMappingsSets[i].pins[39]);
-        writePinDoc(i, "pin40", profileOptions.gpioMappingsSets[i].pins[40]);
-        writePinDoc(i, "pin41", profileOptions.gpioMappingsSets[i].pins[41]);
-        writePinDoc(i, "pin42", profileOptions.gpioMappingsSets[i].pins[42]);
-        writePinDoc(i, "pin43", profileOptions.gpioMappingsSets[i].pins[43]);
-        writePinDoc(i, "pin44", profileOptions.gpioMappingsSets[i].pins[44]);
-        writePinDoc(i, "pin45", profileOptions.gpioMappingsSets[i].pins[45]);
-        writePinDoc(i, "pin46", profileOptions.gpioMappingsSets[i].pins[46]);
-        writePinDoc(i, "pin47", profileOptions.gpioMappingsSets[i].pins[47]);
-#endif
-        writeDoc(doc, "alternativePinMappings", i, "profileLabel", profileOptions.gpioMappingsSets[i].profileLabel);
-        doc["alternativePinMappings"][i]["enabled"] = profileOptions.gpioMappingsSets[i].enabled;
-        writeInvertedPins(doc["alternativePinMappings"][i], profileOptions.gpioMappingsSets[i]);
-        writeProfileSOCD(doc["alternativePinMappings"][i], profileOptions.gpioMappingsSets[i]);
-    }
-
-    return serialize_json(doc);
+    const ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
+    auto response = std::make_unique<webapi_ProfileOptions>();
+    for (pb_size_t i = 0; i < profileOptions.gpioMappingsSets_count; i++)
+        getProfile(response->alternativePinMappings[i], profileOptions.gpioMappingsSets[i]);
+    response->alternativePinMappings_count = profileOptions.gpioMappingsSets_count;
+    return WebApi::toJSON(*response);
 }
 
-std::string setGamepadOptions()
+static_assert(ADVANCED_SOCD_SLOT_COUNT == 4);
+
+DataAndStatusCode setGamepadOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_GamepadOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
+    if (request->has_dpadMode) gamepadOptions.dpadMode = request->dpadMode;
+    if (request->has_inputMode) gamepadOptions.inputMode = request->inputMode;
+    if (request->has_inputDeviceType) gamepadOptions.inputDeviceType = request->inputDeviceType;
+    if (request->has_socdMode) gamepadOptions.socdMode = request->socdMode;
+    if (request->has_advancedSOCDEnabled) gamepadOptions.advancedSOCDEnabled = request->advancedSOCDEnabled;
+    if (request->has_switchTpShareForDs4) gamepadOptions.switchTpShareForDs4 = request->switchTpShareForDs4;
+    if (request->has_lockHotkeys) gamepadOptions.lockHotkeys = request->lockHotkeys;
+    if (request->has_fourWayMode) gamepadOptions.fourWayMode = request->fourWayMode;
+    if (request->has_profileNumber) gamepadOptions.profileNumber = request->profileNumber;
+    if (request->has_debounceDelay) gamepadOptions.debounceDelay = request->debounceDelay;
+    if (request->has_inputModeB1) gamepadOptions.inputModeB1 = request->inputModeB1;
+    if (request->has_inputModeB2) gamepadOptions.inputModeB2 = request->inputModeB2;
+    if (request->has_inputModeB3) gamepadOptions.inputModeB3 = request->inputModeB3;
+    if (request->has_inputModeB4) gamepadOptions.inputModeB4 = request->inputModeB4;
+    if (request->has_inputModeL1) gamepadOptions.inputModeL1 = request->inputModeL1;
+    if (request->has_inputModeL2) gamepadOptions.inputModeL2 = request->inputModeL2;
+    if (request->has_inputModeR1) gamepadOptions.inputModeR1 = request->inputModeR1;
+    if (request->has_inputModeR2) gamepadOptions.inputModeR2 = request->inputModeR2;
+    if (request->has_ps4AuthType) gamepadOptions.ps4AuthType = request->ps4AuthType;
+    if (request->has_ps5AuthType) gamepadOptions.ps5AuthType = request->ps5AuthType;
+    if (request->has_xinputAuthType) gamepadOptions.xinputAuthType = request->xinputAuthType;
+    if (request->has_ps4ControllerIDMode) gamepadOptions.ps4ControllerIDMode = request->ps4ControllerIDMode;
+    if (request->has_switchProControllerType) gamepadOptions.switchProControllerType = request->switchProControllerType;
+    if (request->has_switchProColorPreset) gamepadOptions.switchProColorPreset = request->switchProColorPreset;
+    if (request->has_switchProBodyColor) gamepadOptions.switchProBodyColor = request->switchProBodyColor;
+    if (request->has_switchProButtonsColor) gamepadOptions.switchProButtonsColor = request->switchProButtonsColor;
+    if (request->has_switchProLeftGripColor) gamepadOptions.switchProLeftGripColor = request->switchProLeftGripColor;
+    if (request->has_switchProRightGripColor) gamepadOptions.switchProRightGripColor = request->switchProRightGripColor;
+    if (request->has_switchProJoyConColorPreset) gamepadOptions.switchProJoyConColorPreset = request->switchProJoyConColorPreset;
+    if (request->has_switchProJoyConLeftBodyColor) gamepadOptions.switchProJoyConLeftBodyColor = request->switchProJoyConLeftBodyColor;
+    if (request->has_switchProJoyConLeftButtonsColor) gamepadOptions.switchProJoyConLeftButtonsColor = request->switchProJoyConLeftButtonsColor;
+    if (request->has_switchProJoyConRightBodyColor) gamepadOptions.switchProJoyConRightBodyColor = request->switchProJoyConRightBodyColor;
+    if (request->has_switchProJoyConRightButtonsColor) gamepadOptions.switchProJoyConRightButtonsColor = request->switchProJoyConRightButtonsColor;
+    if (request->has_switch2ProIdentity) gamepadOptions.switch2ProIdentity = request->switch2ProIdentity;
+    if (request->has_switch2ProColorPreset) gamepadOptions.switch2ProColorPreset = request->switch2ProColorPreset;
+    if (request->has_switch2ProBodyColor) gamepadOptions.switch2ProBodyColor = request->switch2ProBodyColor;
+    if (request->has_switch2ProButtonsColor) gamepadOptions.switch2ProButtonsColor = request->switch2ProButtonsColor;
+    if (request->has_switch2ProHighlightColor) gamepadOptions.switch2ProHighlightColor = request->switch2ProHighlightColor;
+    if (request->has_switch2ProGripColor) gamepadOptions.switch2ProGripColor = request->switch2ProGripColor;
+    if (request->has_switch2ProLeftShoulderColor) gamepadOptions.switch2ProLeftShoulderColor = request->switch2ProLeftShoulderColor;
+    if (request->has_switch2ProRightShoulderColor) gamepadOptions.switch2ProRightShoulderColor = request->switch2ProRightShoulderColor;
+    if (request->has_switch2ProStickColor) gamepadOptions.switch2ProStickColor = request->switch2ProStickColor;
+    if (request->has_switch2ProLeftRingColor) gamepadOptions.switch2ProLeftRingColor = request->switch2ProLeftRingColor;
+    if (request->has_switch2ProRightRingColor) gamepadOptions.switch2ProRightRingColor = request->switch2ProRightRingColor;
+    if (request->has_switch2ProJoyCon2ColorPreset) gamepadOptions.switch2ProJoyCon2ColorPreset = request->switch2ProJoyCon2ColorPreset;
+    if (request->has_switch2ProJoyCon2LeftBodyColor) gamepadOptions.switch2ProJoyCon2LeftBodyColor = request->switch2ProJoyCon2LeftBodyColor;
+    if (request->has_switch2ProJoyCon2LeftButtonsColor) gamepadOptions.switch2ProJoyCon2LeftButtonsColor = request->switch2ProJoyCon2LeftButtonsColor;
+    if (request->has_switch2ProJoyCon2LeftAccentColor) gamepadOptions.switch2ProJoyCon2LeftAccentColor = request->switch2ProJoyCon2LeftAccentColor;
+    if (request->has_switch2ProJoyCon2LeftStickColor) gamepadOptions.switch2ProJoyCon2LeftStickColor = request->switch2ProJoyCon2LeftStickColor;
+    if (request->has_switch2ProJoyCon2RightBodyColor) gamepadOptions.switch2ProJoyCon2RightBodyColor = request->switch2ProJoyCon2RightBodyColor;
+    if (request->has_switch2ProJoyCon2RightButtonsColor) gamepadOptions.switch2ProJoyCon2RightButtonsColor = request->switch2ProJoyCon2RightButtonsColor;
+    if (request->has_switch2ProJoyCon2RightAccentColor) gamepadOptions.switch2ProJoyCon2RightAccentColor = request->switch2ProJoyCon2RightAccentColor;
+    if (request->has_switch2ProJoyCon2RightStickColor) gamepadOptions.switch2ProJoyCon2RightStickColor = request->switch2ProJoyCon2RightStickColor;
+    if (request->has_genericDpadMode) gamepadOptions.genericDpadMode = request->genericDpadMode;
+    if (request->has_keyboardInterfaceEnabled) gamepadOptions.keyboardInterfaceEnabled = request->keyboardInterfaceEnabled;
+    if (request->has_keyboardInterfaceXInputMode) gamepadOptions.keyboardInterfaceXInputMode = request->keyboardInterfaceXInputMode;
+    if (request->has_usbDescOverride) gamepadOptions.usbDescOverride = request->usbDescOverride;
+    if (request->has_miniMenuGamepadInput) gamepadOptions.miniMenuGamepadInput = request->miniMenuGamepadInput;
+    if (request->has_usbOverrideID) gamepadOptions.usbOverrideID = request->usbOverrideID;
 
-    readDoc(gamepadOptions.dpadMode, doc, "dpadMode");
-    readDoc(gamepadOptions.inputMode, doc, "inputMode");
-    readDoc(gamepadOptions.inputDeviceType, doc, "inputDeviceType");
-    readDoc(gamepadOptions.socdMode, doc, "socdMode");
-    readDoc(gamepadOptions.advancedSOCDEnabled, doc, "advancedSOCDEnabled");
-
-    for (int index = 0; index < ADVANCED_SOCD_SLOT_COUNT; index++) {
-        AdvancedSOCDSlot& socdSlot = gamepadOptions.advancedSOCDSlots[index];
-        docToValue(socdSlot.enabled, doc, ADVANCED_SOCD_KEYS[index].enabled);
-        docToValue(socdSlot.upDownMode, doc, ADVANCED_SOCD_KEYS[index].upDown);
-        docToValue(socdSlot.leftRightMode, doc, ADVANCED_SOCD_KEYS[index].leftRight);
-        if (doc[ADVANCED_SOCD_KEYS[index].name].is<const char*>()) {
-            const char* value = doc[ADVANCED_SOCD_KEYS[index].name];
-            size_t length = 0;
-            for (; *value != '\0' && length < sizeof(socdSlot.name) - 1; value++) {
-                if (*value >= ' ' && *value <= '~') {
-                    socdSlot.name[length++] = *value;
-                }
-            }
-            socdSlot.name[length] = '\0';
-            socdSlot.has_name = true;
-        }
+    AdvancedSOCDSlot* socdSlots = gamepadOptions.advancedSOCDSlots;
+    if (request->has_advancedSOCD1Enabled) socdSlots[0].enabled = request->advancedSOCD1Enabled;
+    if (request->has_advancedSOCD1UpDown) socdSlots[0].upDownMode = request->advancedSOCD1UpDown;
+    if (request->has_advancedSOCD1LeftRight) socdSlots[0].leftRightMode = request->advancedSOCD1LeftRight;
+    if (request->has_advancedSOCD1Name) {
+        copyPrintable(socdSlots[0].name, request->advancedSOCD1Name);
+        socdSlots[0].has_name = true;
+    }
+    if (request->has_advancedSOCD2Enabled) socdSlots[1].enabled = request->advancedSOCD2Enabled;
+    if (request->has_advancedSOCD2UpDown) socdSlots[1].upDownMode = request->advancedSOCD2UpDown;
+    if (request->has_advancedSOCD2LeftRight) socdSlots[1].leftRightMode = request->advancedSOCD2LeftRight;
+    if (request->has_advancedSOCD2Name) {
+        copyPrintable(socdSlots[1].name, request->advancedSOCD2Name);
+        socdSlots[1].has_name = true;
+    }
+    if (request->has_advancedSOCD3Enabled) socdSlots[2].enabled = request->advancedSOCD3Enabled;
+    if (request->has_advancedSOCD3UpDown) socdSlots[2].upDownMode = request->advancedSOCD3UpDown;
+    if (request->has_advancedSOCD3LeftRight) socdSlots[2].leftRightMode = request->advancedSOCD3LeftRight;
+    if (request->has_advancedSOCD3Name) {
+        copyPrintable(socdSlots[2].name, request->advancedSOCD3Name);
+        socdSlots[2].has_name = true;
+    }
+    if (request->has_advancedSOCD4Enabled) socdSlots[3].enabled = request->advancedSOCD4Enabled;
+    if (request->has_advancedSOCD4UpDown) socdSlots[3].upDownMode = request->advancedSOCD4UpDown;
+    if (request->has_advancedSOCD4LeftRight) socdSlots[3].leftRightMode = request->advancedSOCD4LeftRight;
+    if (request->has_advancedSOCD4Name) {
+        copyPrintable(socdSlots[3].name, request->advancedSOCD4Name);
+        socdSlots[3].has_name = true;
     }
     gamepadOptions.advancedSOCDSlots_count = ADVANCED_SOCD_SLOT_COUNT;
-    readDoc(gamepadOptions.switchTpShareForDs4, doc, "switchTpShareForDs4");
-    readDoc(gamepadOptions.lockHotkeys, doc, "lockHotkeys");
-    readDoc(gamepadOptions.fourWayMode, doc, "fourWayMode");
-    readDoc(gamepadOptions.profileNumber, doc, "profileNumber");
-    readDoc(gamepadOptions.debounceDelay, doc, "debounceDelay");
-    readDoc(gamepadOptions.inputModeB1, doc, "inputModeB1");
-    readDoc(gamepadOptions.inputModeB2, doc, "inputModeB2");
-    readDoc(gamepadOptions.inputModeB3, doc, "inputModeB3");
-    readDoc(gamepadOptions.inputModeB4, doc, "inputModeB4");
-    readDoc(gamepadOptions.inputModeL1, doc, "inputModeL1");
-    readDoc(gamepadOptions.inputModeL2, doc, "inputModeL2");
-    readDoc(gamepadOptions.inputModeR1, doc, "inputModeR1");
-    readDoc(gamepadOptions.inputModeR2, doc, "inputModeR2");
-    readDoc(gamepadOptions.ps4AuthType, doc, "ps4AuthType");
-    readDoc(gamepadOptions.ps5AuthType, doc, "ps5AuthType");
-    readDoc(gamepadOptions.xinputAuthType, doc, "xinputAuthType");
-    readDoc(gamepadOptions.ps4ControllerIDMode, doc, "ps4ControllerIDMode");
-    readDoc(gamepadOptions.switchProControllerType, doc, "switchProControllerType");
-    readDoc(gamepadOptions.switchProColorPreset, doc, "switchProColorPreset");
-    readDoc(gamepadOptions.switchProBodyColor, doc, "switchProBodyColor");
-    readDoc(gamepadOptions.switchProButtonsColor, doc, "switchProButtonsColor");
-    readDoc(gamepadOptions.switchProLeftGripColor, doc, "switchProLeftGripColor");
-    readDoc(gamepadOptions.switchProRightGripColor, doc, "switchProRightGripColor");
-    readDoc(gamepadOptions.switchProJoyConColorPreset, doc, "switchProJoyConColorPreset");
-    readDoc(gamepadOptions.switchProJoyConLeftBodyColor, doc, "switchProJoyConLeftBodyColor");
-    readDoc(gamepadOptions.switchProJoyConLeftButtonsColor, doc, "switchProJoyConLeftButtonsColor");
-    readDoc(gamepadOptions.switchProJoyConRightBodyColor, doc, "switchProJoyConRightBodyColor");
-    readDoc(gamepadOptions.switchProJoyConRightButtonsColor, doc, "switchProJoyConRightButtonsColor");
-    readDoc(gamepadOptions.switch2ProIdentity, doc, "switch2ProIdentity");
-    readDoc(gamepadOptions.switch2ProColorPreset, doc, "switch2ProColorPreset");
-    readDoc(gamepadOptions.switch2ProBodyColor, doc, "switch2ProBodyColor");
-    readDoc(gamepadOptions.switch2ProButtonsColor, doc, "switch2ProButtonsColor");
-    readDoc(gamepadOptions.switch2ProHighlightColor, doc, "switch2ProHighlightColor");
-    readDoc(gamepadOptions.switch2ProGripColor, doc, "switch2ProGripColor");
-    readDoc(gamepadOptions.switch2ProLeftShoulderColor, doc, "switch2ProLeftShoulderColor");
-    readDoc(gamepadOptions.switch2ProRightShoulderColor, doc, "switch2ProRightShoulderColor");
-    readDoc(gamepadOptions.switch2ProStickColor, doc, "switch2ProStickColor");
-    readDoc(gamepadOptions.switch2ProLeftRingColor, doc, "switch2ProLeftRingColor");
-    readDoc(gamepadOptions.switch2ProRightRingColor, doc, "switch2ProRightRingColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2ColorPreset, doc, "switch2ProJoyCon2ColorPreset");
-    readDoc(gamepadOptions.switch2ProJoyCon2LeftBodyColor, doc, "switch2ProJoyCon2LeftBodyColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2LeftButtonsColor, doc, "switch2ProJoyCon2LeftButtonsColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2LeftAccentColor, doc, "switch2ProJoyCon2LeftAccentColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2LeftStickColor, doc, "switch2ProJoyCon2LeftStickColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2RightBodyColor, doc, "switch2ProJoyCon2RightBodyColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2RightButtonsColor, doc, "switch2ProJoyCon2RightButtonsColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2RightAccentColor, doc, "switch2ProJoyCon2RightAccentColor");
-    readDoc(gamepadOptions.switch2ProJoyCon2RightStickColor, doc, "switch2ProJoyCon2RightStickColor");
-    readDoc(gamepadOptions.genericDpadMode, doc, "genericDpadMode");
-    readDoc(gamepadOptions.keyboardInterfaceEnabled, doc, "keyboardInterfaceEnabled");
-    readDoc(gamepadOptions.keyboardInterfaceXInputMode, doc, "keyboardInterfaceXInputMode");
-    readDoc(gamepadOptions.usbDescOverride, doc, "usbDescOverride");
-    readDoc(gamepadOptions.miniMenuGamepadInput, doc, "miniMenuGamepadInput");
-    // Copy USB descriptor strings
-    size_t strSize = sizeof(gamepadOptions.usbDescManufacturer);
-    strncpy(gamepadOptions.usbDescManufacturer, doc["usbDescManufacturer"] | "", strSize - 1);
-    gamepadOptions.usbDescManufacturer[strSize - 1] = '\0';
-    strSize = sizeof(gamepadOptions.usbDescProduct);
-    strncpy(gamepadOptions.usbDescProduct, doc["usbDescProduct"] | "", strSize - 1);
-    gamepadOptions.usbDescProduct[strSize - 1] = '\0';
-    strSize = sizeof(gamepadOptions.usbDescVersion);
-    strncpy(gamepadOptions.usbDescVersion, doc["usbDescVersion"] | "", strSize - 1);
-    gamepadOptions.usbDescVersion[strSize - 1] = '\0';
-    readDoc(gamepadOptions.usbOverrideID, doc, "usbOverrideID");
-    readDoc(gamepadOptions.usbVendorID, doc, "usbVendorID");
-    readDoc(gamepadOptions.usbProductID, doc, "usbProductID");
 
+    if (request->has_usbDescManufacturer) copyString(gamepadOptions.usbDescManufacturer, request->usbDescManufacturer);
+    if (request->has_usbDescProduct) copyString(gamepadOptions.usbDescProduct, request->usbDescProduct);
+    if (request->has_usbDescVersion) copyString(gamepadOptions.usbDescVersion, request->usbDescVersion);
+    if (request->has_usbVendorID) gamepadOptions.usbVendorID = strtoul(request->usbVendorID, nullptr, 16);
+    if (request->has_usbProductID) gamepadOptions.usbProductID = strtoul(request->usbProductID, nullptr, 16);
 
     HotkeyOptions& hotkeyOptions = Storage::getInstance().getHotkeyOptions();
-    save_hotkey(&hotkeyOptions.hotkey01, doc, "hotkey01");
-    save_hotkey(&hotkeyOptions.hotkey02, doc, "hotkey02");
-    save_hotkey(&hotkeyOptions.hotkey03, doc, "hotkey03");
-    save_hotkey(&hotkeyOptions.hotkey04, doc, "hotkey04");
-    save_hotkey(&hotkeyOptions.hotkey05, doc, "hotkey05");
-    save_hotkey(&hotkeyOptions.hotkey06, doc, "hotkey06");
-    save_hotkey(&hotkeyOptions.hotkey07, doc, "hotkey07");
-    save_hotkey(&hotkeyOptions.hotkey08, doc, "hotkey08");
-    save_hotkey(&hotkeyOptions.hotkey09, doc, "hotkey09");
-    save_hotkey(&hotkeyOptions.hotkey10, doc, "hotkey10");
-    save_hotkey(&hotkeyOptions.hotkey11, doc, "hotkey11");
-    save_hotkey(&hotkeyOptions.hotkey12, doc, "hotkey12");
-    save_hotkey(&hotkeyOptions.hotkey13, doc, "hotkey13");
-    save_hotkey(&hotkeyOptions.hotkey14, doc, "hotkey14");
-    save_hotkey(&hotkeyOptions.hotkey15, doc, "hotkey15");
-    save_hotkey(&hotkeyOptions.hotkey16, doc, "hotkey16");
+    save_hotkey(hotkeyOptions.hotkey01, request->hotkey01);
+    save_hotkey(hotkeyOptions.hotkey02, request->hotkey02);
+    save_hotkey(hotkeyOptions.hotkey03, request->hotkey03);
+    save_hotkey(hotkeyOptions.hotkey04, request->hotkey04);
+    save_hotkey(hotkeyOptions.hotkey05, request->hotkey05);
+    save_hotkey(hotkeyOptions.hotkey06, request->hotkey06);
+    save_hotkey(hotkeyOptions.hotkey07, request->hotkey07);
+    save_hotkey(hotkeyOptions.hotkey08, request->hotkey08);
+    save_hotkey(hotkeyOptions.hotkey09, request->hotkey09);
+    save_hotkey(hotkeyOptions.hotkey10, request->hotkey10);
+    save_hotkey(hotkeyOptions.hotkey11, request->hotkey11);
+    save_hotkey(hotkeyOptions.hotkey12, request->hotkey12);
+    save_hotkey(hotkeyOptions.hotkey13, request->hotkey13);
+    save_hotkey(hotkeyOptions.hotkey14, request->hotkey14);
+    save_hotkey(hotkeyOptions.hotkey15, request->hotkey15);
+    save_hotkey(hotkeyOptions.hotkey16, request->hotkey16);
 
-    ForcedSetupOptions& forcedSetupOptions = Storage::getInstance().getForcedSetupOptions();
-    readDoc(forcedSetupOptions.mode, doc, "forcedSetupMode");
+    if (request->has_forcedSetupMode)
+        Storage::getInstance().getForcedSetupOptions().mode = request->forcedSetupMode;
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getGamepadOptions()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(500);
-    DynamicJsonDocument doc(capacity);
+    const GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
+    auto response = std::make_unique<webapi_GamepadOptions>();
+    response->has_dpadMode = true; response->dpadMode = gamepadOptions.dpadMode;
+    response->has_inputMode = true; response->inputMode = gamepadOptions.inputMode;
+    response->has_inputDeviceType = true; response->inputDeviceType = gamepadOptions.inputDeviceType;
+    response->has_socdMode = true; response->socdMode = gamepadOptions.socdMode;
+    response->has_advancedSOCDEnabled = true; response->advancedSOCDEnabled = gamepadOptions.advancedSOCDEnabled;
+    response->has_switchTpShareForDs4 = true; response->switchTpShareForDs4 = gamepadOptions.switchTpShareForDs4;
+    response->has_lockHotkeys = true; response->lockHotkeys = gamepadOptions.lockHotkeys;
+    response->has_fourWayMode = true; response->fourWayMode = gamepadOptions.fourWayMode;
+    response->has_profileNumber = true; response->profileNumber = gamepadOptions.profileNumber;
+    response->has_debounceDelay = true; response->debounceDelay = gamepadOptions.debounceDelay;
+    response->has_inputModeB1 = true; response->inputModeB1 = gamepadOptions.inputModeB1;
+    response->has_inputModeB2 = true; response->inputModeB2 = gamepadOptions.inputModeB2;
+    response->has_inputModeB3 = true; response->inputModeB3 = gamepadOptions.inputModeB3;
+    response->has_inputModeB4 = true; response->inputModeB4 = gamepadOptions.inputModeB4;
+    response->has_inputModeL1 = true; response->inputModeL1 = gamepadOptions.inputModeL1;
+    response->has_inputModeL2 = true; response->inputModeL2 = gamepadOptions.inputModeL2;
+    response->has_inputModeR1 = true; response->inputModeR1 = gamepadOptions.inputModeR1;
+    response->has_inputModeR2 = true; response->inputModeR2 = gamepadOptions.inputModeR2;
+    response->has_ps4AuthType = true; response->ps4AuthType = gamepadOptions.ps4AuthType;
+    response->has_ps5AuthType = true; response->ps5AuthType = gamepadOptions.ps5AuthType;
+    response->has_xinputAuthType = true; response->xinputAuthType = gamepadOptions.xinputAuthType;
+    response->has_ps4ControllerIDMode = true; response->ps4ControllerIDMode = gamepadOptions.ps4ControllerIDMode;
+    response->has_switchProControllerType = true; response->switchProControllerType = gamepadOptions.switchProControllerType;
+    response->has_switchProColorPreset = true; response->switchProColorPreset = gamepadOptions.switchProColorPreset;
+    response->has_switchProBodyColor = true; response->switchProBodyColor = gamepadOptions.switchProBodyColor;
+    response->has_switchProButtonsColor = true; response->switchProButtonsColor = gamepadOptions.switchProButtonsColor;
+    response->has_switchProLeftGripColor = true; response->switchProLeftGripColor = gamepadOptions.switchProLeftGripColor;
+    response->has_switchProRightGripColor = true; response->switchProRightGripColor = gamepadOptions.switchProRightGripColor;
+    response->has_switchProJoyConColorPreset = true; response->switchProJoyConColorPreset = gamepadOptions.switchProJoyConColorPreset;
+    response->has_switchProJoyConLeftBodyColor = true; response->switchProJoyConLeftBodyColor = gamepadOptions.switchProJoyConLeftBodyColor;
+    response->has_switchProJoyConLeftButtonsColor = true; response->switchProJoyConLeftButtonsColor = gamepadOptions.switchProJoyConLeftButtonsColor;
+    response->has_switchProJoyConRightBodyColor = true; response->switchProJoyConRightBodyColor = gamepadOptions.switchProJoyConRightBodyColor;
+    response->has_switchProJoyConRightButtonsColor = true; response->switchProJoyConRightButtonsColor = gamepadOptions.switchProJoyConRightButtonsColor;
+    response->has_switch2ProIdentity = true; response->switch2ProIdentity = gamepadOptions.switch2ProIdentity;
+    response->has_switch2ProColorPreset = true; response->switch2ProColorPreset = gamepadOptions.switch2ProColorPreset;
+    response->has_switch2ProBodyColor = true; response->switch2ProBodyColor = gamepadOptions.switch2ProBodyColor;
+    response->has_switch2ProButtonsColor = true; response->switch2ProButtonsColor = gamepadOptions.switch2ProButtonsColor;
+    response->has_switch2ProHighlightColor = true; response->switch2ProHighlightColor = gamepadOptions.switch2ProHighlightColor;
+    response->has_switch2ProGripColor = true; response->switch2ProGripColor = gamepadOptions.switch2ProGripColor;
+    response->has_switch2ProLeftShoulderColor = true; response->switch2ProLeftShoulderColor = gamepadOptions.switch2ProLeftShoulderColor;
+    response->has_switch2ProRightShoulderColor = true; response->switch2ProRightShoulderColor = gamepadOptions.switch2ProRightShoulderColor;
+    response->has_switch2ProStickColor = true; response->switch2ProStickColor = gamepadOptions.switch2ProStickColor;
+    response->has_switch2ProLeftRingColor = true; response->switch2ProLeftRingColor = gamepadOptions.switch2ProLeftRingColor;
+    response->has_switch2ProRightRingColor = true; response->switch2ProRightRingColor = gamepadOptions.switch2ProRightRingColor;
+    response->has_switch2ProJoyCon2ColorPreset = true; response->switch2ProJoyCon2ColorPreset = gamepadOptions.switch2ProJoyCon2ColorPreset;
+    response->has_switch2ProJoyCon2LeftBodyColor = true; response->switch2ProJoyCon2LeftBodyColor = gamepadOptions.switch2ProJoyCon2LeftBodyColor;
+    response->has_switch2ProJoyCon2LeftButtonsColor = true; response->switch2ProJoyCon2LeftButtonsColor = gamepadOptions.switch2ProJoyCon2LeftButtonsColor;
+    response->has_switch2ProJoyCon2LeftAccentColor = true; response->switch2ProJoyCon2LeftAccentColor = gamepadOptions.switch2ProJoyCon2LeftAccentColor;
+    response->has_switch2ProJoyCon2LeftStickColor = true; response->switch2ProJoyCon2LeftStickColor = gamepadOptions.switch2ProJoyCon2LeftStickColor;
+    response->has_switch2ProJoyCon2RightBodyColor = true; response->switch2ProJoyCon2RightBodyColor = gamepadOptions.switch2ProJoyCon2RightBodyColor;
+    response->has_switch2ProJoyCon2RightButtonsColor = true; response->switch2ProJoyCon2RightButtonsColor = gamepadOptions.switch2ProJoyCon2RightButtonsColor;
+    response->has_switch2ProJoyCon2RightAccentColor = true; response->switch2ProJoyCon2RightAccentColor = gamepadOptions.switch2ProJoyCon2RightAccentColor;
+    response->has_switch2ProJoyCon2RightStickColor = true; response->switch2ProJoyCon2RightStickColor = gamepadOptions.switch2ProJoyCon2RightStickColor;
+    response->has_genericDpadMode = true; response->genericDpadMode = gamepadOptions.genericDpadMode;
+    response->has_keyboardInterfaceEnabled = true; response->keyboardInterfaceEnabled = gamepadOptions.keyboardInterfaceEnabled;
+    response->has_keyboardInterfaceXInputMode = true; response->keyboardInterfaceXInputMode = gamepadOptions.keyboardInterfaceXInputMode;
+    response->has_usbDescOverride = true; response->usbDescOverride = gamepadOptions.usbDescOverride;
+    response->has_miniMenuGamepadInput = true; response->miniMenuGamepadInput = gamepadOptions.miniMenuGamepadInput;
+    response->has_usbOverrideID = true; response->usbOverrideID = gamepadOptions.usbOverrideID;
 
-    GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
-    writeDoc(doc, "dpadMode", gamepadOptions.dpadMode);
-    writeDoc(doc, "inputMode", gamepadOptions.inputMode);
-    writeDoc(doc, "inputDeviceType", gamepadOptions.inputDeviceType);
-    writeDoc(doc, "socdMode", gamepadOptions.socdMode);
-    writeDoc(doc, "advancedSOCDEnabled", gamepadOptions.advancedSOCDEnabled);
-    for (int index = 0; index < ADVANCED_SOCD_SLOT_COUNT; index++) {
-        writeDoc(doc, ADVANCED_SOCD_KEYS[index].enabled, gamepadOptions.advancedSOCDSlots[index].enabled);
-        writeDoc(doc, ADVANCED_SOCD_KEYS[index].upDown, gamepadOptions.advancedSOCDSlots[index].upDownMode);
-        writeDoc(doc, ADVANCED_SOCD_KEYS[index].leftRight, gamepadOptions.advancedSOCDSlots[index].leftRightMode);
-        writeDoc(doc, ADVANCED_SOCD_KEYS[index].name, gamepadOptions.advancedSOCDSlots[index].name);
-    }
-    writeDoc(doc, "switchTpShareForDs4", gamepadOptions.switchTpShareForDs4 ? 1 : 0);
-    writeDoc(doc, "lockHotkeys", gamepadOptions.lockHotkeys ? 1 : 0);
-    writeDoc(doc, "fourWayMode", gamepadOptions.fourWayMode ? 1 : 0);
-    writeDoc(doc, "profileNumber", gamepadOptions.profileNumber);
-    writeDoc(doc, "debounceDelay", gamepadOptions.debounceDelay);
-    writeDoc(doc, "inputModeB1", gamepadOptions.inputModeB1);
-    writeDoc(doc, "inputModeB2", gamepadOptions.inputModeB2);
-    writeDoc(doc, "inputModeB3", gamepadOptions.inputModeB3);
-    writeDoc(doc, "inputModeB4", gamepadOptions.inputModeB4);
-    writeDoc(doc, "inputModeL1", gamepadOptions.inputModeL1);
-    writeDoc(doc, "inputModeL2", gamepadOptions.inputModeL2);
-    writeDoc(doc, "inputModeR1", gamepadOptions.inputModeR1);
-    writeDoc(doc, "inputModeR2", gamepadOptions.inputModeR2);
-    writeDoc(doc, "ps4AuthType", gamepadOptions.ps4AuthType);
-    writeDoc(doc, "ps5AuthType", gamepadOptions.ps5AuthType);
-    writeDoc(doc, "xinputAuthType", gamepadOptions.xinputAuthType);
-    writeDoc(doc, "ps4ControllerIDMode", gamepadOptions.ps4ControllerIDMode);
-    writeDoc(doc, "switchProControllerType", gamepadOptions.switchProControllerType);
-    writeDoc(doc, "switchProColorPreset", gamepadOptions.switchProColorPreset);
-    writeDoc(doc, "switchProBodyColor", gamepadOptions.switchProBodyColor);
-    writeDoc(doc, "switchProButtonsColor", gamepadOptions.switchProButtonsColor);
-    writeDoc(doc, "switchProLeftGripColor", gamepadOptions.switchProLeftGripColor);
-    writeDoc(doc, "switchProRightGripColor", gamepadOptions.switchProRightGripColor);
-    writeDoc(doc, "switchProJoyConColorPreset", gamepadOptions.switchProJoyConColorPreset);
-    writeDoc(doc, "switchProJoyConLeftBodyColor", gamepadOptions.switchProJoyConLeftBodyColor);
-    writeDoc(doc, "switchProJoyConLeftButtonsColor", gamepadOptions.switchProJoyConLeftButtonsColor);
-    writeDoc(doc, "switchProJoyConRightBodyColor", gamepadOptions.switchProJoyConRightBodyColor);
-    writeDoc(doc, "switchProJoyConRightButtonsColor", gamepadOptions.switchProJoyConRightButtonsColor);
-    writeDoc(doc, "switch2ProIdentity", gamepadOptions.switch2ProIdentity);
-    writeDoc(doc, "switch2ProColorPreset", gamepadOptions.switch2ProColorPreset);
-    writeDoc(doc, "switch2ProBodyColor", gamepadOptions.switch2ProBodyColor);
-    writeDoc(doc, "switch2ProButtonsColor", gamepadOptions.switch2ProButtonsColor);
-    writeDoc(doc, "switch2ProHighlightColor", gamepadOptions.switch2ProHighlightColor);
-    writeDoc(doc, "switch2ProGripColor", gamepadOptions.switch2ProGripColor);
-    writeDoc(doc, "switch2ProLeftShoulderColor", gamepadOptions.switch2ProLeftShoulderColor);
-    writeDoc(doc, "switch2ProRightShoulderColor", gamepadOptions.switch2ProRightShoulderColor);
-    writeDoc(doc, "switch2ProStickColor", gamepadOptions.switch2ProStickColor);
-    writeDoc(doc, "switch2ProLeftRingColor", gamepadOptions.switch2ProLeftRingColor);
-    writeDoc(doc, "switch2ProRightRingColor", gamepadOptions.switch2ProRightRingColor);
-    writeDoc(doc, "switch2ProJoyCon2ColorPreset", gamepadOptions.switch2ProJoyCon2ColorPreset);
-    writeDoc(doc, "switch2ProJoyCon2LeftBodyColor", gamepadOptions.switch2ProJoyCon2LeftBodyColor);
-    writeDoc(doc, "switch2ProJoyCon2LeftButtonsColor", gamepadOptions.switch2ProJoyCon2LeftButtonsColor);
-    writeDoc(doc, "switch2ProJoyCon2LeftAccentColor", gamepadOptions.switch2ProJoyCon2LeftAccentColor);
-    writeDoc(doc, "switch2ProJoyCon2LeftStickColor", gamepadOptions.switch2ProJoyCon2LeftStickColor);
-    writeDoc(doc, "switch2ProJoyCon2RightBodyColor", gamepadOptions.switch2ProJoyCon2RightBodyColor);
-    writeDoc(doc, "switch2ProJoyCon2RightButtonsColor", gamepadOptions.switch2ProJoyCon2RightButtonsColor);
-    writeDoc(doc, "switch2ProJoyCon2RightAccentColor", gamepadOptions.switch2ProJoyCon2RightAccentColor);
-    writeDoc(doc, "switch2ProJoyCon2RightStickColor", gamepadOptions.switch2ProJoyCon2RightStickColor);
-    writeDoc(doc, "genericDpadMode", gamepadOptions.genericDpadMode);
-    writeDoc(doc, "keyboardInterfaceEnabled", gamepadOptions.keyboardInterfaceEnabled);
-    writeDoc(doc, "keyboardInterfaceXInputMode", gamepadOptions.keyboardInterfaceXInputMode);
-    writeDoc(doc, "usbDescOverride", gamepadOptions.usbDescOverride);
-    writeDoc(doc, "usbDescManufacturer", gamepadOptions.usbDescManufacturer);
-    writeDoc(doc, "usbDescProduct", gamepadOptions.usbDescProduct);
-    writeDoc(doc, "usbDescVersion", gamepadOptions.usbDescVersion);
-    writeDoc(doc, "usbOverrideID", gamepadOptions.usbOverrideID);
-    writeDoc(doc, "miniMenuGamepadInput", gamepadOptions.miniMenuGamepadInput);
+    const AdvancedSOCDSlot* socdSlots = gamepadOptions.advancedSOCDSlots;
+    response->has_advancedSOCD1Enabled = true; response->advancedSOCD1Enabled = socdSlots[0].enabled;
+    response->has_advancedSOCD1UpDown = true; response->advancedSOCD1UpDown = socdSlots[0].upDownMode;
+    response->has_advancedSOCD1LeftRight = true; response->advancedSOCD1LeftRight = socdSlots[0].leftRightMode;
+    response->has_advancedSOCD1Name = true; copyString(response->advancedSOCD1Name, socdSlots[0].name);
+    response->has_advancedSOCD2Enabled = true; response->advancedSOCD2Enabled = socdSlots[1].enabled;
+    response->has_advancedSOCD2UpDown = true; response->advancedSOCD2UpDown = socdSlots[1].upDownMode;
+    response->has_advancedSOCD2LeftRight = true; response->advancedSOCD2LeftRight = socdSlots[1].leftRightMode;
+    response->has_advancedSOCD2Name = true; copyString(response->advancedSOCD2Name, socdSlots[1].name);
+    response->has_advancedSOCD3Enabled = true; response->advancedSOCD3Enabled = socdSlots[2].enabled;
+    response->has_advancedSOCD3UpDown = true; response->advancedSOCD3UpDown = socdSlots[2].upDownMode;
+    response->has_advancedSOCD3LeftRight = true; response->advancedSOCD3LeftRight = socdSlots[2].leftRightMode;
+    response->has_advancedSOCD3Name = true; copyString(response->advancedSOCD3Name, socdSlots[2].name);
+    response->has_advancedSOCD4Enabled = true; response->advancedSOCD4Enabled = socdSlots[3].enabled;
+    response->has_advancedSOCD4UpDown = true; response->advancedSOCD4UpDown = socdSlots[3].upDownMode;
+    response->has_advancedSOCD4LeftRight = true; response->advancedSOCD4LeftRight = socdSlots[3].leftRightMode;
+    response->has_advancedSOCD4Name = true; copyString(response->advancedSOCD4Name, socdSlots[3].name);
+
+    response->has_usbDescManufacturer = true; copyString(response->usbDescManufacturer, gamepadOptions.usbDescManufacturer);
+    response->has_usbDescProduct = true; copyString(response->usbDescProduct, gamepadOptions.usbDescProduct);
+    response->has_usbDescVersion = true; copyString(response->usbDescVersion, gamepadOptions.usbDescVersion);
     // Write USB Vendor ID and Product ID as 4 character hex strings with 0 padding
-    char usbVendorStr[5];
-    snprintf(usbVendorStr, 5, "%04X", (unsigned int)gamepadOptions.usbVendorID);
-    writeDoc(doc, "usbVendorID", usbVendorStr);
-    char usbProductStr[5];
-    snprintf(usbProductStr, 5, "%04X", (unsigned int)gamepadOptions.usbProductID);
-    writeDoc(doc, "usbProductID", usbProductStr);
-    writeDoc(doc, "fnButtonPin", -1);
-    GpioMappingInfo* gpioMappings = Storage::getInstance().getGpioMappings().pins;
+    response->has_usbVendorID = true;
+    snprintf(response->usbVendorID, sizeof(response->usbVendorID), "%04X", (unsigned int)gamepadOptions.usbVendorID);
+    response->has_usbProductID = true;
+    snprintf(response->usbProductID, sizeof(response->usbProductID), "%04X", (unsigned int)gamepadOptions.usbProductID);
+
+    response->has_fnButtonPin = true; response->fnButtonPin = -1;
+    const GpioMappingInfo* gpioMappings = Storage::getInstance().getGpioMappings().pins;
     for (unsigned int pin = 0; pin < NUM_BANK0_GPIOS; pin++) {
         if (gpioMappings[pin].action == GpioAction::BUTTON_PRESS_FN) {
-            writeDoc(doc, "fnButtonPin", pin);
+            response->fnButtonPin = pin;
         }
     }
 
-    HotkeyOptions& hotkeyOptions = Storage::getInstance().getHotkeyOptions();
-    load_hotkey(&hotkeyOptions.hotkey01, doc, "hotkey01");
-    load_hotkey(&hotkeyOptions.hotkey02, doc, "hotkey02");
-    load_hotkey(&hotkeyOptions.hotkey03, doc, "hotkey03");
-    load_hotkey(&hotkeyOptions.hotkey04, doc, "hotkey04");
-    load_hotkey(&hotkeyOptions.hotkey05, doc, "hotkey05");
-    load_hotkey(&hotkeyOptions.hotkey06, doc, "hotkey06");
-    load_hotkey(&hotkeyOptions.hotkey07, doc, "hotkey07");
-    load_hotkey(&hotkeyOptions.hotkey08, doc, "hotkey08");
-    load_hotkey(&hotkeyOptions.hotkey09, doc, "hotkey09");
-    load_hotkey(&hotkeyOptions.hotkey10, doc, "hotkey10");
-    load_hotkey(&hotkeyOptions.hotkey11, doc, "hotkey11");
-    load_hotkey(&hotkeyOptions.hotkey12, doc, "hotkey12");
-    load_hotkey(&hotkeyOptions.hotkey13, doc, "hotkey13");
-    load_hotkey(&hotkeyOptions.hotkey14, doc, "hotkey14");
-    load_hotkey(&hotkeyOptions.hotkey15, doc, "hotkey15");
-    load_hotkey(&hotkeyOptions.hotkey16, doc, "hotkey16");
+    const HotkeyOptions& hotkeyOptions = Storage::getInstance().getHotkeyOptions();
+    response->has_hotkey01 = true; load_hotkey(response->hotkey01, hotkeyOptions.hotkey01);
+    response->has_hotkey02 = true; load_hotkey(response->hotkey02, hotkeyOptions.hotkey02);
+    response->has_hotkey03 = true; load_hotkey(response->hotkey03, hotkeyOptions.hotkey03);
+    response->has_hotkey04 = true; load_hotkey(response->hotkey04, hotkeyOptions.hotkey04);
+    response->has_hotkey05 = true; load_hotkey(response->hotkey05, hotkeyOptions.hotkey05);
+    response->has_hotkey06 = true; load_hotkey(response->hotkey06, hotkeyOptions.hotkey06);
+    response->has_hotkey07 = true; load_hotkey(response->hotkey07, hotkeyOptions.hotkey07);
+    response->has_hotkey08 = true; load_hotkey(response->hotkey08, hotkeyOptions.hotkey08);
+    response->has_hotkey09 = true; load_hotkey(response->hotkey09, hotkeyOptions.hotkey09);
+    response->has_hotkey10 = true; load_hotkey(response->hotkey10, hotkeyOptions.hotkey10);
+    response->has_hotkey11 = true; load_hotkey(response->hotkey11, hotkeyOptions.hotkey11);
+    response->has_hotkey12 = true; load_hotkey(response->hotkey12, hotkeyOptions.hotkey12);
+    response->has_hotkey13 = true; load_hotkey(response->hotkey13, hotkeyOptions.hotkey13);
+    response->has_hotkey14 = true; load_hotkey(response->hotkey14, hotkeyOptions.hotkey14);
+    response->has_hotkey15 = true; load_hotkey(response->hotkey15, hotkeyOptions.hotkey15);
+    response->has_hotkey16 = true; load_hotkey(response->hotkey16, hotkeyOptions.hotkey16);
 
-    ForcedSetupOptions& forcedSetupOptions = Storage::getInstance().getForcedSetupOptions();
-    writeDoc(doc, "forcedSetupMode", forcedSetupOptions.mode);
-    return serialize_json(doc);
+    response->has_forcedSetupMode = true; response->forcedSetupMode = Storage::getInstance().getForcedSetupOptions().mode;
+    return WebApi::toJSON(*response);
 }
 
-std::string setLedOptions()
+DataAndStatusCode setLedOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    webapi_LedOptions request = webapi_LedOptions_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
     LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
 
-    docToPin(ledOptions.dataPin, doc, "dataPin");
-    readDoc(ledOptions.ledFormat, doc, "ledFormat");
-    readDoc(ledOptions.turnOffWhenSuspended, doc, "turnOffWhenSuspended");
-
-    readDoc(ledOptions.brightnessMaximum, doc, "brightnessMaximum");
-    uint32_t checkedBrightnessMax = std::clamp<uint32_t>(ledOptions.brightnessMaximum, 0, 100);
-    ledOptions.brightnessMaximum = int(((float)checkedBrightnessMax * 2.55f) +  + 0.5f); //+0.5 to cause it to round to nearest number
-    ledOptions.brightnessMaximum = std::clamp<uint32_t>(ledOptions.brightnessMaximum, 0, 255);
-
-    readDoc(ledOptions.pledType, doc, "pledType");
-    if(ledOptions.pledType == PLEDType::PLED_TYPE_PWM)
+    if (request.has_dataPin) setAddonPin(ledOptions.dataPin, request.dataPin);
+    if (request.has_ledFormat) ledOptions.ledFormat = request.ledFormat;
+    if (request.has_turnOffWhenSuspended) ledOptions.turnOffWhenSuspended = request.turnOffWhenSuspended;
+    if (request.has_brightnessMaximum)
     {
-        docToPin(ledOptions.pledPin1, doc, "pledPin1");
-        docToPin(ledOptions.pledPin2, doc, "pledPin2");
-        docToPin(ledOptions.pledPin3, doc, "pledPin3");
-        docToPin(ledOptions.pledPin4, doc, "pledPin4");
+        const uint32_t percentage = std::min<uint32_t>(request.brightnessMaximum, 100);
+        ledOptions.brightnessMaximum = std::min<uint32_t>((uint32_t)((float)percentage * 2.55f + 0.5f), 255); //+0.5 to cause it to round to nearest number
+    }
+
+    if (request.has_pledType) ledOptions.pledType = request.pledType;
+    if (ledOptions.pledType == PLEDType::PLED_TYPE_PWM)
+    {
+        if (request.has_pledPin1) setAddonPin(ledOptions.pledPin1, request.pledPin1);
+        if (request.has_pledPin2) setAddonPin(ledOptions.pledPin2, request.pledPin2);
+        if (request.has_pledPin3) setAddonPin(ledOptions.pledPin3, request.pledPin3);
+        if (request.has_pledPin4) setAddonPin(ledOptions.pledPin4, request.pledPin4);
     }
     else
     {
-        int32_t resetVal = -1;
-        cleanAddonGpioMappings(resetVal, ledOptions.pledPin1);
-        cleanAddonGpioMappings(resetVal, ledOptions.pledPin2);
-        cleanAddonGpioMappings(resetVal, ledOptions.pledPin3);
-        cleanAddonGpioMappings(resetVal, ledOptions.pledPin4);
-
-        ledOptions.pledPin1 = resetVal;
-        ledOptions.pledPin2 = resetVal;
-        ledOptions.pledPin3 = resetVal;
-        ledOptions.pledPin4 = resetVal;
+        setAddonPin(ledOptions.pledPin1, -1);
+        setAddonPin(ledOptions.pledPin2, -1);
+        setAddonPin(ledOptions.pledPin3, -1);
+        setAddonPin(ledOptions.pledPin4, -1);
     }
     markAddonGpioMappings();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getLedOptions()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(500);
-    DynamicJsonDocument doc(capacity);
     const LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
-    writeDoc(doc, "dataPin", cleanPin(ledOptions.dataPin));
-    writeDoc(doc, "ledFormat", ledOptions.ledFormat);
-    writeDoc(doc, "turnOffWhenSuspended", ledOptions.turnOffWhenSuspended);
 
-    uint32_t adjustedbrightnessMax = (uint32_t)(((float)ledOptions.brightnessMaximum / 2.55f) + 0.5f); //+0.5 to cause it to round to nearest number
-    adjustedbrightnessMax = std::clamp<uint32_t>(adjustedbrightnessMax, 0, 100);
-    writeDoc(doc, "brightnessMaximum", adjustedbrightnessMax);
+    webapi_LedOptions response = webapi_LedOptions_init_zero;
+    response.has_dataPin = true; response.dataPin = cleanPin(ledOptions.dataPin);
+    response.has_ledFormat = true; response.ledFormat = ledOptions.ledFormat;
+    response.has_turnOffWhenSuspended = true; response.turnOffWhenSuspended = ledOptions.turnOffWhenSuspended;
+    response.has_brightnessMaximum = true; response.brightnessMaximum = std::min<uint32_t>((uint32_t)((float)ledOptions.brightnessMaximum / 2.55f + 0.5f), 100); //+0.5 to cause it to round to nearest number
+    response.has_pledType = true; response.pledType = ledOptions.pledType;
+    response.has_pledPin1 = true; response.pledPin1 = ledOptions.pledPin1;
+    response.has_pledPin2 = true; response.pledPin2 = ledOptions.pledPin2;
+    response.has_pledPin3 = true; response.pledPin3 = ledOptions.pledPin3;
+    response.has_pledPin4 = true; response.pledPin4 = ledOptions.pledPin4;
 
-    writeDoc(doc, "pledType", ledOptions.pledType);
-    writeDoc(doc, "pledPin1", ledOptions.pledPin1);
-    writeDoc(doc, "pledPin2", ledOptions.pledPin2);
-    writeDoc(doc, "pledPin3", ledOptions.pledPin3);
-    writeDoc(doc, "pledPin4", ledOptions.pledPin4);
-
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
 std::string getButtonLayoutDefs()
@@ -1228,150 +1176,123 @@ std::string getButtonLayouts()
 }
 
 // Missing or unknown sources default to GPIO
-LightInputSource helperGetLightInputSource(JsonObject& light)
+static LightInputSource getLightInputSource(uint32_t source)
 {
-    uint8_t source = light["inputSource"].as<uint8_t>();
-    if (source == LightInputSource::LightInputSource_HallEffect)
-        return LightInputSource::LightInputSource_HallEffect;
-    return LightInputSource::LightInputSource_GPIO;
+    return source == LightInputSource::LightInputSource_HallEffect
+        ? LightInputSource::LightInputSource_HallEffect
+        : LightInputSource::LightInputSource_GPIO;
 }
 
-// Returns the number of lights read. lightClusterData must have space for FRAME_MAX entries
-uint32_t helperGetLightsFromJsonArray(LightCluster* lightClusterData, JsonArray lightsList)
+static_assert(std::extent_v<decltype(webapi_LightData::Lights)> == FRAME_MAX);
+static_assert(std::extent_v<decltype(webapi_AnimationTestLights::Lights)> == FRAME_MAX);
+
+// lightClusterData must have space for FRAME_MAX entries
+static void setLights(LightCluster* lightClusterData, const webapi_Light* lights, uint32_t count)
 {
-    uint32_t lightCount = 0;
-    for (JsonObject light : lightsList)
+    for (uint32_t i = 0; i < count; i++)
     {
-        lightClusterData[lightCount].lightLocationData = light["firstLedIndex"].as<uint8_t>();
-        lightClusterData[lightCount].lightLocationData += ((int)light["numLedsOnLight"].as<uint8_t>()) << 8;
-        lightClusterData[lightCount].lightLocationData += ((int)light["xCoord"].as<uint8_t>()) << 16;
-        lightClusterData[lightCount].lightLocationData += ((int)light["yCoord"].as<uint8_t>()) << 24;
-        lightClusterData[lightCount].lightTypeData = light["GPIOPinOrNonButtonIndex"].as<uint8_t>();
-        lightClusterData[lightCount].lightTypeData += ((int)light["lightType"].as<uint8_t>()) << 8;
-        lightClusterData[lightCount].lightTypeData += ((uint32_t)helperGetLightInputSource(light)) << 16;
-
-        lightCount++;
-
-        if(lightCount >= FRAME_MAX) //100 entries total
-            break;
+        const webapi_Light& light = lights[i];
+        lightClusterData[i].lightLocationData = light.firstLedIndex | (light.numLedsOnLight << 8) | (light.xCoord << 16) | ((uint32_t)light.yCoord << 24);
+        lightClusterData[i].lightTypeData = light.GPIOPinOrNonButtonIndex | (light.lightType << 8) | ((uint32_t)getLightInputSource(light.inputSource) << 16);
     }
-    return lightCount;
 }
 
-std::string setLightsDataOptions()
+DataAndStatusCode setLightsDataOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_LightsDataOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     LEDOptions& options = Storage::getInstance().getLedOptions();
-
-    JsonObject docJson = doc.as<JsonObject>();
-    JsonObject AnimOptions = docJson["LightData"];
     options.lightClusterDataInitialised = true;
-    options.lightClusterData_count = helperGetLightsFromJsonArray(options.lightClusterData, AnimOptions["Lights"]);
+    setLights(options.lightClusterData, request->LightData.Lights, request->LightData.Lights_count);
+    options.lightClusterData_count = request->LightData.Lights_count;
 
     AnimationStation::getInstance().setRestartLeds(true);
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-    
-    return serialize_json(doc);
+
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getLightsDataOptions()
 {
-    DynamicJsonDocument doc(LWIP_HTTPD_POST_MAX_PAYLOAD_LEN);
     const LEDOptions& options = Storage::getInstance().getLedOptions();
     const TurboOptions& turboOptions = Storage::getInstance().getAddonOptions().turboOptions;
+    auto response = std::make_unique<webapi_LightsDataOptions>();
 
-    JsonObject LedOptions = doc.createNestedObject("LightData");
-    JsonArray lightsList = LedOptions.createNestedArray("Lights");
-    for (int lightsIndex = 0; lightsIndex < options.lightClusterData_count; ++lightsIndex)
+    response->has_LightData = true;
+    webapi_LightData& lightData = response->LightData;
+    for (int i = 0; i < options.lightClusterData_count; ++i)
     {
-        JsonObject light = lightsList.createNestedObject();
-        light["firstLedIndex"] = options.lightClusterData[lightsIndex].lightLocationData & 0xFF;
-        light["numLedsOnLight"] = (options.lightClusterData[lightsIndex].lightLocationData >> 8) & 0xFF;
-        light["xCoord"] = (options.lightClusterData[lightsIndex].lightLocationData >> 16) & 0xFF;
-        light["yCoord"] = (options.lightClusterData[lightsIndex].lightLocationData >> 24) & 0xFF;
-        light["GPIOPinOrNonButtonIndex"] = options.lightClusterData[lightsIndex].lightTypeData & 0xFF;
-        light["lightType"] = (options.lightClusterData[lightsIndex].lightTypeData >> 8) & 0xFF;
-        light["inputSource"] = (options.lightClusterData[lightsIndex].lightTypeData >> 16) & 0xFF;
+        webapi_Light& light = lightData.Lights[i];
+        const LightCluster& cluster = options.lightClusterData[i];
+        light.has_firstLedIndex = true; light.firstLedIndex = cluster.lightLocationData & 0xFF;
+        light.has_numLedsOnLight = true; light.numLedsOnLight = (cluster.lightLocationData >> 8) & 0xFF;
+        light.has_xCoord = true; light.xCoord = (cluster.lightLocationData >> 16) & 0xFF;
+        light.has_yCoord = true; light.yCoord = (cluster.lightLocationData >> 24) & 0xFF;
+        light.has_GPIOPinOrNonButtonIndex = true; light.GPIOPinOrNonButtonIndex = cluster.lightTypeData & 0xFF;
+        light.has_lightType = true; light.lightType = (cluster.lightTypeData >> 8) & 0xFF;
+        light.has_inputSource = true; light.inputSource = (cluster.lightTypeData >> 16) & 0xFF;
     }
+    lightData.Lights_count = options.lightClusterData_count;
+    lightData.has_TurboIsRGB = true; lightData.TurboIsRGB = turboOptions.turboLedType == PLED_TYPE_RGB ? 1 : 0;
+    lightData.has_PLedIsRGB = true; lightData.PLedIsRGB = options.pledType == PLED_TYPE_RGB ? 1 : 0;
 
-    LedOptions["TurboIsRGB"] = turboOptions.turboLedType == PLED_TYPE_RGB ? 1 : 0;
-    LedOptions["PLedIsRGB"] = options.pledType == PLED_TYPE_RGB ? 1 : 0;
-
-    return serialize_json(doc);
+    return WebApi::toJSON(*response);
 }
 
-std::string getLightsPresetsByIndex(int presetIdx)
+static const unsigned char LIGHTS_PRESET_DATA_DEFAULT[] = { LIGHT_DATA_DEFAULT };
+static const unsigned char LIGHTS_PRESET_DATA_1[] = { LIGHT_DATA_1 };
+static const unsigned char LIGHTS_PRESET_DATA_2[] = { LIGHT_DATA_2 };
+static const unsigned char LIGHTS_PRESET_DATA_3[] = { LIGHT_DATA_3 };
+static const unsigned char LIGHTS_PRESET_DATA_4[] = { LIGHT_DATA_4 };
+static const unsigned char LIGHTS_PRESET_DATA_5[] = { LIGHT_DATA_5 };
+static const unsigned char LIGHTS_PRESET_DATA_6[] = { LIGHT_DATA_6 };
+static const unsigned char LIGHTS_PRESET_DATA_7[] = { LIGHT_DATA_7 };
+
+// The name is empty if the board does not have the preset
+static const struct {
+    const char* name;
+    const unsigned char* data;
+    size_t dataSize;
+} LIGHTS_PRESETS[] = {
+    { LIGHT_DATA_NAME_DEFAULT, LIGHTS_PRESET_DATA_DEFAULT, sizeof(LIGHTS_PRESET_DATA_DEFAULT) },
+    { LIGHT_DATA_NAME_1, LIGHTS_PRESET_DATA_1, sizeof(LIGHTS_PRESET_DATA_1) },
+    { LIGHT_DATA_NAME_2, LIGHTS_PRESET_DATA_2, sizeof(LIGHTS_PRESET_DATA_2) },
+    { LIGHT_DATA_NAME_3, LIGHTS_PRESET_DATA_3, sizeof(LIGHTS_PRESET_DATA_3) },
+    { LIGHT_DATA_NAME_4, LIGHTS_PRESET_DATA_4, sizeof(LIGHTS_PRESET_DATA_4) },
+    { LIGHT_DATA_NAME_5, LIGHTS_PRESET_DATA_5, sizeof(LIGHTS_PRESET_DATA_5) },
+    { LIGHT_DATA_NAME_6, LIGHTS_PRESET_DATA_6, sizeof(LIGHTS_PRESET_DATA_6) },
+    { LIGHT_DATA_NAME_7, LIGHTS_PRESET_DATA_7, sizeof(LIGHTS_PRESET_DATA_7) },
+};
+
+// An empty object if the board does not have the preset
+static std::string getLightsPresetsByIndex(int presetIdx)
 {
-    DynamicJsonDocument outDoc(LWIP_HTTPD_POST_MAX_PAYLOAD_LEN);
-    bool found = false;
+    const auto& preset = LIGHTS_PRESETS[presetIdx];
+    if (preset.name[0] == '\0')
+        return "{}";
 
-    auto addPreset = [&](const char* name, const unsigned char* data, int32_t dataSize)
+    auto response = std::make_unique<webapi_LightsPreset>();
+    response->has_name = true; copyString(response->name, preset.name);
+    response->has_lightData = true;
+    webapi_LightData& lightData = response->lightData;
+    lightData.Lights_count = std::min<size_t>(preset.dataSize / LIGHT_DATA_ENTRY_SIZE, FRAME_MAX);
+    for (int i = 0; i < lightData.Lights_count; ++i)
     {
-        if (strcmp(name, "") != 0) {
-            found = true;
-            JsonObject preset = outDoc.to<JsonObject>();
-            preset["name"] = name;
-
-            JsonObject lightDataObj = preset.createNestedObject("lightData");
-            JsonArray lightsList = lightDataObj.createNestedArray("Lights");
-
-            for (int lightsIndex = 0; lightsIndex < dataSize; ++lightsIndex)
-            {
-                int thisEntryIndex = lightsIndex * LIGHT_DATA_ENTRY_SIZE;
-                JsonObject light = lightsList.createNestedObject();
-                light["firstLedIndex"] = data[thisEntryIndex];
-                light["numLedsOnLight"] = data[thisEntryIndex+1];
-                light["xCoord"] = data[thisEntryIndex+2];
-                light["yCoord"] = data[thisEntryIndex+3];
-                light["GPIOPinOrNonButtonIndex"] = data[thisEntryIndex+4];
-                light["lightType"] = data[thisEntryIndex+5];
-                light["inputSource"] = (uint8_t)LightDataInputSource(data[thisEntryIndex+5], data[thisEntryIndex+6]);
-            }
-        }
-    };
-
-    if(presetIdx == 0 && strcmp(LIGHT_DATA_NAME_DEFAULT, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_DEFAULT };
-        addPreset(LIGHT_DATA_NAME_DEFAULT, lightData, LIGHT_DATA_SIZE_DEFAULT);
+        webapi_Light& light = lightData.Lights[i];
+        const unsigned char* data = preset.data + i * LIGHT_DATA_ENTRY_SIZE;
+        light.has_firstLedIndex = true; light.firstLedIndex = data[0];
+        light.has_numLedsOnLight = true; light.numLedsOnLight = data[1];
+        light.has_xCoord = true; light.xCoord = data[2];
+        light.has_yCoord = true; light.yCoord = data[3];
+        light.has_GPIOPinOrNonButtonIndex = true; light.GPIOPinOrNonButtonIndex = data[4];
+        light.has_lightType = true; light.lightType = data[5];
+        light.has_inputSource = true; light.inputSource = (uint8_t)LightDataInputSource(data[5], data[6]);
     }
-    else if(presetIdx == 1 && strcmp(LIGHT_DATA_NAME_1, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_1 };
-        addPreset(LIGHT_DATA_NAME_1, lightData, LIGHT_DATA_SIZE_1);
-    }
-    else if(presetIdx == 2 && strcmp(LIGHT_DATA_NAME_2, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_2 };
-        addPreset(LIGHT_DATA_NAME_2, lightData, LIGHT_DATA_SIZE_2);
-    }
-    else if(presetIdx == 3 && strcmp(LIGHT_DATA_NAME_3, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_3 };
-        addPreset(LIGHT_DATA_NAME_3, lightData, LIGHT_DATA_SIZE_3);
-    }
-    else if(presetIdx == 4 && strcmp(LIGHT_DATA_NAME_4, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_4 };
-        addPreset(LIGHT_DATA_NAME_4, lightData, LIGHT_DATA_SIZE_4);
-    }
-    else if(presetIdx == 5 && strcmp(LIGHT_DATA_NAME_5, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_5 };
-        addPreset(LIGHT_DATA_NAME_5, lightData, LIGHT_DATA_SIZE_5);
-    }
-    else if(presetIdx == 6 && strcmp(LIGHT_DATA_NAME_6, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_6 };
-        addPreset(LIGHT_DATA_NAME_6, lightData, LIGHT_DATA_SIZE_6);
-    }
-    else if(presetIdx == 7 && strcmp(LIGHT_DATA_NAME_7, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_7 };
-        addPreset(LIGHT_DATA_NAME_7, lightData, LIGHT_DATA_SIZE_7);
-    }
-
-    if (!found) {
-        DynamicJsonDocument emptyDoc(16);
-        emptyDoc.to<JsonObject>();
-        return serialize_json(emptyDoc);
-    }
-
-    return serialize_json(outDoc);
+    return WebApi::toJSON(*response);
 }
 
 std::string getLightsPresets0() { return getLightsPresetsByIndex(0); }
@@ -1385,210 +1306,131 @@ std::string getLightsPresets7() { return getLightsPresetsByIndex(7); }
 
 std::string getLightsDataPresets()
 {
-    // A preset is an object of name and lightData, lightData holds the Lights array,
-    // and each light is an object of seven values
-    auto presetCapacity = [](const char* name, int32_t dataSize) -> size_t
+    std::string presets = "[";
+    for (size_t i = 0; i < std::size(LIGHTS_PRESETS); i++)
     {
-        if (strcmp(name, "") == 0)
-            return 0;
-        return JSON_OBJECT_SIZE(2) + JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(dataSize) + dataSize * JSON_OBJECT_SIZE(7);
-    };
-    // One slot per preset in the outer array, for the default preset and presets 1 to 7
-    const size_t capacity = JSON_ARRAY_SIZE(8)
-        + presetCapacity(LIGHT_DATA_NAME_DEFAULT, LIGHT_DATA_SIZE_DEFAULT)
-        + presetCapacity(LIGHT_DATA_NAME_1, LIGHT_DATA_SIZE_1)
-        + presetCapacity(LIGHT_DATA_NAME_2, LIGHT_DATA_SIZE_2)
-        + presetCapacity(LIGHT_DATA_NAME_3, LIGHT_DATA_SIZE_3)
-        + presetCapacity(LIGHT_DATA_NAME_4, LIGHT_DATA_SIZE_4)
-        + presetCapacity(LIGHT_DATA_NAME_5, LIGHT_DATA_SIZE_5)
-        + presetCapacity(LIGHT_DATA_NAME_6, LIGHT_DATA_SIZE_6)
-        + presetCapacity(LIGHT_DATA_NAME_7, LIGHT_DATA_SIZE_7);
-    // At most the 32 KB this reply used before, so larger presets are cut short as they were
-    DynamicJsonDocument outDoc(std::min(capacity, (size_t)(1024 * 32)));
-    JsonArray presetsArray = outDoc.to<JsonArray>();
-
-    auto addPreset = [&](const char* name, const unsigned char* data, int32_t dataSize)
-    {
-        if (strcmp(name, "") != 0) {
-            JsonObject preset = presetsArray.createNestedObject();
-            preset["name"] = name;
-
-            JsonObject lightDataObj = preset.createNestedObject("lightData");
-            JsonArray lightsList = lightDataObj.createNestedArray("Lights");
-
-            for (int lightsIndex = 0; lightsIndex < dataSize; ++lightsIndex)
-            {
-                int thisEntryIndex = lightsIndex * LIGHT_DATA_ENTRY_SIZE;
-                JsonObject light = lightsList.createNestedObject();
-                light["firstLedIndex"] = data[thisEntryIndex];
-                light["numLedsOnLight"] = data[thisEntryIndex+1];
-                light["xCoord"] = data[thisEntryIndex+2];
-                light["yCoord"] = data[thisEntryIndex+3];
-                light["GPIOPinOrNonButtonIndex"] = data[thisEntryIndex+4];
-                light["lightType"] = data[thisEntryIndex+5];
-                light["inputSource"] = (uint8_t)LightDataInputSource(data[thisEntryIndex+5], data[thisEntryIndex+6]);
-            }
-        }
-    };
-
-    if(strcmp(LIGHT_DATA_NAME_DEFAULT, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_DEFAULT };
-        addPreset(LIGHT_DATA_NAME_DEFAULT, lightData, LIGHT_DATA_SIZE_DEFAULT);
+        if (LIGHTS_PRESETS[i].name[0] == '\0')
+            continue;
+        if (presets.length() > 1)
+            presets.push_back(',');
+        presets.append(getLightsPresetsByIndex(i));
     }
-    if(strcmp(LIGHT_DATA_NAME_1, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_1 };
-        addPreset(LIGHT_DATA_NAME_1, lightData, LIGHT_DATA_SIZE_1);
-    }
-    if(strcmp(LIGHT_DATA_NAME_2, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_2 };
-        addPreset(LIGHT_DATA_NAME_2, lightData, LIGHT_DATA_SIZE_2);
-    }
-    if(strcmp(LIGHT_DATA_NAME_3, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_3 };
-        addPreset(LIGHT_DATA_NAME_3, lightData, LIGHT_DATA_SIZE_3);
-    }
-    if(strcmp(LIGHT_DATA_NAME_4, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_4 };
-        addPreset(LIGHT_DATA_NAME_4, lightData, LIGHT_DATA_SIZE_4);
-    }
-    if(strcmp(LIGHT_DATA_NAME_5, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_5 };
-        addPreset(LIGHT_DATA_NAME_5, lightData, LIGHT_DATA_SIZE_5);
-    }
-    if(strcmp(LIGHT_DATA_NAME_6, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_6 };
-        addPreset(LIGHT_DATA_NAME_6, lightData, LIGHT_DATA_SIZE_6);
-    }
-    if(strcmp(LIGHT_DATA_NAME_7, "") != 0) {
-        const unsigned char lightData[] = { LIGHT_DATA_7 };
-        addPreset(LIGHT_DATA_NAME_7, lightData, LIGHT_DATA_SIZE_7);
-    }
-
-    return serialize_json(outDoc);
+    presets.push_back(']');
+    return presets;
 }
 
-std::string setLightsToDefault()
+DataAndStatusCode setLightsToDefault()
 {
     DynamicJsonDocument doc = get_post_data();
-    AnimationStation & AnimStation = AnimationStation::getInstance();
+    webapi_LightsToDefaultRequest request = webapi_LightsToDefaultRequest_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()) || request.ResetName[0] == '\0')
+        return invalidRequest();
 
-    JsonObject docJson = doc.as<JsonObject>();
-    const char*  resetName = docJson["ResetName"];
-
-    if(strcmp(resetName, LIGHT_DATA_NAME_DEFAULT) == 0)
+    for (const auto& preset : LIGHTS_PRESETS)
     {
-        const unsigned char lightData[] = { LIGHT_DATA_DEFAULT };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
+        if (strcmp(request.ResetName, preset.name) == 0)
+        {
+            AnimationStation::getInstance().AssignLedPreset(preset.data, preset.dataSize);
+            break;
+        }
     }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_1) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_1 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_2) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_2 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_3) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_3 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_4) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_4 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_5) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_5 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_6) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_6 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-    else if(strcmp(resetName, LIGHT_DATA_NAME_7) == 0)
-    {
-        const unsigned char lightData[] = { LIGHT_DATA_7 };
-        AnimStation.AssignLedPreset(lightData, sizeof(lightData));
-    }
-
-    //AnimStation.setRestartLeds(true);
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
-void helperGetProfileFromJsonObject(AnimationProfile* Profile, JsonObject* JsonData)
+static_assert(std::extent_v<decltype(webapi_AnimationSettings::profiles)> == MAX_ANIMATION_PROFILES);
+static_assert(std::extent_v<decltype(webapi_AnimationSettings::customColors)> == MAX_CUSTOM_COLORS);
+static_assert(std::extent_v<decltype(webapi_AnimationProfile::notPressedStaticColors)> >= NUM_BANK0_GPIOS);
+static_assert(std::extent_v<decltype(webapi_AnimationProfile::nonButtonStaticColors)> == MAX_NON_BUTTON_LIGHT_COLOR_INDEXES);
+static_assert(std::extent_v<decltype(webapi_AnimationProfile::extNotPressedStaticColors)> == MAX_EXT_INPUT_LIGHT_COLOR_INDEXES);
+
+static void setAnimationProfile(AnimationProfile& profile, const webapi_AnimationProfile& request)
 {
-    Profile->bEnabled = (*JsonData)["bEnabled"].as<bool>();
-    Profile->baseNonPressedEffect = (AnimationNonPressedEffects)((*JsonData)["baseNonPressedEffect"].as<uint32_t>());
-    Profile->basePressedEffect = (AnimationPressedEffects)((*JsonData)["basePressedEffect"].as<uint32_t>());
-    Profile->baseCaseEffect = (AnimationNonPressedEffects)((*JsonData)["baseCaseEffect"].as<uint32_t>());
-    Profile->buttonPressHoldTimeInMs = (*JsonData)["buttonPressHoldTimeInMs"].as<uint32_t>();
-    Profile->buttonPressFadeOutTimeInMs = (*JsonData)["buttonPressFadeOutTimeInMs"].as<uint32_t>();
-    Profile->nonPressedSpecialColor = (*JsonData)["nonPressedSpecialColor"].as<uint32_t>();
-    Profile->bUseCaseLightsInPressedAnimations = (*JsonData)["bUseCaseLightsInPressedAnimations"].as<bool>();
-    Profile->pressedSpecialColor = (*JsonData)["pressedSpecialColor"].as<uint32_t>();
-    Profile->caseSpecialColor = (*JsonData)["caseSpecialColor"].as<uint32_t>();
-    Profile->baseCycleTime = (*JsonData)["baseCycleTime"].as<uint32_t>() - 1;
-    Profile->basePressedCycleTime = (*JsonData)["basePressedCycleTime"].as<uint32_t>() - 1;
-    Profile->baseCaseCycleTime = (*JsonData)["baseCaseCycleTime"].as<uint32_t>() - 1;
-    Profile->effectContextParam = (*JsonData)["nonPressedContextParam"].as<uint32_t>() & 0xFF;
-    Profile->effectContextParam += ((*JsonData)["pressedContextParam"].as<uint32_t>() & 0xFF) << 8;
-    Profile->effectContextParam += ((*JsonData)["caseContextParam"].as<uint32_t>() & 0xFF) << 16;
-    Profile->bNonPressedSpecialColorIsRainbow = (*JsonData)["bNonPressedSpecialColorIsRainbow"].as<bool>();
-    Profile->bPressedSpecialColorIsRainbow = (*JsonData)["bPressedSpecialColorIsRainbow"].as<bool>();
-    Profile->bCaseSpecialColorIsRainbow = (*JsonData)["bCaseSpecialColorIsRainbow"].as<bool>();
+    profile.bEnabled = request.bEnabled;
+    profile.baseNonPressedEffect = request.baseNonPressedEffect;
+    profile.basePressedEffect = request.basePressedEffect;
+    profile.baseCaseEffect = request.baseCaseEffect;
+    profile.buttonPressHoldTimeInMs = request.buttonPressHoldTimeInMs;
+    profile.buttonPressFadeOutTimeInMs = request.buttonPressFadeOutTimeInMs;
+    profile.nonPressedSpecialColor = request.nonPressedSpecialColor;
+    profile.pressedSpecialColor = request.pressedSpecialColor;
+    profile.caseSpecialColor = request.caseSpecialColor;
+    profile.bNonPressedSpecialColorIsRainbow = request.bNonPressedSpecialColorIsRainbow;
+    profile.bPressedSpecialColorIsRainbow = request.bPressedSpecialColorIsRainbow;
+    profile.bCaseSpecialColorIsRainbow = request.bCaseSpecialColorIsRainbow;
+    profile.bUseCaseLightsInPressedAnimations = request.bUseCaseLightsInPressedAnimations;
+    profile.baseCycleTime = request.baseCycleTime - 1;
+    profile.basePressedCycleTime = request.basePressedCycleTime - 1;
+    profile.baseCaseCycleTime = request.baseCaseCycleTime - 1;
+    profile.effectContextParam = (request.nonPressedContextParam & 0xFF)
+        | ((request.pressedContextParam & 0xFF) << 8)
+        | ((request.caseContextParam & 0xFF) << 16);
 
-    JsonArray notPressedStaticColorsList = (*JsonData)["notPressedStaticColors"];
-    JsonArray pressedStaticColorsList = (*JsonData)["pressedStaticColors"];
-    JsonArray nonButtonStaticColorsList = (*JsonData)["nonButtonStaticColors"];
-
-    memset(Profile->notPressedStaticColors.bytes, 0, NUM_BANK0_GPIOS);
-    memset(Profile->pressedStaticColors.bytes, 0, NUM_BANK0_GPIOS);
-    memset(Profile->nonButtonStaticColors.bytes, 0, MAX_NON_BUTTON_LIGHT_COLOR_INDEXES);
-
-    for(uint32_t i = 0; i < NUM_BANK0_GPIOS; i++){
-        Profile->notPressedStaticColors.bytes[i] = notPressedStaticColorsList[i].as<uint32_t>() & 0xFF;
-        Profile->pressedStaticColors.bytes[i] = pressedStaticColorsList[i].as<uint32_t>() & 0xFF;
-    }
-    Profile->notPressedStaticColors.size = NUM_BANK0_GPIOS;
-    Profile->pressedStaticColors.size = NUM_BANK0_GPIOS;
-    for(uint32_t i = 0; i < MAX_NON_BUTTON_LIGHT_COLOR_INDEXES; i++){
-        Profile->nonButtonStaticColors.bytes[i] = nonButtonStaticColorsList[i].as<uint32_t>() & 0xFF;
-    }
-    Profile->nonButtonStaticColors.size = MAX_NON_BUTTON_LIGHT_COLOR_INDEXES;
+    // The request is zero after the colors it has
+    memcpy(profile.notPressedStaticColors.bytes, request.notPressedStaticColors, NUM_BANK0_GPIOS);
+    profile.notPressedStaticColors.size = NUM_BANK0_GPIOS;
+    memcpy(profile.pressedStaticColors.bytes, request.pressedStaticColors, NUM_BANK0_GPIOS);
+    profile.pressedStaticColors.size = NUM_BANK0_GPIOS;
+    memcpy(profile.nonButtonStaticColors.bytes, request.nonButtonStaticColors, MAX_NON_BUTTON_LIGHT_COLOR_INDEXES);
+    profile.nonButtonStaticColors.size = MAX_NON_BUTTON_LIGHT_COLOR_INDEXES;
 
     // Older UIs and exports omit these
-    if ((*JsonData).containsKey("extNotPressedStaticColors") && (*JsonData).containsKey("extPressedStaticColors")) {
-        JsonArray extNotPressedStaticColorsList = (*JsonData)["extNotPressedStaticColors"];
-        JsonArray extPressedStaticColorsList = (*JsonData)["extPressedStaticColors"];
-        for(uint32_t i = 0; i < MAX_EXT_INPUT_LIGHT_COLOR_INDEXES; i++){
-            Profile->extNotPressedStaticColors.bytes[i] = extNotPressedStaticColorsList[i].as<uint32_t>() & 0xFF;
-            Profile->extPressedStaticColors.bytes[i] = extPressedStaticColorsList[i].as<uint32_t>() & 0xFF;
-        }
-        Profile->extNotPressedStaticColors.size = MAX_EXT_INPUT_LIGHT_COLOR_INDEXES;
-        Profile->extPressedStaticColors.size = MAX_EXT_INPUT_LIGHT_COLOR_INDEXES;
-        Profile->has_extNotPressedStaticColors = true;
-        Profile->has_extPressedStaticColors = true;
+    if (request.extNotPressedStaticColors_count && request.extPressedStaticColors_count) {
+        memcpy(profile.extNotPressedStaticColors.bytes, request.extNotPressedStaticColors, MAX_EXT_INPUT_LIGHT_COLOR_INDEXES);
+        profile.extNotPressedStaticColors.size = MAX_EXT_INPUT_LIGHT_COLOR_INDEXES;
+        memcpy(profile.extPressedStaticColors.bytes, request.extPressedStaticColors, MAX_EXT_INPUT_LIGHT_COLOR_INDEXES);
+        profile.extPressedStaticColors.size = MAX_EXT_INPUT_LIGHT_COLOR_INDEXES;
+        profile.has_extNotPressedStaticColors = true;
+        profile.has_extPressedStaticColors = true;
     }
 }
 
-// Fix issue here
-std::string setAnimationButtonTestMode()
+static void getAnimationProfile(webapi_AnimationProfile& response, const AnimationProfile& profile)
+{
+    response.has_bEnabled = true; response.bEnabled = profile.bEnabled;
+    response.has_baseNonPressedEffect = true; response.baseNonPressedEffect = profile.baseNonPressedEffect;
+    response.has_basePressedEffect = true; response.basePressedEffect = profile.basePressedEffect;
+    response.has_baseCaseEffect = true; response.baseCaseEffect = profile.baseCaseEffect;
+    response.has_buttonPressHoldTimeInMs = true; response.buttonPressHoldTimeInMs = profile.buttonPressHoldTimeInMs;
+    response.has_buttonPressFadeOutTimeInMs = true; response.buttonPressFadeOutTimeInMs = profile.buttonPressFadeOutTimeInMs;
+    response.has_nonPressedSpecialColor = true; response.nonPressedSpecialColor = profile.nonPressedSpecialColor;
+    response.has_pressedSpecialColor = true; response.pressedSpecialColor = profile.pressedSpecialColor;
+    response.has_caseSpecialColor = true; response.caseSpecialColor = profile.caseSpecialColor;
+    response.has_bNonPressedSpecialColorIsRainbow = true; response.bNonPressedSpecialColorIsRainbow = profile.bNonPressedSpecialColorIsRainbow;
+    response.has_bPressedSpecialColorIsRainbow = true; response.bPressedSpecialColorIsRainbow = profile.bPressedSpecialColorIsRainbow;
+    response.has_bCaseSpecialColorIsRainbow = true; response.bCaseSpecialColorIsRainbow = profile.bCaseSpecialColorIsRainbow;
+    response.has_bUseCaseLightsInPressedAnimations = true; response.bUseCaseLightsInPressedAnimations = profile.bUseCaseLightsInPressedAnimations;
+    response.has_baseCycleTime = true; response.baseCycleTime = profile.baseCycleTime + 1;
+    response.has_basePressedCycleTime = true; response.basePressedCycleTime = profile.basePressedCycleTime + 1;
+    response.has_baseCaseCycleTime = true; response.baseCaseCycleTime = profile.baseCaseCycleTime + 1;
+    response.has_nonPressedContextParam = true; response.nonPressedContextParam = profile.effectContextParam & 0xFF;
+    response.has_pressedContextParam = true; response.pressedContextParam = (profile.effectContextParam >> 8) & 0xFF;
+    response.has_caseContextParam = true; response.caseContextParam = (profile.effectContextParam >> 16) & 0xFF;
+
+    memcpy(response.notPressedStaticColors, profile.notPressedStaticColors.bytes, NUM_BANK0_GPIOS);
+    response.notPressedStaticColors_count = NUM_BANK0_GPIOS;
+    memcpy(response.pressedStaticColors, profile.pressedStaticColors.bytes, NUM_BANK0_GPIOS);
+    response.pressedStaticColors_count = NUM_BANK0_GPIOS;
+    memcpy(response.nonButtonStaticColors, profile.nonButtonStaticColors.bytes, MAX_NON_BUTTON_LIGHT_COLOR_INDEXES);
+    response.nonButtonStaticColors_count = MAX_NON_BUTTON_LIGHT_COLOR_INDEXES;
+    memcpy(response.extNotPressedStaticColors, profile.extNotPressedStaticColors.bytes, MAX_EXT_INPUT_LIGHT_COLOR_INDEXES);
+    response.extNotPressedStaticColors_count = MAX_EXT_INPUT_LIGHT_COLOR_INDEXES;
+    memcpy(response.extPressedStaticColors, profile.extPressedStaticColors.bytes, MAX_EXT_INPUT_LIGHT_COLOR_INDEXES);
+    response.extPressedStaticColors_count = MAX_EXT_INPUT_LIGHT_COLOR_INDEXES;
+}
+
+DataAndStatusCode setAnimationButtonTestMode()
 {
     AnimationStation & AnimStation = AnimationStation::getInstance();
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_AnimationTestModeRequest>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    JsonObject docJson = doc.as<JsonObject>();
-    JsonObject testOptions = docJson["TestData"];
-
-    AnimationStationTestMode testMode = (AnimationStationTestMode)(testOptions["testMode"].as<uint32_t>());
+    const webapi_AnimationTestMode& testOptions = request->TestData;
+    AnimationStationTestMode testMode = (AnimationStationTestMode)testOptions.testMode;
 
     //Get current max brightness
     const LEDOptions& ledOptions = Storage::getInstance().getLedOptions();
@@ -1599,57 +1441,53 @@ std::string setAnimationButtonTestMode()
     AnimationProfile testAnimProfile = AnimationProfile_init_zero;
     if(testMode == AnimationStationTestMode::AnimationStation_TestModeProfilePreview)
     {
-        JsonObject testProfile = testOptions["testProfile"];
-        helperGetProfileFromJsonObject(&testAnimProfile, &testProfile);
+        setAnimationProfile(testAnimProfile, testOptions.testProfile);
 
         //Allow instant testing of max brightness or brightness changes without saving
-        uint32_t checkedBrightnessMax = std::clamp<uint32_t>(testOptions["overrideMaxBrightness"].as<uint8_t>(), 0, 100);
-        overrideMaxBrightness = int(((float)checkedBrightnessMax * 2.55f) +  + 0.5f); //+0.5 to cause it to round to nearest number
+        uint32_t checkedBrightnessMax = std::clamp<uint32_t>(testOptions.overrideMaxBrightness, 0, 100);
+        overrideMaxBrightness = int(((float)checkedBrightnessMax * 2.55f) + 0.5f); //+0.5 to cause it to round to nearest number
         overrideMaxBrightness = std::clamp<uint32_t>(overrideMaxBrightness, 0, 255);
-        overrideBrightness = std::clamp<uint32_t>(testOptions["overrideBrightness"].as<uint8_t>(), 0, AnimStation.getBrightnessSteps());
+        overrideBrightness = std::clamp<uint32_t>(testOptions.overrideBrightness, 0, AnimStation.getBrightnessSteps());
 
         //Allow instant testing of custom colors without saving
-        JsonArray customColorsList = testOptions["overrideCustomColors"];
-        for(unsigned int customColorsIndex = 0; customColorsIndex < customColorsList.size(); ++customColorsIndex) {
-            AnimStation.SetTestCustomColor(customColorsIndex, customColorsList[customColorsIndex].as<uint32_t>());
+        for(unsigned int customColorsIndex = 0; customColorsIndex < testOptions.overrideCustomColors_count; ++customColorsIndex) {
+            AnimStation.SetTestCustomColor(customColorsIndex, testOptions.overrideCustomColors[customColorsIndex]);
         }
     }
 
     AnimStation.SetTestMode(testMode, &testAnimProfile, overrideBrightness, overrideMaxBrightness);
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
-std::string setAnimationButtonTestState()
+DataAndStatusCode setAnimationButtonTestState()
 {
-    AnimationStation & AnimStation = AnimationStation::getInstance();
     DynamicJsonDocument doc = get_post_data();
+    webapi_AnimationTestStateRequest request = webapi_AnimationTestStateRequest_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    JsonObject docJson = doc.as<JsonObject>();
-    JsonObject testOptions = docJson["TestLight"];
-    int testButton = testOptions["testID"].as<uint32_t>();
-    bool testIsNonButtonLight = testOptions["testIsNonButtonLight"].as<bool>();
-    LightInputSource testSource = helperGetLightInputSource(testOptions);
+    const webapi_AnimationTestLight& testLight = request.TestLight;
+    AnimationStation::getInstance().SetTestPinState(testLight.testID, testLight.testIsNonButtonLight, getLightInputSource(testLight.inputSource));
 
-    AnimStation.SetTestPinState(testButton, testIsNonButtonLight, testSource);
-
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 // Preview the lights and color format without saving them
-std::string setAnimationButtonTestLights()
+DataAndStatusCode setAnimationButtonTestLights()
 {
     AnimationStation & AnimStation = AnimationStation::getInstance();
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_AnimationTestLightsRequest>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    JsonObject docJson = doc.as<JsonObject>();
-    JsonObject testOptions = docJson["TestLights"];
-
-    uint32_t lightCount = helperGetLightsFromJsonArray(AnimStation.GetTestLights(), testOptions["Lights"]);
-    AnimStation.SetTestLights(lightCount, static_cast<LEDFormat>(testOptions["ledFormat"].as<uint32_t>()));
+    const webapi_AnimationTestLights& testLights = request->TestLights;
+    setLights(AnimStation.GetTestLights(), testLights.Lights, testLights.Lights_count);
+    AnimStation.SetTestLights(testLights.Lights_count, static_cast<LEDFormat>(testLights.ledFormat));
 
     // Returning the lights as well could use up the board's memory
-    return "{\"success\":true}";
+    return DataAndStatusCode(successResponse(), HttpStatusCode::_200);
 }
 
 std::string clearAnimationButtonTestMode()
@@ -1662,369 +1500,314 @@ std::string clearAnimationButtonTestMode()
     return serialize_json(doc);
 }
 
-std::string setAnimationProtoOptions()
+DataAndStatusCode setAnimationProtoOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_AnimationOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
+    const webapi_AnimationSettings& settings = request->AnimationOptions;
     AnimationOptions& options = Storage::getInstance().getAnimationOptions();
     AnimationStation& AnimStation = AnimationStation::getInstance();
 
-    JsonObject docJson = doc.as<JsonObject>();
-    JsonObject AnimOptions = docJson["AnimationOptions"];
-
-    options.brightness = AnimOptions["brightness"].as<uint32_t>();
-    options.brightness = std::clamp<uint32_t>(options.brightness, 0, AnimStation.getBrightnessSteps());
-    options.autoDisableTime = AnimOptions["idletimeout"].as<uint32_t>() * 1000;
-    const int32_t baseProfileIndex = AnimOptions["baseProfileIndex"] | -1;
-    options.baseProfileIndex = (baseProfileIndex >= -1 && baseProfileIndex < MAX_ANIMATION_PROFILES) ? baseProfileIndex : -1;
+    options.brightness = std::clamp<uint32_t>(settings.brightness, 0, AnimStation.getBrightnessSteps());
+    options.autoDisableTime = settings.idletimeout * 1000;
+    const bool hasBaseProfile = settings.has_baseProfileIndex && settings.baseProfileIndex >= -1 && settings.baseProfileIndex < MAX_ANIMATION_PROFILES;
+    options.baseProfileIndex = hasBaseProfile ? settings.baseProfileIndex : -1;
     AnimStation.SetSavedMode(options.baseProfileIndex);
-    JsonArray customColorsList = AnimOptions["customColors"];
-    options.customColors_count = std::min(customColorsList.size(), (size_t)MAX_CUSTOM_COLORS);
-    for(unsigned int customColorsIndex = 0; customColorsIndex < options.customColors_count; ++customColorsIndex) {
-        options.customColors[customColorsIndex] = customColorsList[customColorsIndex].as<uint32_t>();
-    }
-
-    JsonArray profilesList = AnimOptions["profiles"];
-    int profilesIndex = 0;
-    for (JsonObject profile : profilesList) {
-        helperGetProfileFromJsonObject(&(options.profiles[profilesIndex]), &profile);
-
-        profilesIndex = profilesIndex + 1;
-        if (profilesIndex >= MAX_ANIMATION_PROFILES)
-            break;
-    }
+    memcpy(options.customColors, settings.customColors, settings.customColors_count * sizeof(settings.customColors[0]));
+    options.customColors_count = settings.customColors_count;
+    for (pb_size_t i = 0; i < settings.profiles_count; i++)
+        setAnimationProfile(options.profiles[i], settings.profiles[i]);
 
     AnimStation.setRestartLeds(true);
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getAnimationProtoOptions()
 {
-    DynamicJsonDocument doc(LWIP_HTTPD_POST_MAX_PAYLOAD_LEN);
     const AnimationOptions& options = Storage::getInstance().getAnimationOptions();
     AnimationStation& AnimStation = AnimationStation::getInstance();
+    auto response = std::make_unique<webapi_AnimationOptions>();
 
-    uint32_t checkedBrightness = std::clamp<uint32_t>(options.brightness, 0, AnimStation.getBrightnessSteps());
+    response->has_AnimationOptions = true;
+    webapi_AnimationSettings& settings = response->AnimationOptions;
+    settings.has_brightness = true; settings.brightness = std::clamp<uint32_t>(options.brightness, 0, AnimStation.getBrightnessSteps());
+    settings.has_baseProfileIndex = true; settings.baseProfileIndex = AnimStation.GetSavedMode();
+    settings.has_idletimeout = true; settings.idletimeout = options.autoDisableTime / 1000;
+    memcpy(settings.customColors, options.customColors, options.customColors_count * sizeof(settings.customColors[0]));
+    settings.customColors_count = options.customColors_count;
+    for (int i = 0; i < MAX_ANIMATION_PROFILES; i++)
+        getAnimationProfile(settings.profiles[i], options.profiles[i]);
+    settings.profiles_count = MAX_ANIMATION_PROFILES;
 
-    JsonObject AnimOptions = doc.createNestedObject("AnimationOptions");
-    AnimOptions["brightness"] = checkedBrightness;
-    AnimOptions["baseProfileIndex"] = AnimStation.GetSavedMode();
-    AnimOptions["idletimeout"] = (options.autoDisableTime / 1000);
-    JsonArray customColorsList = AnimOptions.createNestedArray("customColors");
-    for (int customColorsIndex = 0; customColorsIndex < options.customColors_count; ++customColorsIndex)
-    {
-        customColorsList.add(options.customColors[customColorsIndex]);
-    }
-
-    JsonArray profileList = AnimOptions.createNestedArray("profiles");
-    for (int profilesIndex = 0; profilesIndex < MAX_ANIMATION_PROFILES; profilesIndex++)
-    {
-        JsonObject profile = profileList.createNestedObject();
-        profile["bEnabled"] = options.profiles[profilesIndex].bEnabled ? 1 : 0;
-        profile["baseNonPressedEffect"] = options.profiles[profilesIndex].baseNonPressedEffect;
-        profile["basePressedEffect"] = options.profiles[profilesIndex].basePressedEffect;
-        profile["buttonPressHoldTimeInMs"] = options.profiles[profilesIndex].buttonPressHoldTimeInMs;
-        profile["buttonPressFadeOutTimeInMs"] = options.profiles[profilesIndex].buttonPressFadeOutTimeInMs;
-        profile["nonPressedSpecialColor"] = options.profiles[profilesIndex].nonPressedSpecialColor;
-        profile["bUseCaseLightsInPressedAnimations"] = options.profiles[profilesIndex].bUseCaseLightsInPressedAnimations ? 1 : 0;
-        profile["baseCaseEffect"] = options.profiles[profilesIndex].baseCaseEffect;
-        profile["pressedSpecialColor"] = options.profiles[profilesIndex].pressedSpecialColor;
-        profile["caseSpecialColor"] = options.profiles[profilesIndex].caseSpecialColor;
-
-        profile["baseCycleTime"] = options.profiles[profilesIndex].baseCycleTime + 1;
-        profile["basePressedCycleTime"] = options.profiles[profilesIndex].basePressedCycleTime + 1;
-        profile["baseCaseCycleTime"] = options.profiles[profilesIndex].baseCaseCycleTime + 1;
-
-        profile["bNonPressedSpecialColorIsRainbow"] = options.profiles[profilesIndex].bNonPressedSpecialColorIsRainbow ? 1 : 0;
-        profile["bPressedSpecialColorIsRainbow"] = options.profiles[profilesIndex].bPressedSpecialColorIsRainbow ? 1 : 0;
-        profile["bCaseSpecialColorIsRainbow"] = options.profiles[profilesIndex].bCaseSpecialColorIsRainbow ? 1 : 0;
-
-        profile["nonPressedContextParam"] = options.profiles[profilesIndex].effectContextParam & 0xFF;
-        profile["pressedContextParam"] = (options.profiles[profilesIndex].effectContextParam >> 8) & 0xFF;
-        profile["caseContextParam"] = (options.profiles[profilesIndex].effectContextParam >> 16) & 0xFF;
-
-        JsonArray notPressedStaticColorsList = profile.createNestedArray("notPressedStaticColors");
-        JsonArray pressedStaticColorsList = profile.createNestedArray("pressedStaticColors");
-        JsonArray nonButtonStaticColorsList = profile.createNestedArray("nonButtonStaticColors");
-        for (unsigned int index = 0; index < NUM_BANK0_GPIOS; index++ ) {
-            notPressedStaticColorsList.add(options.profiles[profilesIndex].notPressedStaticColors.bytes[index]);
-            pressedStaticColorsList.add(options.profiles[profilesIndex].pressedStaticColors.bytes[index]);
-        }
-        
-        for (unsigned int index = 0; index < MAX_NON_BUTTON_LIGHT_COLOR_INDEXES; index++) {
-            nonButtonStaticColorsList.add(options.profiles[profilesIndex].nonButtonStaticColors.bytes[index]);
-        }
-
-        JsonArray extNotPressedStaticColorsList = profile.createNestedArray("extNotPressedStaticColors");
-        JsonArray extPressedStaticColorsList = profile.createNestedArray("extPressedStaticColors");
-        for (unsigned int index = 0; index < MAX_EXT_INPUT_LIGHT_COLOR_INDEXES; index++) {
-            extNotPressedStaticColorsList.add(options.profiles[profilesIndex].extNotPressedStaticColors.bytes[index]);
-            extPressedStaticColorsList.add(options.profiles[profilesIndex].extPressedStaticColors.bytes[index]);
-        }
-    }
-
-    return serialize_json(doc);
+    return WebApi::toJSON(*response);
 }
 
-std::string setPinMappings()
+static void setCorePin(GpioMappingInfo& mapping, const webapi_PinMapping& request)
+{
+    // setting a pin shouldn't change a new existing addon/reserved pin
+    if (!isAddonOrReserved(mapping.action) && !isAddonOrReserved(request.action))
+        setPinMapping(mapping, request);
+}
+
+DataAndStatusCode setPinMappings()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_PinMappings>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     GpioMappings& gpioMappings = Storage::getInstance().getGpioMappings();
-
-    char pinName[6];
-    for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
-        snprintf(pinName, 6, "pin%02d", (int)pin);
-        // setting a pin shouldn't change a new existing addon/reserved pin
-        if (gpioMappings.pins[pin].action != GpioAction::RESERVED &&
-                gpioMappings.pins[pin].action != GpioAction::ASSIGNED_TO_ADDON &&
-                (GpioAction)doc[pinName]["action"] != GpioAction::RESERVED &&
-                (GpioAction)doc[pinName]["action"] != GpioAction::ASSIGNED_TO_ADDON) {
-            gpioMappings.pins[pin].action = (GpioAction)doc[pinName]["action"];
-            gpioMappings.pins[pin].customButtonMask = (uint32_t)doc[pinName]["customButtonMask"];
-            gpioMappings.pins[pin].customDpadMask = (uint8_t)doc[pinName]["customDpadMask"];
-        }
-    }
-    size_t profileLabelSize = sizeof(gpioMappings.profileLabel);
-    strncpy(gpioMappings.profileLabel, doc["profileLabel"] | "", profileLabelSize - 1);
-    gpioMappings.profileLabel[profileLabelSize - 1] = '\0';
-    gpioMappings.enabled = doc["enabled"];
-    readInvertedPins(gpioMappings, doc.as<JsonVariantConst>());
-    readProfileSOCD(gpioMappings, doc.as<JsonVariantConst>());
+    setCorePin(gpioMappings.pins[0], request->pin00);
+    setCorePin(gpioMappings.pins[1], request->pin01);
+    setCorePin(gpioMappings.pins[2], request->pin02);
+    setCorePin(gpioMappings.pins[3], request->pin03);
+    setCorePin(gpioMappings.pins[4], request->pin04);
+    setCorePin(gpioMappings.pins[5], request->pin05);
+    setCorePin(gpioMappings.pins[6], request->pin06);
+    setCorePin(gpioMappings.pins[7], request->pin07);
+    setCorePin(gpioMappings.pins[8], request->pin08);
+    setCorePin(gpioMappings.pins[9], request->pin09);
+    setCorePin(gpioMappings.pins[10], request->pin10);
+    setCorePin(gpioMappings.pins[11], request->pin11);
+    setCorePin(gpioMappings.pins[12], request->pin12);
+    setCorePin(gpioMappings.pins[13], request->pin13);
+    setCorePin(gpioMappings.pins[14], request->pin14);
+    setCorePin(gpioMappings.pins[15], request->pin15);
+    setCorePin(gpioMappings.pins[16], request->pin16);
+    setCorePin(gpioMappings.pins[17], request->pin17);
+    setCorePin(gpioMappings.pins[18], request->pin18);
+    setCorePin(gpioMappings.pins[19], request->pin19);
+    setCorePin(gpioMappings.pins[20], request->pin20);
+    setCorePin(gpioMappings.pins[21], request->pin21);
+    setCorePin(gpioMappings.pins[22], request->pin22);
+    setCorePin(gpioMappings.pins[23], request->pin23);
+    setCorePin(gpioMappings.pins[24], request->pin24);
+    setCorePin(gpioMappings.pins[25], request->pin25);
+    setCorePin(gpioMappings.pins[26], request->pin26);
+    setCorePin(gpioMappings.pins[27], request->pin27);
+    setCorePin(gpioMappings.pins[28], request->pin28);
+    setCorePin(gpioMappings.pins[29], request->pin29);
+#if NUM_BANK0_GPIOS > 32
+    setCorePin(gpioMappings.pins[30], request->pin30);
+    setCorePin(gpioMappings.pins[31], request->pin31);
+    setCorePin(gpioMappings.pins[32], request->pin32);
+    setCorePin(gpioMappings.pins[33], request->pin33);
+    setCorePin(gpioMappings.pins[34], request->pin34);
+    setCorePin(gpioMappings.pins[35], request->pin35);
+    setCorePin(gpioMappings.pins[36], request->pin36);
+    setCorePin(gpioMappings.pins[37], request->pin37);
+    setCorePin(gpioMappings.pins[38], request->pin38);
+    setCorePin(gpioMappings.pins[39], request->pin39);
+    setCorePin(gpioMappings.pins[40], request->pin40);
+    setCorePin(gpioMappings.pins[41], request->pin41);
+    setCorePin(gpioMappings.pins[42], request->pin42);
+    setCorePin(gpioMappings.pins[43], request->pin43);
+    setCorePin(gpioMappings.pins[44], request->pin44);
+    setCorePin(gpioMappings.pins[45], request->pin45);
+    setCorePin(gpioMappings.pins[46], request->pin46);
+    setCorePin(gpioMappings.pins[47], request->pin47);
+#endif
+    setProfileFields(gpioMappings, *request);
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getPinMappings()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(500);
-    DynamicJsonDocument doc(capacity);
+    auto response = std::make_unique<webapi_PinMappings>();
+    getProfile(*response, Storage::getInstance().getGpioMappings());
+    return WebApi::toJSON(*response);
+}
 
-    GpioMappings& gpioMappings = Storage::getInstance().getGpioMappings();
+std::string getBootModeOptions()
+{
+    const BootModeOptions& bootModeOptions = Storage::getInstance().getBootModeOptions();
 
-    const auto writePinDoc = [&](const char* key, const GpioMappingInfo& value) -> void
+    webapi_BootModeOptions response = webapi_BootModeOptions_init_zero;
+    static_assert(std::size(response.inputModeMappings) == std::size(bootModeOptions.inputModeMappings));
+
+    response.has_enabled = true; response.enabled = bootModeOptions.enabled;
+    response.has_webConfigPinMask = true; response.webConfigPinMask = bootModeOptions.webConfigPinMask;
+    response.has_usbModePinMask = true; response.usbModePinMask = bootModeOptions.usbModePinMask;
+    response.inputModeMappings_count = bootModeOptions.inputModeMappings_count;
+    for (size_t i = 0; i < bootModeOptions.inputModeMappings_count; i++)
     {
-        writeDoc(doc, key, "action", value.action);
-        writeDoc(doc, key, "customButtonMask", value.customButtonMask);
-        writeDoc(doc, key, "customDpadMask", value.customDpadMask);
-    };
-
-    writePinDoc("pin00", gpioMappings.pins[0]);
-    writePinDoc("pin01", gpioMappings.pins[1]);
-    writePinDoc("pin02", gpioMappings.pins[2]);
-    writePinDoc("pin03", gpioMappings.pins[3]);
-    writePinDoc("pin04", gpioMappings.pins[4]);
-    writePinDoc("pin05", gpioMappings.pins[5]);
-    writePinDoc("pin06", gpioMappings.pins[6]);
-    writePinDoc("pin07", gpioMappings.pins[7]);
-    writePinDoc("pin08", gpioMappings.pins[8]);
-    writePinDoc("pin09", gpioMappings.pins[9]);
-    writePinDoc("pin10", gpioMappings.pins[10]);
-    writePinDoc("pin11", gpioMappings.pins[11]);
-    writePinDoc("pin12", gpioMappings.pins[12]);
-    writePinDoc("pin13", gpioMappings.pins[13]);
-    writePinDoc("pin14", gpioMappings.pins[14]);
-    writePinDoc("pin15", gpioMappings.pins[15]);
-    writePinDoc("pin16", gpioMappings.pins[16]);
-    writePinDoc("pin17", gpioMappings.pins[17]);
-    writePinDoc("pin18", gpioMappings.pins[18]);
-    writePinDoc("pin19", gpioMappings.pins[19]);
-    writePinDoc("pin20", gpioMappings.pins[20]);
-    writePinDoc("pin21", gpioMappings.pins[21]);
-    writePinDoc("pin22", gpioMappings.pins[22]);
-    writePinDoc("pin23", gpioMappings.pins[23]);
-    writePinDoc("pin24", gpioMappings.pins[24]);
-    writePinDoc("pin25", gpioMappings.pins[25]);
-    writePinDoc("pin26", gpioMappings.pins[26]);
-    writePinDoc("pin27", gpioMappings.pins[27]);
-    writePinDoc("pin28", gpioMappings.pins[28]);
-    writePinDoc("pin29", gpioMappings.pins[29]);
-#if NUM_BANK0_GPIOS > 32
-    writePinDoc("pin30", gpioMappings.pins[30]);
-    writePinDoc("pin31", gpioMappings.pins[31]);
-    writePinDoc("pin32", gpioMappings.pins[32]);
-    writePinDoc("pin33", gpioMappings.pins[33]);
-    writePinDoc("pin34", gpioMappings.pins[34]);
-    writePinDoc("pin35", gpioMappings.pins[35]);
-    writePinDoc("pin36", gpioMappings.pins[36]);
-    writePinDoc("pin37", gpioMappings.pins[37]);
-    writePinDoc("pin38", gpioMappings.pins[38]);
-    writePinDoc("pin39", gpioMappings.pins[39]);
-    writePinDoc("pin40", gpioMappings.pins[40]);
-    writePinDoc("pin41", gpioMappings.pins[41]);
-    writePinDoc("pin42", gpioMappings.pins[42]);
-    writePinDoc("pin43", gpioMappings.pins[43]);
-    writePinDoc("pin44", gpioMappings.pins[44]);
-    writePinDoc("pin45", gpioMappings.pins[45]);
-    writePinDoc("pin46", gpioMappings.pins[46]);
-    writePinDoc("pin47", gpioMappings.pins[47]);
-#endif
-
-    writeDoc(doc, "profileLabel", gpioMappings.profileLabel);
-    doc["enabled"] = gpioMappings.enabled;
-    writeInvertedPins(doc.as<JsonVariant>(), gpioMappings);
-    writeProfileSOCD(doc.as<JsonVariant>(), gpioMappings);
-
-    return serialize_json(doc);
-}
-
-std::string getBootModeOptions() {
-	const size_t capacity = JSON_OBJECT_SIZE(100);
-	DynamicJsonDocument doc(capacity);
-
-	BootModeOptions& bootModeOptions = Storage::getInstance().getBootModeOptions();
-	auto &mappings = bootModeOptions.inputModeMappings;
-
-	writeDoc(doc, "enabled", bootModeOptions.enabled);
-	writeDoc(doc, "webConfigPinMask", bootModeOptions.webConfigPinMask);
-	writeDoc(doc, "usbModePinMask", bootModeOptions.usbModePinMask);
-
-	if (bootModeOptions.inputModeMappings_count == 0) {
-        doc.createNestedArray("inputModeMappings");
+        response.inputModeMappings[i].has_pinMask = true; response.inputModeMappings[i].pinMask = bootModeOptions.inputModeMappings[i].pinMask;
+        response.inputModeMappings[i].has_inputMode = true; response.inputModeMappings[i].inputMode = bootModeOptions.inputModeMappings[i].inputMode;
+        response.inputModeMappings[i].has_profileNumber = true; response.inputModeMappings[i].profileNumber = bootModeOptions.inputModeMappings[i].profileNumber;
     }
-	for (int i = 0; i < bootModeOptions.inputModeMappings_count; i++) {
-		writeDoc(doc, "inputModeMappings", i, "pinMask", mappings[i].pinMask);
-		writeDoc(doc, "inputModeMappings", i, "inputMode", mappings[i].inputMode);
-		writeDoc(doc, "inputModeMappings", i, "profileNumber", mappings[i].profileNumber);
-	}
 
-	return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
-std::string setBootModeOptions() {
-	BootModeOptions& bootModeOptions = Storage::getInstance().getBootModeOptions();
-
-	DynamicJsonDocument doc = get_post_data();
-    JsonObject options = doc.as<JsonObject>();
-
-	bootModeOptions.enabled = options["enabled"].as<bool>();
-	const int64_t webConfigPinMask = options["webConfigPinMask"] | int64_t{0};
-	const int64_t usbModePinMask = options["usbModePinMask"] | int64_t{0};
-	bootModeOptions.webConfigPinMask = webConfigPinMask > 0 ? webConfigPinMask : 0;
-	bootModeOptions.usbModePinMask = usbModePinMask > 0 ? usbModePinMask : 0;
-
-    JsonArray mappings = options["inputModeMappings"];
-
-    size_t i = 0;
-    for (JsonObject mapping : mappings) {
-		bootModeOptions.inputModeMappings[i].pinMask = mapping["pinMask"] | int64_t{-1};
-		bootModeOptions.inputModeMappings[i].inputMode = mapping["inputMode"].as<InputMode>();
-		bootModeOptions.inputModeMappings[i].profileNumber = mapping["profileNumber"].as<uint32_t>();
-		if (++i >= MAX_MAPPED_INPUT_MODES) {
-			break;
-		}
-	}
-	bootModeOptions.inputModeMappings_count = i;
-
-	EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-	return serialize_json(doc);
-}
-
-static const std::pair<const char*, uint8_t KeyboardMapping::*> keyboardMappingFields[] = {
-    { "Up", &KeyboardMapping::keyDpadUp },
-    { "Down", &KeyboardMapping::keyDpadDown },
-    { "Left", &KeyboardMapping::keyDpadLeft },
-    { "Right", &KeyboardMapping::keyDpadRight },
-    { "B1", &KeyboardMapping::keyButtonB1 },
-    { "B2", &KeyboardMapping::keyButtonB2 },
-    { "B3", &KeyboardMapping::keyButtonB3 },
-    { "B4", &KeyboardMapping::keyButtonB4 },
-    { "L1", &KeyboardMapping::keyButtonL1 },
-    { "R1", &KeyboardMapping::keyButtonR1 },
-    { "L2", &KeyboardMapping::keyButtonL2 },
-    { "R2", &KeyboardMapping::keyButtonR2 },
-    { "S1", &KeyboardMapping::keyButtonS1 },
-    { "S2", &KeyboardMapping::keyButtonS2 },
-    { "L3", &KeyboardMapping::keyButtonL3 },
-    { "R3", &KeyboardMapping::keyButtonR3 },
-    { "A1", &KeyboardMapping::keyButtonA1 },
-    { "A2", &KeyboardMapping::keyButtonA2 },
-    { "A3", &KeyboardMapping::keyButtonA3 },
-    { "A4", &KeyboardMapping::keyButtonA4 },
-    { "E1", &KeyboardMapping::keyButtonE1 },
-    { "E2", &KeyboardMapping::keyButtonE2 },
-    { "E3", &KeyboardMapping::keyButtonE3 },
-    { "E4", &KeyboardMapping::keyButtonE4 },
-    { "E5", &KeyboardMapping::keyButtonE5 },
-    { "E6", &KeyboardMapping::keyButtonE6 },
-    { "E7", &KeyboardMapping::keyButtonE7 },
-    { "E8", &KeyboardMapping::keyButtonE8 },
-    { "E9", &KeyboardMapping::keyButtonE9 },
-    { "E10", &KeyboardMapping::keyButtonE10 },
-    { "E11", &KeyboardMapping::keyButtonE11 },
-    { "E12", &KeyboardMapping::keyButtonE12 },
-};
-
-// A mapping with no keyboardButtonMask, as in an older backup, leaves the mask as it is
-static void readKeyboardMapping(KeyboardMapping& mapping, uint32_t& buttonMask, JsonVariantConst json)
-{
-    for (const auto& [key, field] : keyboardMappingFields)
-        mapping.*field = json[key];
-    if (!json["keyboardButtonMask"].isNull())
-        buttonMask = json["keyboardButtonMask"];
-}
-
-static void writeKeyboardMapping(JsonObject json, const KeyboardMapping& mapping, uint32_t buttonMask)
-{
-    for (const auto& [key, field] : keyboardMappingFields)
-        json[key] = mapping.*field;
-    json["keyboardButtonMask"] = buttonMask;
-}
-
-std::string setKeyMappings()
+DataAndStatusCode setBootModeOptions()
 {
     DynamicJsonDocument doc = get_post_data();
-    readKeyboardMapping(Storage::getInstance().getKeyboardMapping(),
-        Storage::getInstance().getGpioMappings().keyboardButtonMask, doc.as<JsonVariantConst>());
+    webapi_BootModeOptions request = webapi_BootModeOptions_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
+    BootModeOptions& bootModeOptions = Storage::getInstance().getBootModeOptions();
+
+    if (request.has_enabled) bootModeOptions.enabled = request.enabled;
+    if (request.has_webConfigPinMask) bootModeOptions.webConfigPinMask = std::max<int64_t>(request.webConfigPinMask, 0);
+    if (request.has_usbModePinMask) bootModeOptions.usbModePinMask = std::max<int64_t>(request.usbModePinMask, 0);
+
+    // A list has no has_XXX flag
+    if (doc.containsKey("inputModeMappings"))
+    {
+        bootModeOptions.inputModeMappings_count = request.inputModeMappings_count;
+        for (size_t i = 0; i < request.inputModeMappings_count; i++)
+        {
+            const webapi_InputModeMapping& mapping = request.inputModeMappings[i];
+            bootModeOptions.inputModeMappings[i].pinMask = mapping.has_pinMask ? mapping.pinMask : -1;
+            bootModeOptions.inputModeMappings[i].inputMode = mapping.inputMode;
+            bootModeOptions.inputModeMappings[i].profileNumber = mapping.profileNumber;
+        }
+    }
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
+}
 
-    return serialize_json(doc);
+static void setKeyboardMapping(KeyboardMapping& mapping, uint32_t& buttonMask, const webapi_KeyMappings& request)
+{
+    if (request.has_Up) mapping.keyDpadUp = request.Up;
+    if (request.has_Down) mapping.keyDpadDown = request.Down;
+    if (request.has_Left) mapping.keyDpadLeft = request.Left;
+    if (request.has_Right) mapping.keyDpadRight = request.Right;
+    if (request.has_B1) mapping.keyButtonB1 = request.B1;
+    if (request.has_B2) mapping.keyButtonB2 = request.B2;
+    if (request.has_B3) mapping.keyButtonB3 = request.B3;
+    if (request.has_B4) mapping.keyButtonB4 = request.B4;
+    if (request.has_L1) mapping.keyButtonL1 = request.L1;
+    if (request.has_R1) mapping.keyButtonR1 = request.R1;
+    if (request.has_L2) mapping.keyButtonL2 = request.L2;
+    if (request.has_R2) mapping.keyButtonR2 = request.R2;
+    if (request.has_S1) mapping.keyButtonS1 = request.S1;
+    if (request.has_S2) mapping.keyButtonS2 = request.S2;
+    if (request.has_L3) mapping.keyButtonL3 = request.L3;
+    if (request.has_R3) mapping.keyButtonR3 = request.R3;
+    if (request.has_A1) mapping.keyButtonA1 = request.A1;
+    if (request.has_A2) mapping.keyButtonA2 = request.A2;
+    if (request.has_A3) mapping.keyButtonA3 = request.A3;
+    if (request.has_A4) mapping.keyButtonA4 = request.A4;
+    if (request.has_E1) mapping.keyButtonE1 = request.E1;
+    if (request.has_E2) mapping.keyButtonE2 = request.E2;
+    if (request.has_E3) mapping.keyButtonE3 = request.E3;
+    if (request.has_E4) mapping.keyButtonE4 = request.E4;
+    if (request.has_E5) mapping.keyButtonE5 = request.E5;
+    if (request.has_E6) mapping.keyButtonE6 = request.E6;
+    if (request.has_E7) mapping.keyButtonE7 = request.E7;
+    if (request.has_E8) mapping.keyButtonE8 = request.E8;
+    if (request.has_E9) mapping.keyButtonE9 = request.E9;
+    if (request.has_E10) mapping.keyButtonE10 = request.E10;
+    if (request.has_E11) mapping.keyButtonE11 = request.E11;
+    if (request.has_E12) mapping.keyButtonE12 = request.E12;
+    if (request.has_keyboardButtonMask) buttonMask = request.keyboardButtonMask;
+}
+
+static void getKeyboardMapping(webapi_KeyMappings& response, const KeyboardMapping& mapping, uint32_t buttonMask)
+{
+    response.has_Up = true; response.Up = mapping.keyDpadUp;
+    response.has_Down = true; response.Down = mapping.keyDpadDown;
+    response.has_Left = true; response.Left = mapping.keyDpadLeft;
+    response.has_Right = true; response.Right = mapping.keyDpadRight;
+    response.has_B1 = true; response.B1 = mapping.keyButtonB1;
+    response.has_B2 = true; response.B2 = mapping.keyButtonB2;
+    response.has_B3 = true; response.B3 = mapping.keyButtonB3;
+    response.has_B4 = true; response.B4 = mapping.keyButtonB4;
+    response.has_L1 = true; response.L1 = mapping.keyButtonL1;
+    response.has_R1 = true; response.R1 = mapping.keyButtonR1;
+    response.has_L2 = true; response.L2 = mapping.keyButtonL2;
+    response.has_R2 = true; response.R2 = mapping.keyButtonR2;
+    response.has_S1 = true; response.S1 = mapping.keyButtonS1;
+    response.has_S2 = true; response.S2 = mapping.keyButtonS2;
+    response.has_L3 = true; response.L3 = mapping.keyButtonL3;
+    response.has_R3 = true; response.R3 = mapping.keyButtonR3;
+    response.has_A1 = true; response.A1 = mapping.keyButtonA1;
+    response.has_A2 = true; response.A2 = mapping.keyButtonA2;
+    response.has_A3 = true; response.A3 = mapping.keyButtonA3;
+    response.has_A4 = true; response.A4 = mapping.keyButtonA4;
+    response.has_E1 = true; response.E1 = mapping.keyButtonE1;
+    response.has_E2 = true; response.E2 = mapping.keyButtonE2;
+    response.has_E3 = true; response.E3 = mapping.keyButtonE3;
+    response.has_E4 = true; response.E4 = mapping.keyButtonE4;
+    response.has_E5 = true; response.E5 = mapping.keyButtonE5;
+    response.has_E6 = true; response.E6 = mapping.keyButtonE6;
+    response.has_E7 = true; response.E7 = mapping.keyButtonE7;
+    response.has_E8 = true; response.E8 = mapping.keyButtonE8;
+    response.has_E9 = true; response.E9 = mapping.keyButtonE9;
+    response.has_E10 = true; response.E10 = mapping.keyButtonE10;
+    response.has_E11 = true; response.E11 = mapping.keyButtonE11;
+    response.has_E12 = true; response.E12 = mapping.keyButtonE12;
+    response.has_keyboardButtonMask = true; response.keyboardButtonMask = buttonMask;
+}
+
+DataAndStatusCode setKeyMappings()
+{
+    DynamicJsonDocument doc = get_post_data();
+    webapi_KeyMappings request = webapi_KeyMappings_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
+    setKeyboardMapping(Storage::getInstance().getKeyboardMapping(),
+        Storage::getInstance().getGpioMappings().keyboardButtonMask, request);
+
+    EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getKeyMappings()
 {
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(std::size(keyboardMappingFields) + 1));
-    writeKeyboardMapping(doc.to<JsonObject>(), Storage::getInstance().getKeyboardMapping(),
+    webapi_KeyMappings response = webapi_KeyMappings_init_zero;
+    getKeyboardMapping(response, Storage::getInstance().getKeyboardMapping(),
         Storage::getInstance().getGpioMappings().keyboardButtonMask);
 
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
-std::string setProfileKeyMappings()
+DataAndStatusCode setProfileKeyMappings()
 {
     DynamicJsonDocument doc = get_post_data();
-    ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
+    webapi_ProfileKeyMappings request = webapi_ProfileKeyMappings_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    pb_size_t index = 0;
-    for (JsonVariantConst mapping : doc["profiles"].as<JsonArrayConst>()) {
-        if (index >= profileOptions.gpioMappingsSets_count) break;
-        GpioMappings& profile = profileOptions.gpioMappingsSets[index++];
-        readKeyboardMapping(profile.keyboardMapping, profile.keyboardButtonMask, mapping);
+    ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
+    const pb_size_t count = std::min(request.profiles_count, profileOptions.gpioMappingsSets_count);
+    for (pb_size_t i = 0; i < count; i++)
+    {
+        GpioMappings& profile = profileOptions.gpioMappingsSets[i];
+        setKeyboardMapping(profile.keyboardMapping, profile.keyboardButtonMask, request.profiles[i]);
     }
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getProfileKeyMappings()
 {
     const ProfileOptions& profileOptions = Storage::getInstance().getProfileOptions();
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(1) + JSON_ARRAY_SIZE(profileOptions.gpioMappingsSets_count)
-        + profileOptions.gpioMappingsSets_count * JSON_OBJECT_SIZE(std::size(keyboardMappingFields) + 1));
 
-    JsonArray profiles = doc.createNestedArray("profiles");
-    for (pb_size_t i = 0; i < profileOptions.gpioMappingsSets_count; i++) {
+    webapi_ProfileKeyMappings response = webapi_ProfileKeyMappings_init_zero;
+    static_assert(std::size(response.profiles) == std::size(profileOptions.gpioMappingsSets));
+
+    response.profiles_count = profileOptions.gpioMappingsSets_count;
+    for (pb_size_t i = 0; i < response.profiles_count; i++)
+    {
         const GpioMappings& profile = profileOptions.gpioMappingsSets[i];
-        writeKeyboardMapping(profiles.createNestedObject(), profile.keyboardMapping, profile.keyboardButtonMask);
+        getKeyboardMapping(response.profiles[i], profile.keyboardMapping, profile.keyboardButtonMask);
     }
 
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
 std::string getPeripheralOptions()
@@ -2145,69 +1928,81 @@ std::string setPeripheralOptions()
     return serialize_json(doc);
 }
 
-std::string getExpansionPins()
+static_assert(PCF8575_PIN_COUNT == 16);
+
+static void getExpansionPin(webapi_ExpansionPin& response, const GpioMappingInfo& mapping)
 {
-    const size_t capacity = JSON_OBJECT_SIZE(100);
-    DynamicJsonDocument doc(capacity);
-    GpioMappingInfo* gpioMappings = Storage::getInstance().getAddonOptions().pcf8575Options.pins;
-    writeDoc(doc, "pins", "pcf8575", 0, "pin00", "option", gpioMappings[0].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin00", "direction", gpioMappings[0].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin01", "option", gpioMappings[1].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin01", "direction", gpioMappings[1].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin02", "option", gpioMappings[2].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin02", "direction", gpioMappings[2].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin03", "option", gpioMappings[3].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin03", "direction", gpioMappings[3].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin04", "option", gpioMappings[4].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin04", "direction", gpioMappings[4].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin05", "option", gpioMappings[5].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin05", "direction", gpioMappings[5].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin06", "option", gpioMappings[6].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin06", "direction", gpioMappings[6].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin07", "option", gpioMappings[7].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin07", "direction", gpioMappings[7].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin08", "option", gpioMappings[8].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin08", "direction", gpioMappings[8].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin09", "option", gpioMappings[9].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin09", "direction", gpioMappings[9].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin10", "option", gpioMappings[10].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin10", "direction", gpioMappings[10].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin11", "option", gpioMappings[11].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin11", "direction", gpioMappings[11].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin12", "option", gpioMappings[12].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin12", "direction", gpioMappings[12].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin13", "option", gpioMappings[13].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin13", "direction", gpioMappings[13].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin14", "option", gpioMappings[14].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin14", "direction", gpioMappings[14].direction);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin15", "option", gpioMappings[15].action);
-    writeDoc(doc, "pins", "pcf8575", 0, "pin15", "direction", gpioMappings[15].direction);
-    return serialize_json(doc);
+    response.has_option = true; response.option = mapping.action;
+    response.has_direction = true; response.direction = mapping.direction;
 }
 
-std::string setExpansionPins()
+std::string getExpansionPins()
+{
+    const GpioMappingInfo* gpioMappings = Storage::getInstance().getAddonOptions().pcf8575Options.pins;
+
+    webapi_ExpansionPins response = webapi_ExpansionPins_init_zero;
+    response.has_pins = true;
+    response.pins.pcf8575_count = 1;
+    webapi_PCF8575Pins& pins = response.pins.pcf8575[0];
+    pins.has_pin00 = true; getExpansionPin(pins.pin00, gpioMappings[0]);
+    pins.has_pin01 = true; getExpansionPin(pins.pin01, gpioMappings[1]);
+    pins.has_pin02 = true; getExpansionPin(pins.pin02, gpioMappings[2]);
+    pins.has_pin03 = true; getExpansionPin(pins.pin03, gpioMappings[3]);
+    pins.has_pin04 = true; getExpansionPin(pins.pin04, gpioMappings[4]);
+    pins.has_pin05 = true; getExpansionPin(pins.pin05, gpioMappings[5]);
+    pins.has_pin06 = true; getExpansionPin(pins.pin06, gpioMappings[6]);
+    pins.has_pin07 = true; getExpansionPin(pins.pin07, gpioMappings[7]);
+    pins.has_pin08 = true; getExpansionPin(pins.pin08, gpioMappings[8]);
+    pins.has_pin09 = true; getExpansionPin(pins.pin09, gpioMappings[9]);
+    pins.has_pin10 = true; getExpansionPin(pins.pin10, gpioMappings[10]);
+    pins.has_pin11 = true; getExpansionPin(pins.pin11, gpioMappings[11]);
+    pins.has_pin12 = true; getExpansionPin(pins.pin12, gpioMappings[12]);
+    pins.has_pin13 = true; getExpansionPin(pins.pin13, gpioMappings[13]);
+    pins.has_pin14 = true; getExpansionPin(pins.pin14, gpioMappings[14]);
+    pins.has_pin15 = true; getExpansionPin(pins.pin15, gpioMappings[15]);
+
+    return WebApi::toJSON(response);
+}
+
+static void setExpansionPin(GpioMappingInfo& mapping, const webapi_ExpansionPin& request)
+{
+    // setting a pin shouldn't change a new existing addon/reserved pin
+    if (request.has_option && !isAddonOrReserved(mapping.action) && !isAddonOrReserved(request.option))
+    {
+        mapping.action = request.option;
+        if (request.has_direction) mapping.direction = request.direction;
+    }
+}
+
+DataAndStatusCode setExpansionPins()
 {
     DynamicJsonDocument doc = get_post_data();
+    webapi_ExpansionPins request = webapi_ExpansionPins_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    GpioMappingInfo* gpioMappings = Storage::getInstance().getAddonOptions().pcf8575Options.pins;
-
-    char pinName[6];
-    for (uint16_t pin = 0; pin < 16; pin++) {
-        snprintf(pinName, 6, "pin%0*d", 2, pin);
-        // setting a pin shouldn't change a new existing addon/reserved pin
-        if (gpioMappings[pin].action != GpioAction::RESERVED &&
-                gpioMappings[pin].action != GpioAction::ASSIGNED_TO_ADDON &&
-                (GpioAction)doc["pins"]["pcf8575"][0][pinName]["option"] != GpioAction::RESERVED &&
-                (GpioAction)doc["pins"]["pcf8575"][0][pinName]["option"] != GpioAction::ASSIGNED_TO_ADDON) {
-            gpioMappings[pin].action = (GpioAction)doc["pins"]["pcf8575"][0][pinName]["option"];
-            gpioMappings[pin].direction = (GpioDirection)doc["pins"]["pcf8575"][0][pinName]["direction"];
-        }
-    }
-    Storage::getInstance().getAddonOptions().pcf8575Options.pins_count = 16;
+    PCF8575Options& pcf8575Options = Storage::getInstance().getAddonOptions().pcf8575Options;
+    const webapi_PCF8575Pins& pins = request.pins.pcf8575[0];
+    setExpansionPin(pcf8575Options.pins[0], pins.pin00);
+    setExpansionPin(pcf8575Options.pins[1], pins.pin01);
+    setExpansionPin(pcf8575Options.pins[2], pins.pin02);
+    setExpansionPin(pcf8575Options.pins[3], pins.pin03);
+    setExpansionPin(pcf8575Options.pins[4], pins.pin04);
+    setExpansionPin(pcf8575Options.pins[5], pins.pin05);
+    setExpansionPin(pcf8575Options.pins[6], pins.pin06);
+    setExpansionPin(pcf8575Options.pins[7], pins.pin07);
+    setExpansionPin(pcf8575Options.pins[8], pins.pin08);
+    setExpansionPin(pcf8575Options.pins[9], pins.pin09);
+    setExpansionPin(pcf8575Options.pins[10], pins.pin10);
+    setExpansionPin(pcf8575Options.pins[11], pins.pin11);
+    setExpansionPin(pcf8575Options.pins[12], pins.pin12);
+    setExpansionPin(pcf8575Options.pins[13], pins.pin13);
+    setExpansionPin(pcf8575Options.pins[14], pins.pin14);
+    setExpansionPin(pcf8575Options.pins[15], pins.pin15);
+    pcf8575Options.pins_count = PCF8575_PIN_COUNT;
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 static uint32_t calibrationMuxChannels = 0;
@@ -2220,33 +2015,31 @@ static float ema_smoothing;
 static uint32_t smoothingRead = 0;
 
 // Get the HE Trigger Options using our manual GPIO input and everything
-std::string setHETriggerOptions()
+DataAndStatusCode setHETriggerOptions()
 {
     DynamicJsonDocument doc = get_post_data();
-    calibrationMuxChannels = doc["muxChannels"];
-    calibrationSeparateSelectPins = doc["separateSelectPins"];
-    static const char* selectPinKeys[4] = { "selectPin0", "selectPin1", "selectPin2", "selectPin3" };
-    for (int i = 0; i < 4; i++) {
-        for (int b = 0; b < 4; b++) {
-            calibrationSelectPins[i][b] = doc["muxes"][i][selectPinKeys[b]] | -1;
-        }
-    }
-    if ( !calibrationSeparateSelectPins ) {
+    webapi_HETriggerOptions request = webapi_HETriggerOptions_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
+    calibrationMuxChannels = request.muxChannels;
+    calibrationSeparateSelectPins = request.separateSelectPins;
+    for (int mux = 0; mux < 4; mux++) {
         // Shared select lines: every mux mirrors mux 0.
-        for(int mux = 1; mux < 4; mux++) {
-            for(int i = 0; i < 4; i++) {
-                calibrationSelectPins[mux][i] = calibrationSelectPins[0][i];
-            }
-        }
+        const webapi_HETriggerMux& selectPins = request.muxes[calibrationSeparateSelectPins ? mux : 0];
+        calibrationSelectPins[mux][0] = selectPins.has_selectPin0 ? selectPins.selectPin0 : -1;
+        calibrationSelectPins[mux][1] = selectPins.has_selectPin1 ? selectPins.selectPin1 : -1;
+        calibrationSelectPins[mux][2] = selectPins.has_selectPin2 ? selectPins.selectPin2 : -1;
+        calibrationSelectPins[mux][3] = selectPins.has_selectPin3 ? selectPins.selectPin3 : -1;
     }
 
-    calibrationADCPins[0] = doc["muxADCPin0"] | -1;
-    calibrationADCPins[1] = doc["muxADCPin1"] | -1;
-    calibrationADCPins[2] = doc["muxADCPin2"] | -1;
-    calibrationADCPins[3] = doc["muxADCPin3"] | -1;
+    calibrationADCPins[0] = request.has_muxADCPin0 ? request.muxADCPin0 : -1;
+    calibrationADCPins[1] = request.has_muxADCPin1 ? request.muxADCPin1 : -1;
+    calibrationADCPins[2] = request.has_muxADCPin2 ? request.muxADCPin2 : -1;
+    calibrationADCPins[3] = request.has_muxADCPin3 ? request.muxADCPin3 : -1;
 
-    calibrationSmoothing = doc["heTriggerSmoothing"];
-    calibrationSmoothingFactor = doc["heTriggerSmoothingFactor"];
+    calibrationSmoothing = request.heTriggerSmoothing;
+    calibrationSmoothingFactor = request.heTriggerSmoothingFactor;
     ema_smoothing = (float)calibrationSmoothingFactor / 100.f; // 99 = max smoothing factor
 
     uint8_t pinStart, pinEnd;
@@ -2275,7 +2068,7 @@ std::string setHETriggerOptions()
         }
     }
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 #define ADC_MAX ((1 << 12) - 1) // 4095
@@ -2286,27 +2079,27 @@ uint16_t emaCalculation(uint16_t value, uint16_t previous) {
 }
 
 // Get the HE Trigger Calibration using our manual GPIO input and everything
-std::string getHETriggerVoltage()
+DataAndStatusCode getHETriggerVoltage()
 {
-    DynamicJsonDocument postDoc = get_post_data();
-    uint32_t id = postDoc["targetId"];
-    const size_t capacity = JSON_OBJECT_SIZE(20);
-    DynamicJsonDocument doc(capacity);
+    DynamicJsonDocument doc = get_post_data();
+    webapi_HETriggerVoltageRequest request = webapi_HETriggerVoltageRequest_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
+    const uint32_t id = request.targetId;
     uint32_t adcSelectPin = 0;
 
     // Mux Channels determines how many select pins we use
     if (calibrationMuxChannels == 1) {
         if ( id >= (uint32_t)HETriggerAddon::getMuxCount(1) ) {
-            doc["error"] = "id out of range";
-            return serialize_json(doc);
+            return DataAndStatusCode(errorResponse("id out of range"), HttpStatusCode::_200);
         }
         adcSelectPin = calibrationADCPins[id];
     } else if ( calibrationMuxChannels == 4) {
         uint32_t adcNum = id / 4;
         uint32_t channel = (id % 4);
         if ( adcNum >= (uint32_t)HETriggerAddon::getMuxCount(4) ) {
-            doc["error"] = "id out of 4-channel mux range";
-            return serialize_json(doc);
+            return DataAndStatusCode(errorResponse("id out of 4-channel mux range"), HttpStatusCode::_200);
         }
         adcSelectPin = calibrationADCPins[adcNum];
         gpio_put(calibrationSelectPins[adcNum][0], channel & 0x01);
@@ -2315,8 +2108,7 @@ std::string getHETriggerVoltage()
         uint32_t adcNum = id / 8;
         uint32_t channel = (id % 8);
         if ( adcNum >= (uint32_t)HETriggerAddon::getMuxCount(8) ) {
-            doc["error"] = "id out of 8-channel mux range";
-            return serialize_json(doc);
+            return DataAndStatusCode(errorResponse("id out of 8-channel mux range"), HttpStatusCode::_200);
         }
         adcSelectPin = calibrationADCPins[adcNum];
         gpio_put(calibrationSelectPins[adcNum][0], channel & 0x01);
@@ -2326,8 +2118,7 @@ std::string getHETriggerVoltage()
         uint32_t adcNum = id / 16;
         uint32_t channel = (id % 16);
         if ( adcNum >= (uint32_t)HETriggerAddon::getMuxCount(16) ) {
-            doc["error"] = "id out of 16-channel mux range";
-            return serialize_json(doc);
+            return DataAndStatusCode(errorResponse("id out of 16-channel mux range"), HttpStatusCode::_200);
         }
         adcSelectPin = calibrationADCPins[adcNum];
         gpio_put(calibrationSelectPins[adcNum][0], channel & 0x01);
@@ -2335,16 +2126,15 @@ std::string getHETriggerVoltage()
         gpio_put(calibrationSelectPins[adcNum][2], (channel >> 2) & 0x01);
         gpio_put(calibrationSelectPins[adcNum][3], (channel >> 3) & 0x01);
     } else {
-        doc["error"] = "mux channels incorrect";
-        return serialize_json(doc);
+        return DataAndStatusCode(errorResponse("mux channels incorrect"), HttpStatusCode::_200);
     }
 
     if (adcSelectPin < ADC_BASE_PIN || adcSelectPin >= ADC_BASE_PIN + NUM_ADC_CHANNELS - 1) {
-        doc["error"] = "adc pin out of range";
-        return serialize_json(doc);
+        return DataAndStatusCode(errorResponse("adc pin out of range"), HttpStatusCode::_200);
     }
     adc_select_input(adcSelectPin - ADC_BASE_PIN);
     // Web-Config triggers getHECalibration every 50ms, game controller triggers <1ms
+    webapi_HETriggerVoltage response = webapi_HETriggerVoltage_init_zero;
     if ( calibrationSmoothing ) {
         uint16_t read;
         for(int i = 0; i < 50; i++) {
@@ -2352,19 +2142,16 @@ std::string getHETriggerVoltage()
             read = emaCalculation(read, smoothingRead);
             smoothingRead = read;
         }
-        doc["voltage"] = read;
+        response.has_voltage = true; response.voltage = read;
     } else {
-        doc["voltage"] = adc_read();
+        response.has_voltage = true; response.voltage = adc_read();
     }
-    return serialize_json(doc);
+    return DataAndStatusCode(WebApi::toJSON(response), HttpStatusCode::_200);
 }
 
 // Reads every scanned trigger in one request for Quick Calibrate; unscanned triggers report -1.
 std::string getHETriggerVoltages()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(2) + JSON_ARRAY_SIZE(HETRIGGER_COUNT);
-    DynamicJsonDocument doc(capacity);
-
     const uint32_t muxChannels = calibrationMuxChannels;
     uint32_t selectBits;
     switch (muxChannels) {
@@ -2373,18 +2160,19 @@ std::string getHETriggerVoltages()
         case 8:  selectBits = 3; break;
         case 16: selectBits = 4; break;
         default:
-            doc["error"] = "mux channels incorrect";
-            return serialize_json(doc);
+            return errorResponse("mux channels incorrect");
     }
 
     const uint32_t muxCount = HETriggerAddon::getMuxCount(muxChannels);
-    JsonArray voltages = doc.createNestedArray("voltages");
+    webapi_HETriggerVoltages response = webapi_HETriggerVoltages_init_zero;
+    static_assert(std::size(response.voltages) == HETRIGGER_COUNT);
+    response.voltages_count = HETRIGGER_COUNT;
     for (uint32_t id = 0; id < HETRIGGER_COUNT; id++) {
         const uint32_t mux = id / muxChannels;
         const uint32_t channel = id % muxChannels;
         const Pin_t adcPin = mux < muxCount ? calibrationADCPins[mux] : -1;
         if (!AnalogInput::isAdcPin(adcPin)) {
-            voltages.add(-1);
+            response.voltages[id] = -1;
             continue;
         }
         for (uint32_t b = 0; b < selectBits; b++) {
@@ -2403,35 +2191,36 @@ std::string getHETriggerVoltages()
             }
             read = smoothed;
         }
-        voltages.add(read);
+        response.voltages[id] = read;
     }
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
 std::string getHETriggerCalibrations()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(500);
-    DynamicJsonDocument doc(capacity);
+    const HETriggerInfo* heTriggers = Storage::getInstance().getAddonOptions().heTriggerOptions.triggers;
 
-    HETriggerInfo * heTriggers = Storage::getInstance().getAddonOptions().heTriggerOptions.triggers;
+    // Store the message on the heap to avoid stack overflow
+    const auto response = std::make_unique<webapi_HETriggerCalibrations>();
+    static_assert(std::extent_v<decltype(webapi_HETriggerCalibrations::triggers)> == HETRIGGER_COUNT);
 
-    JsonArray triggerList = doc.createNestedArray("triggers");
-    for(int i = 0; i < 32; i++) {
-        JsonObject trigger = triggerList.createNestedObject();
-        trigger["action"] = heTriggers[i].action;
-        trigger["idle"] = heTriggers[i].idle;
-        trigger["active"] = heTriggers[i].active;
-        trigger["pressed"] = heTriggers[i].pressed;
-        trigger["is_polarized"] = heTriggers[i].is_polarized;
-        trigger["noise"] = heTriggers[i].noise;
-        trigger["rapidTrigger"] = heTriggers[i].rapidTrigger;
-        trigger["rtPressSensitivity"] = heTriggers[i].rtPressSensitivity;
-        trigger["rtReleaseSensitivity"] = heTriggers[i].rtReleaseSensitivity;
-        trigger["rtSeparateSensitivity"] = heTriggers[i].rtSeparateSensitivity;
-        trigger["rtContinuous"] = heTriggers[i].rtContinuous;
+    response->triggers_count = HETRIGGER_COUNT;
+    for (size_t i = 0; i < HETRIGGER_COUNT; i++)
+    {
+        response->triggers[i].has_action = true; response->triggers[i].action = heTriggers[i].action;
+        response->triggers[i].has_idle = true; response->triggers[i].idle = heTriggers[i].idle;
+        response->triggers[i].has_active = true; response->triggers[i].active = heTriggers[i].active;
+        response->triggers[i].has_pressed = true; response->triggers[i].pressed = heTriggers[i].pressed;
+        response->triggers[i].has_is_polarized = true; response->triggers[i].is_polarized = heTriggers[i].is_polarized;
+        response->triggers[i].has_noise = true; response->triggers[i].noise = heTriggers[i].noise;
+        response->triggers[i].has_rapidTrigger = true; response->triggers[i].rapidTrigger = heTriggers[i].rapidTrigger;
+        response->triggers[i].has_rtPressSensitivity = true; response->triggers[i].rtPressSensitivity = heTriggers[i].rtPressSensitivity;
+        response->triggers[i].has_rtReleaseSensitivity = true; response->triggers[i].rtReleaseSensitivity = heTriggers[i].rtReleaseSensitivity;
+        response->triggers[i].has_rtSeparateSensitivity = true; response->triggers[i].rtSeparateSensitivity = heTriggers[i].rtSeparateSensitivity;
+        response->triggers[i].has_rtContinuous = true; response->triggers[i].rtContinuous = heTriggers[i].rtContinuous;
     }
 
-    return serialize_json(doc);
+    return WebApi::toJSON(*response);
 }
 
 static float clampSwitchTravel(float travel)
@@ -2440,455 +2229,459 @@ static float clampSwitchTravel(float travel)
 }
 
 // Set Hall Effect Trigger Calibrations
-std::string setHETriggerCalibrations()
+DataAndStatusCode setHETriggerCalibrations()
 {
     DynamicJsonDocument doc = get_post_data();
-    HETriggerInfo * heTriggers = Storage::getInstance().getAddonOptions().heTriggerOptions.triggers;
-
-    for(int i = 0; i < 32; i++) {
-        heTriggers[i].action = doc["triggers"][i]["action"];
-        heTriggers[i].idle = doc["triggers"][i]["idle"];
-        heTriggers[i].active = doc["triggers"][i]["active"];
-        heTriggers[i].pressed = doc["triggers"][i]["pressed"];
-        heTriggers[i].is_polarized = doc["triggers"][i]["is_polarized"];
-        heTriggers[i].noise = doc["triggers"][i]["noise"];
-        heTriggers[i].rapidTrigger = doc["triggers"][i]["rapidTrigger"];
-        // Older backups have no sensitivities; derive them like the config migration does.
-        const int32_t legacySensitivity = heTriggers[i].noise + 1;
-        heTriggers[i].rtPressSensitivity = doc["triggers"][i]["rtPressSensitivity"] | legacySensitivity;
-        heTriggers[i].rtReleaseSensitivity = doc["triggers"][i]["rtReleaseSensitivity"] | legacySensitivity;
-        if (doc["triggers"][i]["rtSeparateSensitivity"] != nullptr)
-            heTriggers[i].rtSeparateSensitivity = doc["triggers"][i]["rtSeparateSensitivity"];
-        if (doc["triggers"][i]["rtContinuous"] != nullptr)
-            heTriggers[i].rtContinuous = doc["triggers"][i]["rtContinuous"];
-    }
+    // Store the message on the heap to avoid stack overflow
+    const auto message = std::make_unique<webapi_HETriggerCalibrationsRequest>();
+    webapi_HETriggerCalibrationsRequest& request = *message;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     HETriggerOptions& heTriggerOptions = Storage::getInstance().getAddonOptions().heTriggerOptions;
-    docToValue(heTriggerOptions.switchTravel, doc, "heTriggerSwitchTravel");
-    heTriggerOptions.switchTravel = clampSwitchTravel(heTriggerOptions.switchTravel);
-    heTriggerOptions.triggers_count = 32;
-    EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    for (size_t i = 0; i < request.triggers_count; i++)
+    {
+        const webapi_HETrigger& trigger = request.triggers[i];
+        HETriggerInfo& heTrigger = heTriggerOptions.triggers[i];
+        if (trigger.has_action) heTrigger.action = trigger.action;
+        if (trigger.has_idle) heTrigger.idle = trigger.idle;
+        if (trigger.has_active) heTrigger.active = trigger.active;
+        if (trigger.has_pressed) heTrigger.pressed = trigger.pressed;
+        if (trigger.has_is_polarized) heTrigger.is_polarized = trigger.is_polarized;
+        if (trigger.has_noise) heTrigger.noise = trigger.noise;
+        if (trigger.has_rapidTrigger) heTrigger.rapidTrigger = trigger.rapidTrigger;
+        if (trigger.has_rtSeparateSensitivity) heTrigger.rtSeparateSensitivity = trigger.rtSeparateSensitivity;
+        if (trigger.has_rtContinuous) heTrigger.rtContinuous = trigger.rtContinuous;
+        // Older backups have no sensitivities; derive them like the config migration does.
+        const int32_t legacySensitivity = heTrigger.noise + 1;
+        heTrigger.rtPressSensitivity = trigger.has_rtPressSensitivity ? trigger.rtPressSensitivity : legacySensitivity;
+        heTrigger.rtReleaseSensitivity = trigger.has_rtReleaseSensitivity ? trigger.rtReleaseSensitivity : legacySensitivity;
+    }
 
-    return serialize_json(doc);
+    if (request.has_heTriggerSwitchTravel) heTriggerOptions.switchTravel = request.heTriggerSwitchTravel;
+    heTriggerOptions.switchTravel = clampSwitchTravel(heTriggerOptions.switchTravel);
+    heTriggerOptions.triggers_count = HETRIGGER_COUNT;
+
+    EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 
 std::string getReactiveLEDs()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(100);
-    DynamicJsonDocument doc(capacity);
-    ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
+    const ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
 
-    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
-        writeDoc(doc, "leds", led, "pin", ledInfo[led].pin);
-        writeDoc(doc, "leds", led, "action", ledInfo[led].action);
-        writeDoc(doc, "leds", led, "modeDown", ledInfo[led].modeDown);
-        writeDoc(doc, "leds", led, "modeUp", ledInfo[led].modeUp);
+    webapi_ReactiveLEDs response = webapi_ReactiveLEDs_init_zero;
+    static_assert(std::size(response.leds) == REACTIVE_LED_COUNT);
+
+    response.leds_count = REACTIVE_LED_COUNT;
+    for (size_t led = 0; led < REACTIVE_LED_COUNT; led++)
+    {
+        response.leds[led].has_pin = true; response.leds[led].pin = ledInfo[led].pin;
+        response.leds[led].has_action = true; response.leds[led].action = ledInfo[led].action;
+        response.leds[led].has_modeDown = true; response.leds[led].modeDown = ledInfo[led].modeDown;
+        response.leds[led].has_modeUp = true; response.leds[led].modeUp = ledInfo[led].modeUp;
     }
 
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
-std::string setReactiveLEDs()
+DataAndStatusCode setReactiveLEDs()
 {
     DynamicJsonDocument doc = get_post_data();
+    webapi_ReactiveLEDs request = webapi_ReactiveLEDs_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    ReactiveLEDInfo* ledInfo = Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds;
-
-    for (uint16_t led = 0; led < REACTIVE_LED_COUNT; led++) {
-        if (doc["leds"][led].containsKey("pin")) {
-            Pin_t oldPin = ledInfo[led].pin;
-            ledInfo[led].pin = doc["leds"][led]["pin"];
-            cleanAddonGpioMappings(ledInfo[led].pin, oldPin);
-        }
-        ledInfo[led].action = doc["leds"][led]["action"];
-        ledInfo[led].modeDown = doc["leds"][led]["modeDown"];
-        ledInfo[led].modeUp = doc["leds"][led]["modeUp"];
+    ReactiveLEDOptions& reactiveLEDOptions = Storage::getInstance().getAddonOptions().reactiveLEDOptions;
+    for (size_t led = 0; led < request.leds_count; led++)
+    {
+        if (request.leds[led].has_pin) setAddonPin(reactiveLEDOptions.leds[led].pin, request.leds[led].pin);
+        if (request.leds[led].has_action) reactiveLEDOptions.leds[led].action = request.leds[led].action;
+        if (request.leds[led].has_modeDown) reactiveLEDOptions.leds[led].modeDown = request.leds[led].modeDown;
+        if (request.leds[led].has_modeUp) reactiveLEDOptions.leds[led].modeUp = request.leds[led].modeUp;
     }
-    Storage::getInstance().getAddonOptions().reactiveLEDOptions.leds_count = REACTIVE_LED_COUNT;
+    reactiveLEDOptions.leds_count = REACTIVE_LED_COUNT;
     markAddonGpioMappings();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
-std::string setAddonOptions()
+static_assert(TURBO_TOGGLE_SLOT_COUNT == 8);
+static_assert(ABSOLUTE_ANALOG_COUNT == 9);
+
+DataAndStatusCode setAddonOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_AddonsOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
-    AnalogOptions& analogOptions = Storage::getInstance().getAddonOptions().analogOptions;
-    docToPin(analogOptions.analogAdc1PinX, doc, "analogAdc1PinX");
-    docToPin(analogOptions.analogAdc1PinY, doc, "analogAdc1PinY");
-    docToValue(analogOptions.analogAdc1Mode, doc, "analogAdc1Mode");
-    docToValue(analogOptions.analogAdc1Invert, doc, "analogAdc1Invert");
-    docToPin(analogOptions.analogAdc2PinX, doc, "analogAdc2PinX");
-    docToPin(analogOptions.analogAdc2PinY, doc, "analogAdc2PinY");
-    docToValue(analogOptions.analogAdc2Mode, doc, "analogAdc2Mode");
-    docToValue(analogOptions.analogAdc2Invert, doc, "analogAdc2Invert");
-    docToValue(analogOptions.forced_circularity, doc, "forced_circularity");
-    docToValue(analogOptions.forced_circularity2, doc, "forced_circularity2");
-    docToValue(analogOptions.inner_deadzone, doc, "inner_deadzone");
-    docToValue(analogOptions.inner_deadzone2, doc, "inner_deadzone2");
-    docToValue(analogOptions.outer_deadzone, doc, "outer_deadzone");
-    docToValue(analogOptions.outer_deadzone2, doc, "outer_deadzone2");
-    docToValue(analogOptions.auto_calibrate, doc, "auto_calibrate");
-    docToValue(analogOptions.auto_calibrate2, doc, "auto_calibrate2");
-    docToValue(analogOptions.joystick_center_x, doc, "joystickCenterX");
-    docToValue(analogOptions.joystick_center_y, doc, "joystickCenterY");
-    docToValue(analogOptions.joystick_center_x2, doc, "joystickCenterX2");
-    docToValue(analogOptions.joystick_center_y2, doc, "joystickCenterY2");
-    docToValue(analogOptions.joystick_min_x, doc, "joystickMinX");
-    docToValue(analogOptions.joystick_max_x, doc, "joystickMaxX");
-    docToValue(analogOptions.joystick_min_y, doc, "joystickMinY");
-    docToValue(analogOptions.joystick_max_y, doc, "joystickMaxY");
-    docToValue(analogOptions.joystick_min_x2, doc, "joystickMinX2");
-    docToValue(analogOptions.joystick_max_x2, doc, "joystickMaxX2");
-    docToValue(analogOptions.joystick_min_y2, doc, "joystickMinY2");
-    docToValue(analogOptions.joystick_max_y2, doc, "joystickMaxY2");
-    docToValue(analogOptions.analog_smoothing, doc, "analog_smoothing");
-    docToValue(analogOptions.analog_smoothing2, doc, "analog_smoothing2");
-    docToValue(analogOptions.smoothing_factor, doc, "smoothing_factor");
-    docToValue(analogOptions.smoothing_factor2, doc, "smoothing_factor2");
-    docToValue(analogOptions.analog_error, doc, "analog_error");
-    docToValue(analogOptions.analog_error2, doc, "analog_error2");
-    docToValue(analogOptions.enabled, doc, "AnalogInputEnabled");
+    AddonOptions& addonOptions = Storage::getInstance().getAddonOptions();
 
-    BootselButtonOptions& bootselButtonOptions = Storage::getInstance().getAddonOptions().bootselButtonOptions;
-    docToValue(bootselButtonOptions.buttonMap, doc, "bootselButtonMap");
-    docToValue(bootselButtonOptions.enabled, doc, "BootselButtonAddonEnabled");
+    AnalogOptions& analogOptions = addonOptions.analogOptions;
+    if (request->has_analogAdc1PinX) setAddonPin(analogOptions.analogAdc1PinX, request->analogAdc1PinX);
+    if (request->has_analogAdc1PinY) setAddonPin(analogOptions.analogAdc1PinY, request->analogAdc1PinY);
+    if (request->has_analogAdc1Mode) analogOptions.analogAdc1Mode = request->analogAdc1Mode;
+    if (request->has_analogAdc1Invert) analogOptions.analogAdc1Invert = request->analogAdc1Invert;
+    if (request->has_analogAdc2PinX) setAddonPin(analogOptions.analogAdc2PinX, request->analogAdc2PinX);
+    if (request->has_analogAdc2PinY) setAddonPin(analogOptions.analogAdc2PinY, request->analogAdc2PinY);
+    if (request->has_analogAdc2Mode) analogOptions.analogAdc2Mode = request->analogAdc2Mode;
+    if (request->has_analogAdc2Invert) analogOptions.analogAdc2Invert = request->analogAdc2Invert;
+    if (request->has_forced_circularity) analogOptions.forced_circularity = request->forced_circularity;
+    if (request->has_forced_circularity2) analogOptions.forced_circularity2 = request->forced_circularity2;
+    if (request->has_inner_deadzone) analogOptions.inner_deadzone = request->inner_deadzone;
+    if (request->has_inner_deadzone2) analogOptions.inner_deadzone2 = request->inner_deadzone2;
+    if (request->has_outer_deadzone) analogOptions.outer_deadzone = request->outer_deadzone;
+    if (request->has_outer_deadzone2) analogOptions.outer_deadzone2 = request->outer_deadzone2;
+    if (request->has_auto_calibrate) analogOptions.auto_calibrate = request->auto_calibrate;
+    if (request->has_auto_calibrate2) analogOptions.auto_calibrate2 = request->auto_calibrate2;
+    if (request->has_joystickCenterX) analogOptions.joystick_center_x = request->joystickCenterX;
+    if (request->has_joystickCenterY) analogOptions.joystick_center_y = request->joystickCenterY;
+    if (request->has_joystickCenterX2) analogOptions.joystick_center_x2 = request->joystickCenterX2;
+    if (request->has_joystickCenterY2) analogOptions.joystick_center_y2 = request->joystickCenterY2;
+    if (request->has_joystickMinX) analogOptions.joystick_min_x = request->joystickMinX;
+    if (request->has_joystickMaxX) analogOptions.joystick_max_x = request->joystickMaxX;
+    if (request->has_joystickMinY) analogOptions.joystick_min_y = request->joystickMinY;
+    if (request->has_joystickMaxY) analogOptions.joystick_max_y = request->joystickMaxY;
+    if (request->has_joystickMinX2) analogOptions.joystick_min_x2 = request->joystickMinX2;
+    if (request->has_joystickMaxX2) analogOptions.joystick_max_x2 = request->joystickMaxX2;
+    if (request->has_joystickMinY2) analogOptions.joystick_min_y2 = request->joystickMinY2;
+    if (request->has_joystickMaxY2) analogOptions.joystick_max_y2 = request->joystickMaxY2;
+    if (request->has_analog_smoothing) analogOptions.analog_smoothing = request->analog_smoothing;
+    if (request->has_analog_smoothing2) analogOptions.analog_smoothing2 = request->analog_smoothing2;
+    if (request->has_smoothing_factor) analogOptions.smoothing_factor = request->smoothing_factor;
+    if (request->has_smoothing_factor2) analogOptions.smoothing_factor2 = request->smoothing_factor2;
+    if (request->has_analog_error) analogOptions.analog_error = request->analog_error;
+    if (request->has_analog_error2) analogOptions.analog_error2 = request->analog_error2;
+    if (request->has_AnalogInputEnabled) analogOptions.enabled = request->AnalogInputEnabled;
 
-    BuzzerOptions& buzzerOptions = Storage::getInstance().getAddonOptions().buzzerOptions;
-    docToPin(buzzerOptions.pin, doc, "buzzerPin");
-    docToValue(buzzerOptions.volume, doc, "buzzerVolume");
-    docToValue(buzzerOptions.enablePin, doc, "buzzerEnablePin");
-    docToValue(buzzerOptions.enabled, doc, "BuzzerSpeakerAddonEnabled");
-    size_t strSize = sizeof(buzzerOptions.songPattern);
-    strncpy(buzzerOptions.songPattern, doc["songPattern"], strSize - 1);
-    buzzerOptions.songPattern[strSize - 1] = '\0';
+    BootselButtonOptions& bootselButtonOptions = addonOptions.bootselButtonOptions;
+    if (request->has_bootselButtonMap) bootselButtonOptions.buttonMap = request->bootselButtonMap;
+    if (request->has_BootselButtonAddonEnabled) bootselButtonOptions.enabled = request->BootselButtonAddonEnabled;
 
-    DualDirectionalOptions& dualDirectionalOptions = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
-    docToValue(dualDirectionalOptions.dpadMode, doc, "dualDirDpadMode");
-    docToValue(dualDirectionalOptions.combineMode, doc, "dualDirCombineMode");
-    docToValue(dualDirectionalOptions.fourWayMode, doc, "dualDirFourWayMode");
-    docToValue(dualDirectionalOptions.enabled, doc, "DualDirectionalInputEnabled");
+    BuzzerOptions& buzzerOptions = addonOptions.buzzerOptions;
+    if (request->has_buzzerPin) setAddonPin(buzzerOptions.pin, request->buzzerPin);
+    if (request->has_buzzerVolume) buzzerOptions.volume = request->buzzerVolume;
+    if (request->has_buzzerEnablePin) buzzerOptions.enablePin = request->buzzerEnablePin;
+    if (request->has_BuzzerSpeakerAddonEnabled) buzzerOptions.enabled = request->BuzzerSpeakerAddonEnabled;
+    if (request->has_songPattern) copyString(buzzerOptions.songPattern, request->songPattern);
 
-    TiltOptions& tiltOptions = Storage::getInstance().getAddonOptions().tiltOptions;
-    docToValue(tiltOptions.factorTilt1LeftX, doc, "factorTilt1LeftX");
-    docToValue(tiltOptions.factorTilt1LeftY, doc, "factorTilt1LeftY");
-    docToValue(tiltOptions.factorTilt1RightX, doc, "factorTilt1RightX");
-    docToValue(tiltOptions.factorTilt1RightY, doc, "factorTilt1RightY");
-    docToValue(tiltOptions.factorTilt2LeftX, doc, "factorTilt2LeftX");
-    docToValue(tiltOptions.factorTilt2LeftY, doc, "factorTilt2LeftY");
-    docToValue(tiltOptions.factorTilt2RightX, doc, "factorTilt2RightX");
-    docToValue(tiltOptions.factorTilt2RightY, doc, "factorTilt2RightY");
-    docToValue(tiltOptions.tiltSOCDMode, doc, "tiltSOCDMode");
-    docToValue(tiltOptions.enabled, doc, "TiltInputEnabled");
+    DualDirectionalOptions& dualDirectionalOptions = addonOptions.dualDirectionalOptions;
+    if (request->has_dualDirDpadMode) dualDirectionalOptions.dpadMode = request->dualDirDpadMode;
+    if (request->has_dualDirCombineMode) dualDirectionalOptions.combineMode = request->dualDirCombineMode;
+    if (request->has_dualDirFourWayMode) dualDirectionalOptions.fourWayMode = request->dualDirFourWayMode;
+    if (request->has_DualDirectionalInputEnabled) dualDirectionalOptions.enabled = request->DualDirectionalInputEnabled;
 
-    FocusModeOptions& focusModeOptions = Storage::getInstance().getAddonOptions().focusModeOptions;
-    docToValue(focusModeOptions.buttonLockMask, doc, "focusModeButtonLockMask");
-    docToValue(focusModeOptions.buttonLockEnabled, doc, "focusModeButtonLockEnabled");
-    docToValue(focusModeOptions.macroLockEnabled, doc, "focusModeMacroLockEnabled");
-    docToValue(focusModeOptions.enabled, doc, "FocusModeAddonEnabled");
+    TiltOptions& tiltOptions = addonOptions.tiltOptions;
+    if (request->has_factorTilt1LeftX) tiltOptions.factorTilt1LeftX = request->factorTilt1LeftX;
+    if (request->has_factorTilt1LeftY) tiltOptions.factorTilt1LeftY = request->factorTilt1LeftY;
+    if (request->has_factorTilt1RightX) tiltOptions.factorTilt1RightX = request->factorTilt1RightX;
+    if (request->has_factorTilt1RightY) tiltOptions.factorTilt1RightY = request->factorTilt1RightY;
+    if (request->has_factorTilt2LeftX) tiltOptions.factorTilt2LeftX = request->factorTilt2LeftX;
+    if (request->has_factorTilt2LeftY) tiltOptions.factorTilt2LeftY = request->factorTilt2LeftY;
+    if (request->has_factorTilt2RightX) tiltOptions.factorTilt2RightX = request->factorTilt2RightX;
+    if (request->has_factorTilt2RightY) tiltOptions.factorTilt2RightY = request->factorTilt2RightY;
+    if (request->has_tiltSOCDMode) tiltOptions.tiltSOCDMode = request->tiltSOCDMode;
+    if (request->has_TiltInputEnabled) tiltOptions.enabled = request->TiltInputEnabled;
 
-    AnalogADS1115Options& analogADS1115Options = Storage::getInstance().getAddonOptions().analogADS1115Options;
-    docToValue(analogADS1115Options.enabled, doc, "I2CAnalog1115InputEnabled");
-    // docToValue(analogADS1115Options.channel_enabled, doc, "channelEnabled");
-    // docToValue(analogADS1115Options.channel_inner_deadzone_enabled, doc, "channelInnerDeadzoneEnable");
-    // docToValue(analogADS1115Options.channel_outer_deadzone_enabled, doc, "channelOuterDeadzoneEnable");
-    docToValue(analogADS1115Options.lxChannel, doc, "lxChannel");
-    docToValue(analogADS1115Options.lyChannel, doc, "lyChannel");
-    docToValue(analogADS1115Options.rxChannel, doc, "rxChannel");
-    docToValue(analogADS1115Options.ryChannel, doc, "ryChannel");
-    docToValue(analogADS1115Options.channel0InnerDeadzone, doc, "channel0InnerDeadzone");
-    docToValue(analogADS1115Options.channel1InnerDeadzone, doc, "channel1InnerDeadzone");
-    docToValue(analogADS1115Options.channel2InnerDeadzone, doc, "channel2InnerDeadzone");
-    docToValue(analogADS1115Options.channel3InnerDeadzone, doc, "channel3InnerDeadzone");
-    docToValue(analogADS1115Options.channel0OuterDeadzone, doc, "channel0OuterDeadzone");
-    docToValue(analogADS1115Options.channel1OuterDeadzone, doc, "channel1OuterDeadzone");
-    docToValue(analogADS1115Options.channel2OuterDeadzone, doc, "channel2OuterDeadzone");
-    docToValue(analogADS1115Options.channel3OuterDeadzone, doc, "channel3OuterDeadzone");
-    // docToValue(analogADS1115Options.invert_enabled, doc, "invertEnabled");
-    docToValue(analogADS1115Options.left_stick_deadzone_enabled, doc, "leftStickDeadzoneEnable");
-    docToValue(analogADS1115Options.right_stick_deadzone_enabled, doc, "rightStickDeadzoneEnable");
-    docToValue(analogADS1115Options.leftStickDeadzone, doc, "leftStickDeadzone");
-    docToValue(analogADS1115Options.rightStickDeadzone, doc, "rightStickDeadzone");
+    FocusModeOptions& focusModeOptions = addonOptions.focusModeOptions;
+    if (request->has_focusModeButtonLockMask) focusModeOptions.buttonLockMask = request->focusModeButtonLockMask;
+    if (request->has_focusModeButtonLockEnabled) focusModeOptions.buttonLockEnabled = request->focusModeButtonLockEnabled;
+    if (request->has_focusModeMacroLockEnabled) focusModeOptions.macroLockEnabled = request->focusModeMacroLockEnabled;
+    if (request->has_FocusModeAddonEnabled) focusModeOptions.enabled = request->FocusModeAddonEnabled;
 
-    HostLightingOptions& hostLightingOptions = Storage::getInstance().getAddonOptions().hostLightingOptions;
-    docToValue(hostLightingOptions.enabled, doc, "HostLightingAddonEnabled");
-    docToValue(hostLightingOptions.xinputMode, doc, "hostLightingXInputMode");
-    docToValue(hostLightingOptions.allowKeyboardMappingChanges, doc, "hostLightingAllowKeyboardMappingChanges");
+    AnalogADS1115Options& analogADS1115Options = addonOptions.analogADS1115Options;
+    if (request->has_I2CAnalog1115InputEnabled) analogADS1115Options.enabled = request->I2CAnalog1115InputEnabled;
+    if (request->has_lxChannel) analogADS1115Options.lxChannel = request->lxChannel;
+    if (request->has_lyChannel) analogADS1115Options.lyChannel = request->lyChannel;
+    if (request->has_rxChannel) analogADS1115Options.rxChannel = request->rxChannel;
+    if (request->has_ryChannel) analogADS1115Options.ryChannel = request->ryChannel;
+    if (request->has_channel0InnerDeadzone) analogADS1115Options.channel0InnerDeadzone = request->channel0InnerDeadzone;
+    if (request->has_channel1InnerDeadzone) analogADS1115Options.channel1InnerDeadzone = request->channel1InnerDeadzone;
+    if (request->has_channel2InnerDeadzone) analogADS1115Options.channel2InnerDeadzone = request->channel2InnerDeadzone;
+    if (request->has_channel3InnerDeadzone) analogADS1115Options.channel3InnerDeadzone = request->channel3InnerDeadzone;
+    if (request->has_channel0OuterDeadzone) analogADS1115Options.channel0OuterDeadzone = request->channel0OuterDeadzone;
+    if (request->has_channel1OuterDeadzone) analogADS1115Options.channel1OuterDeadzone = request->channel1OuterDeadzone;
+    if (request->has_channel2OuterDeadzone) analogADS1115Options.channel2OuterDeadzone = request->channel2OuterDeadzone;
+    if (request->has_channel3OuterDeadzone) analogADS1115Options.channel3OuterDeadzone = request->channel3OuterDeadzone;
+    if (request->has_leftStickDeadzoneEnable) analogADS1115Options.left_stick_deadzone_enabled = request->leftStickDeadzoneEnable;
+    if (request->has_rightStickDeadzoneEnable) analogADS1115Options.right_stick_deadzone_enabled = request->rightStickDeadzoneEnable;
+    if (request->has_leftStickDeadzone) analogADS1115Options.leftStickDeadzone = request->leftStickDeadzone;
+    if (request->has_rightStickDeadzone) analogADS1115Options.rightStickDeadzone = request->rightStickDeadzone;
 
-    LightingReportOptions& lightingReportOptions = Storage::getInstance().getAddonOptions().lightingReportOptions;
-    docToValue(lightingReportOptions.enabled, doc, "LightingReportAddonEnabled");
-    docToValue(lightingReportOptions.xinputMode, doc, "lightingReportXInputMode");
+    HostLightingOptions& hostLightingOptions = addonOptions.hostLightingOptions;
+    if (request->has_HostLightingAddonEnabled) hostLightingOptions.enabled = request->HostLightingAddonEnabled;
+    if (request->has_hostLightingXInputMode) hostLightingOptions.xinputMode = request->hostLightingXInputMode;
+    if (request->has_hostLightingAllowKeyboardMappingChanges) hostLightingOptions.allowKeyboardMappingChanges = request->hostLightingAllowKeyboardMappingChanges;
 
-    AnalogADS1219Options& analogADS1219Options = Storage::getInstance().getAddonOptions().analogADS1219Options;
-    docToValue(analogADS1219Options.enabled, doc, "I2CAnalog1219InputEnabled");
+    LightingReportOptions& lightingReportOptions = addonOptions.lightingReportOptions;
+    if (request->has_LightingReportAddonEnabled) lightingReportOptions.enabled = request->LightingReportAddonEnabled;
+    if (request->has_lightingReportXInputMode) lightingReportOptions.xinputMode = request->lightingReportXInputMode;
 
+    AnalogADS1219Options& analogADS1219Options = addonOptions.analogADS1219Options;
+    if (request->has_I2CAnalog1219InputEnabled) analogADS1219Options.enabled = request->I2CAnalog1219InputEnabled;
 
-    ReverseOptions& reverseOptions = Storage::getInstance().getAddonOptions().reverseOptions;
-    docToValue(reverseOptions.enabled, doc, "ReverseInputEnabled");
-    docToPin(reverseOptions.ledPin, doc, "reversePinLED");
-    docToValue(reverseOptions.actionUp, doc, "reverseActionUp");
-    docToValue(reverseOptions.actionDown, doc, "reverseActionDown");
-    docToValue(reverseOptions.actionLeft, doc, "reverseActionLeft");
-    docToValue(reverseOptions.actionRight, doc, "reverseActionRight");
+    ReverseOptions& reverseOptions = addonOptions.reverseOptions;
+    if (request->has_ReverseInputEnabled) reverseOptions.enabled = request->ReverseInputEnabled;
+    if (request->has_reversePinLED) setAddonPin(reverseOptions.ledPin, request->reversePinLED);
+    if (request->has_reverseActionUp) reverseOptions.actionUp = request->reverseActionUp;
+    if (request->has_reverseActionDown) reverseOptions.actionDown = request->reverseActionDown;
+    if (request->has_reverseActionLeft) reverseOptions.actionLeft = request->reverseActionLeft;
+    if (request->has_reverseActionRight) reverseOptions.actionRight = request->reverseActionRight;
 
-    ProfileSliderOptions& profileSliderOptions = Storage::getInstance().getAddonOptions().profileSliderOptions;
-    docToValue(profileSliderOptions.enabled, doc, "SliderProfileInputEnabled");
-    docToValue(profileSliderOptions.numPositions, doc, "sliderProfileNumPositions");
-    docToValue(profileSliderOptions.defaultProfile, doc, "sliderProfileDefaultProfile");
-    // Handle profile assignments array
+    ProfileSliderOptions& profileSliderOptions = addonOptions.profileSliderOptions;
+    if (request->has_SliderProfileInputEnabled) profileSliderOptions.enabled = request->SliderProfileInputEnabled;
+    if (request->has_sliderProfileNumPositions) profileSliderOptions.numPositions = request->sliderProfileNumPositions;
+    if (request->has_sliderProfileDefaultProfile) profileSliderOptions.defaultProfile = request->sliderProfileDefaultProfile;
     if (doc.containsKey("sliderProfileAssignments")) {
-        JsonArray profileArray = doc["sliderProfileAssignments"];
-        profileSliderOptions.profileAssignments_count = std::min(static_cast<size_t>(8), profileArray.size());
+        profileSliderOptions.profileAssignments_count = request->sliderProfileAssignments_count;
         for (size_t i = 0; i < profileSliderOptions.profileAssignments_count; i++) {
-            profileSliderOptions.profileAssignments[i] = profileArray[i];
+            profileSliderOptions.profileAssignments[i] = request->sliderProfileAssignments[i];
         }
     }
 
-    OnBoardLedOptions& onBoardLedOptions = Storage::getInstance().getAddonOptions().onBoardLedOptions;
-    docToValue(onBoardLedOptions.mode, doc, "onBoardLedMode");
-    docToValue(onBoardLedOptions.enabled, doc, "BoardLedAddonEnabled");
+    OnBoardLedOptions& onBoardLedOptions = addonOptions.onBoardLedOptions;
+    if (request->has_onBoardLedMode) onBoardLedOptions.mode = request->onBoardLedMode;
+    if (request->has_BoardLedAddonEnabled) onBoardLedOptions.enabled = request->BoardLedAddonEnabled;
 
-    TurboOptions& turboOptions = Storage::getInstance().getAddonOptions().turboOptions;
-    docToPin(turboOptions.ledPin, doc, "turboPinLED");
-    docToValue(turboOptions.shotCount, doc, "turboShotCount");
-    docToValue(turboOptions.shmupModeEnabled, doc, "shmupMode");
-    docToValue(turboOptions.shmupMixMode, doc, "shmupMixMode");
-    docToValue(turboOptions.shmupAlwaysOn1, doc, "shmupAlwaysOn1");
-    docToValue(turboOptions.shmupAlwaysOn2, doc, "shmupAlwaysOn2");
-    docToValue(turboOptions.shmupAlwaysOn3, doc, "shmupAlwaysOn3");
-    docToValue(turboOptions.shmupAlwaysOn4, doc, "shmupAlwaysOn4");
-    docToPin(turboOptions.shmupBtn1Pin, doc, "pinShmupBtn1");
-    docToPin(turboOptions.shmupBtn2Pin, doc, "pinShmupBtn2");
-    docToPin(turboOptions.shmupBtn3Pin, doc, "pinShmupBtn3");
-    docToPin(turboOptions.shmupBtn4Pin, doc, "pinShmupBtn4");
-    docToValue(turboOptions.shmupBtnMask1, doc, "shmupBtnMask1");
-    docToValue(turboOptions.shmupBtnMask2, doc, "shmupBtnMask2");
-    docToValue(turboOptions.shmupBtnMask3, doc, "shmupBtnMask3");
-    docToValue(turboOptions.shmupBtnMask4, doc, "shmupBtnMask4");
-    docToPin(turboOptions.shmupDialPin, doc, "pinShmupDial");
-    docToValue(turboOptions.turboLedType, doc, "turboLedType");
+    TurboOptions& turboOptions = addonOptions.turboOptions;
+    if (request->has_turboPinLED) setAddonPin(turboOptions.ledPin, request->turboPinLED);
+    if (request->has_turboShotCount) turboOptions.shotCount = request->turboShotCount;
+    if (request->has_shmupMode) turboOptions.shmupModeEnabled = request->shmupMode;
+    if (request->has_shmupMixMode) turboOptions.shmupMixMode = request->shmupMixMode;
+    if (request->has_shmupAlwaysOn1) turboOptions.shmupAlwaysOn1 = request->shmupAlwaysOn1;
+    if (request->has_shmupAlwaysOn2) turboOptions.shmupAlwaysOn2 = request->shmupAlwaysOn2;
+    if (request->has_shmupAlwaysOn3) turboOptions.shmupAlwaysOn3 = request->shmupAlwaysOn3;
+    if (request->has_shmupAlwaysOn4) turboOptions.shmupAlwaysOn4 = request->shmupAlwaysOn4;
+    if (request->has_pinShmupBtn1) setAddonPin(turboOptions.shmupBtn1Pin, request->pinShmupBtn1);
+    if (request->has_pinShmupBtn2) setAddonPin(turboOptions.shmupBtn2Pin, request->pinShmupBtn2);
+    if (request->has_pinShmupBtn3) setAddonPin(turboOptions.shmupBtn3Pin, request->pinShmupBtn3);
+    if (request->has_pinShmupBtn4) setAddonPin(turboOptions.shmupBtn4Pin, request->pinShmupBtn4);
+    if (request->has_shmupBtnMask1) turboOptions.shmupBtnMask1 = request->shmupBtnMask1;
+    if (request->has_shmupBtnMask2) turboOptions.shmupBtnMask2 = request->shmupBtnMask2;
+    if (request->has_shmupBtnMask3) turboOptions.shmupBtnMask3 = request->shmupBtnMask3;
+    if (request->has_shmupBtnMask4) turboOptions.shmupBtnMask4 = request->shmupBtnMask4;
+    if (request->has_pinShmupDial) setAddonPin(turboOptions.shmupDialPin, request->pinShmupDial);
+    if (request->has_turboLedType) turboOptions.turboLedType = request->turboLedType;
+    if (request->has_turboHoldToClear) turboOptions.holdToClear = request->turboHoldToClear;
+    if (request->has_turboHoldToClearTime) turboOptions.holdToClearTime = request->turboHoldToClearTime;
+    if (request->has_TurboInputEnabled) turboOptions.enabled = request->TurboInputEnabled;
+    if (request->has_turboToggle1Pin) setAddonPin(turboOptions.toggleSlots[0].pin, request->turboToggle1Pin);
+    if (request->has_turboToggle1ButtonMask) turboOptions.toggleSlots[0].buttonMask = request->turboToggle1ButtonMask;
+    if (request->has_turboToggle2Pin) setAddonPin(turboOptions.toggleSlots[1].pin, request->turboToggle2Pin);
+    if (request->has_turboToggle2ButtonMask) turboOptions.toggleSlots[1].buttonMask = request->turboToggle2ButtonMask;
+    if (request->has_turboToggle3Pin) setAddonPin(turboOptions.toggleSlots[2].pin, request->turboToggle3Pin);
+    if (request->has_turboToggle3ButtonMask) turboOptions.toggleSlots[2].buttonMask = request->turboToggle3ButtonMask;
+    if (request->has_turboToggle4Pin) setAddonPin(turboOptions.toggleSlots[3].pin, request->turboToggle4Pin);
+    if (request->has_turboToggle4ButtonMask) turboOptions.toggleSlots[3].buttonMask = request->turboToggle4ButtonMask;
+    if (request->has_turboToggle5Pin) setAddonPin(turboOptions.toggleSlots[4].pin, request->turboToggle5Pin);
+    if (request->has_turboToggle5ButtonMask) turboOptions.toggleSlots[4].buttonMask = request->turboToggle5ButtonMask;
+    if (request->has_turboToggle6Pin) setAddonPin(turboOptions.toggleSlots[5].pin, request->turboToggle6Pin);
+    if (request->has_turboToggle6ButtonMask) turboOptions.toggleSlots[5].buttonMask = request->turboToggle6ButtonMask;
+    if (request->has_turboToggle7Pin) setAddonPin(turboOptions.toggleSlots[6].pin, request->turboToggle7Pin);
+    if (request->has_turboToggle7ButtonMask) turboOptions.toggleSlots[6].buttonMask = request->turboToggle7ButtonMask;
+    if (request->has_turboToggle8Pin) setAddonPin(turboOptions.toggleSlots[7].pin, request->turboToggle8Pin);
+    if (request->has_turboToggle8ButtonMask) turboOptions.toggleSlots[7].buttonMask = request->turboToggle8ButtonMask;
+    turboOptions.toggleSlots_count = TURBO_TOGGLE_SLOT_COUNT;
     // A turbo LED pin only applies in PWM mode. Clear it otherwise, or the
     // boot migration sees NONE + a valid pin and flips the type back to PWM.
     if (turboOptions.turboLedType != PLED_TYPE_PWM)
         turboOptions.ledPin = -1;
-    docToValue(turboOptions.holdToClear, doc, "turboHoldToClear");
-    docToValue(turboOptions.holdToClearTime, doc, "turboHoldToClearTime");
-    for (int index = 0; index < TURBO_TOGGLE_SLOT_COUNT; index++) {
-        TurboToggleSlot& toggleSlot = turboOptions.toggleSlots[index];
-        docToPin(toggleSlot.pin, doc, TURBO_TOGGLE_KEYS[index].pin);
-        docToValue(toggleSlot.buttonMask, doc, TURBO_TOGGLE_KEYS[index].buttonMask);
-    }
-    turboOptions.toggleSlots_count = TURBO_TOGGLE_SLOT_COUNT;
-    docToValue(turboOptions.enabled, doc, "TurboInputEnabled");
 
-    WiiOptions& wiiOptions = Storage::getInstance().getAddonOptions().wiiOptions;
-    docToValue(wiiOptions.enabled, doc, "WiiExtensionAddonEnabled");
+    WiiOptions& wiiOptions = addonOptions.wiiOptions;
+    if (request->has_WiiExtensionAddonEnabled) wiiOptions.enabled = request->WiiExtensionAddonEnabled;
 
-    SNESOptions& snesOptions = Storage::getInstance().getAddonOptions().snesOptions;
-    docToValue(snesOptions.enabled, doc, "SNESpadAddonEnabled");
-    docToPin(snesOptions.clockPin, doc, "snesPadClockPin");
-    docToPin(snesOptions.latchPin, doc, "snesPadLatchPin");
-    docToPin(snesOptions.dataPin, doc, "snesPadDataPin");
+    SNESOptions& snesOptions = addonOptions.snesOptions;
+    if (request->has_SNESpadAddonEnabled) snesOptions.enabled = request->SNESpadAddonEnabled;
+    if (request->has_snesPadClockPin) setAddonPin(snesOptions.clockPin, request->snesPadClockPin);
+    if (request->has_snesPadLatchPin) setAddonPin(snesOptions.latchPin, request->snesPadLatchPin);
+    if (request->has_snesPadDataPin) setAddonPin(snesOptions.dataPin, request->snesPadDataPin);
 
-    KeyboardHostOptions& keyboardHostOptions = Storage::getInstance().getAddonOptions().keyboardHostOptions;
-    docToValue(keyboardHostOptions.enabled, doc, "KeyboardHostAddonEnabled");
-    docToValue(keyboardHostOptions.mapping.keyDpadUp, doc, "keyboardHostMap", "Up");
-    docToValue(keyboardHostOptions.mapping.keyDpadDown, doc, "keyboardHostMap", "Down");
-    docToValue(keyboardHostOptions.mapping.keyDpadLeft, doc, "keyboardHostMap", "Left");
-    docToValue(keyboardHostOptions.mapping.keyDpadRight, doc, "keyboardHostMap", "Right");
-    docToValue(keyboardHostOptions.mapping.keyButtonB1, doc, "keyboardHostMap", "B1");
-    docToValue(keyboardHostOptions.mapping.keyButtonB2, doc, "keyboardHostMap", "B2");
-    docToValue(keyboardHostOptions.mapping.keyButtonB3, doc, "keyboardHostMap", "B3");
-    docToValue(keyboardHostOptions.mapping.keyButtonB4, doc, "keyboardHostMap", "B4");
-    docToValue(keyboardHostOptions.mapping.keyButtonL1, doc, "keyboardHostMap", "L1");
-    docToValue(keyboardHostOptions.mapping.keyButtonR1, doc, "keyboardHostMap", "R1");
-    docToValue(keyboardHostOptions.mapping.keyButtonL2, doc, "keyboardHostMap", "L2");
-    docToValue(keyboardHostOptions.mapping.keyButtonR2, doc, "keyboardHostMap", "R2");
-    docToValue(keyboardHostOptions.mapping.keyButtonS1, doc, "keyboardHostMap", "S1");
-    docToValue(keyboardHostOptions.mapping.keyButtonS2, doc, "keyboardHostMap", "S2");
-    docToValue(keyboardHostOptions.mapping.keyButtonL3, doc, "keyboardHostMap", "L3");
-    docToValue(keyboardHostOptions.mapping.keyButtonR3, doc, "keyboardHostMap", "R3");
-    docToValue(keyboardHostOptions.mapping.keyButtonA1, doc, "keyboardHostMap", "A1");
-    docToValue(keyboardHostOptions.mapping.keyButtonA2, doc, "keyboardHostMap", "A2");
-    docToValue(keyboardHostOptions.mapping.keyButtonA3, doc, "keyboardHostMap", "A3");
-    docToValue(keyboardHostOptions.mapping.keyButtonA4, doc, "keyboardHostMap", "A4");
-    docToValue(keyboardHostOptions.mouseLeft, doc, "keyboardHostMouseLeft");
-    docToValue(keyboardHostOptions.mouseMiddle, doc, "keyboardHostMouseMiddle");
-    docToValue(keyboardHostOptions.mouseRight, doc, "keyboardHostMouseRight");
-    docToValue(keyboardHostOptions.mouseSensitivity, doc, "keyboardHostMouseSensitivity");
-    docToValue(keyboardHostOptions.movementMode, doc, "keyboardHostMouseMovement");
-    docToValue(keyboardHostOptions.bootDelayEnabled, doc, "keyboardHostBootDelayEnabled");
-    docToValue(keyboardHostOptions.bootDelayMs, doc, "keyboardHostBootDelayMs");
+    KeyboardHostOptions& keyboardHostOptions = addonOptions.keyboardHostOptions;
+    if (request->has_KeyboardHostAddonEnabled) keyboardHostOptions.enabled = request->KeyboardHostAddonEnabled;
+    if (request->has_keyboardHostMouseLeft) keyboardHostOptions.mouseLeft = request->keyboardHostMouseLeft;
+    if (request->has_keyboardHostMouseMiddle) keyboardHostOptions.mouseMiddle = request->keyboardHostMouseMiddle;
+    if (request->has_keyboardHostMouseRight) keyboardHostOptions.mouseRight = request->keyboardHostMouseRight;
+    if (request->has_keyboardHostMouseSensitivity) keyboardHostOptions.mouseSensitivity = request->keyboardHostMouseSensitivity;
+    if (request->has_keyboardHostMouseMovement) keyboardHostOptions.movementMode = request->keyboardHostMouseMovement;
+    if (request->has_keyboardHostBootDelayEnabled) keyboardHostOptions.bootDelayEnabled = request->keyboardHostBootDelayEnabled;
+    if (request->has_keyboardHostBootDelayMs) keyboardHostOptions.bootDelayMs = request->keyboardHostBootDelayMs;
 
-    GamepadUSBHostOptions& gamepadUSBHostOptions = Storage::getInstance().getAddonOptions().gamepadUSBHostOptions;
-    docToValue(gamepadUSBHostOptions.enabled, doc, "GamepadUSBHostAddonEnabled");
+    KeyboardMapping& keyboardHostMapping = keyboardHostOptions.mapping;
+    const webapi_KeyboardHostMap& keyboardHostMap = request->keyboardHostMap;
+    if (keyboardHostMap.has_Up) keyboardHostMapping.keyDpadUp = keyboardHostMap.Up;
+    if (keyboardHostMap.has_Down) keyboardHostMapping.keyDpadDown = keyboardHostMap.Down;
+    if (keyboardHostMap.has_Left) keyboardHostMapping.keyDpadLeft = keyboardHostMap.Left;
+    if (keyboardHostMap.has_Right) keyboardHostMapping.keyDpadRight = keyboardHostMap.Right;
+    if (keyboardHostMap.has_B1) keyboardHostMapping.keyButtonB1 = keyboardHostMap.B1;
+    if (keyboardHostMap.has_B2) keyboardHostMapping.keyButtonB2 = keyboardHostMap.B2;
+    if (keyboardHostMap.has_B3) keyboardHostMapping.keyButtonB3 = keyboardHostMap.B3;
+    if (keyboardHostMap.has_B4) keyboardHostMapping.keyButtonB4 = keyboardHostMap.B4;
+    if (keyboardHostMap.has_L1) keyboardHostMapping.keyButtonL1 = keyboardHostMap.L1;
+    if (keyboardHostMap.has_R1) keyboardHostMapping.keyButtonR1 = keyboardHostMap.R1;
+    if (keyboardHostMap.has_L2) keyboardHostMapping.keyButtonL2 = keyboardHostMap.L2;
+    if (keyboardHostMap.has_R2) keyboardHostMapping.keyButtonR2 = keyboardHostMap.R2;
+    if (keyboardHostMap.has_S1) keyboardHostMapping.keyButtonS1 = keyboardHostMap.S1;
+    if (keyboardHostMap.has_S2) keyboardHostMapping.keyButtonS2 = keyboardHostMap.S2;
+    if (keyboardHostMap.has_L3) keyboardHostMapping.keyButtonL3 = keyboardHostMap.L3;
+    if (keyboardHostMap.has_R3) keyboardHostMapping.keyButtonR3 = keyboardHostMap.R3;
+    if (keyboardHostMap.has_A1) keyboardHostMapping.keyButtonA1 = keyboardHostMap.A1;
+    if (keyboardHostMap.has_A2) keyboardHostMapping.keyButtonA2 = keyboardHostMap.A2;
+    if (keyboardHostMap.has_A3) keyboardHostMapping.keyButtonA3 = keyboardHostMap.A3;
+    if (keyboardHostMap.has_A4) keyboardHostMapping.keyButtonA4 = keyboardHostMap.A4;
 
-    AnalogADS1256Options& ads1256Options = Storage::getInstance().getAddonOptions().analogADS1256Options;
-    docToValue(ads1256Options.enabled, doc, "Analog1256Enabled");
-    docToValue(ads1256Options.spiBlock, doc, "analog1256Block");
-    docToPin(ads1256Options.csPin, doc, "analog1256CsPin");
-    docToPin(ads1256Options.drdyPin, doc, "analog1256DrdyPin");
-    docToValue(ads1256Options.avdd, doc, "analog1256AnalogMax");
-    docToValue(ads1256Options.enableTriggers, doc, "analog1256EnableTriggers");
+    GamepadUSBHostOptions& gamepadUSBHostOptions = addonOptions.gamepadUSBHostOptions;
+    if (request->has_GamepadUSBHostAddonEnabled) gamepadUSBHostOptions.enabled = request->GamepadUSBHostAddonEnabled;
 
-    RotaryOptions& rotaryOptions = Storage::getInstance().getAddonOptions().rotaryOptions;
-    docToValue(rotaryOptions.enabled, doc, "RotaryAddonEnabled");
-    docToValue(rotaryOptions.encoderOne.enabled, doc, "encoderOneEnabled");
-    docToPin(rotaryOptions.encoderOne.pinA, doc, "encoderOnePinA");
-    docToPin(rotaryOptions.encoderOne.pinB, doc, "encoderOnePinB");
-    docToValue(rotaryOptions.encoderOne.mode, doc, "encoderOneMode");
-    docToValue(rotaryOptions.encoderOne.pulsesPerRevolution, doc, "encoderOnePPR");
-    docToValue(rotaryOptions.encoderOne.resetAfter, doc, "encoderOneResetAfter");
-    docToValue(rotaryOptions.encoderOne.allowWrapAround, doc, "encoderOneAllowWrapAround");
-    docToValue(rotaryOptions.encoderOne.multiplier, doc, "encoderOneMultiplier");
-    docToValue(rotaryOptions.encoderTwo.enabled, doc, "encoderTwoEnabled");
-    docToPin(rotaryOptions.encoderTwo.pinA, doc, "encoderTwoPinA");
-    docToPin(rotaryOptions.encoderTwo.pinB, doc, "encoderTwoPinB");
-    docToValue(rotaryOptions.encoderTwo.mode, doc, "encoderTwoMode");
-    docToValue(rotaryOptions.encoderTwo.pulsesPerRevolution, doc, "encoderTwoPPR");
-    docToValue(rotaryOptions.encoderTwo.resetAfter, doc, "encoderTwoResetAfter");
-    docToValue(rotaryOptions.encoderTwo.allowWrapAround, doc, "encoderTwoAllowWrapAround");
-    docToValue(rotaryOptions.encoderTwo.multiplier, doc, "encoderTwoMultiplier");
+    AnalogADS1256Options& analogADS1256Options = addonOptions.analogADS1256Options;
+    if (request->has_Analog1256Enabled) analogADS1256Options.enabled = request->Analog1256Enabled;
+    if (request->has_analog1256Block) analogADS1256Options.spiBlock = request->analog1256Block;
+    if (request->has_analog1256CsPin) setAddonPin(analogADS1256Options.csPin, request->analog1256CsPin);
+    if (request->has_analog1256DrdyPin) setAddonPin(analogADS1256Options.drdyPin, request->analog1256DrdyPin);
+    if (request->has_analog1256AnalogMax) analogADS1256Options.avdd = request->analog1256AnalogMax;
+    if (request->has_analog1256EnableTriggers) analogADS1256Options.enableTriggers = request->analog1256EnableTriggers;
 
-    PCF8575Options& pcf8575Options = Storage::getInstance().getAddonOptions().pcf8575Options;
-    docToValue(pcf8575Options.enabled, doc, "PCF8575AddonEnabled");
+    RotaryOptions& rotaryOptions = addonOptions.rotaryOptions;
+    if (request->has_RotaryAddonEnabled) rotaryOptions.enabled = request->RotaryAddonEnabled;
+    if (request->has_encoderOneEnabled) rotaryOptions.encoderOne.enabled = request->encoderOneEnabled;
+    if (request->has_encoderOnePinA) setAddonPin(rotaryOptions.encoderOne.pinA, request->encoderOnePinA);
+    if (request->has_encoderOnePinB) setAddonPin(rotaryOptions.encoderOne.pinB, request->encoderOnePinB);
+    if (request->has_encoderOneMode) rotaryOptions.encoderOne.mode = request->encoderOneMode;
+    if (request->has_encoderOnePPR) rotaryOptions.encoderOne.pulsesPerRevolution = request->encoderOnePPR;
+    if (request->has_encoderOneResetAfter) rotaryOptions.encoderOne.resetAfter = request->encoderOneResetAfter;
+    if (request->has_encoderOneAllowWrapAround) rotaryOptions.encoderOne.allowWrapAround = request->encoderOneAllowWrapAround;
+    if (request->has_encoderOneMultiplier) rotaryOptions.encoderOne.multiplier = request->encoderOneMultiplier;
+    if (request->has_encoderTwoEnabled) rotaryOptions.encoderTwo.enabled = request->encoderTwoEnabled;
+    if (request->has_encoderTwoPinA) setAddonPin(rotaryOptions.encoderTwo.pinA, request->encoderTwoPinA);
+    if (request->has_encoderTwoPinB) setAddonPin(rotaryOptions.encoderTwo.pinB, request->encoderTwoPinB);
+    if (request->has_encoderTwoMode) rotaryOptions.encoderTwo.mode = request->encoderTwoMode;
+    if (request->has_encoderTwoPPR) rotaryOptions.encoderTwo.pulsesPerRevolution = request->encoderTwoPPR;
+    if (request->has_encoderTwoResetAfter) rotaryOptions.encoderTwo.resetAfter = request->encoderTwoResetAfter;
+    if (request->has_encoderTwoAllowWrapAround) rotaryOptions.encoderTwo.allowWrapAround = request->encoderTwoAllowWrapAround;
+    if (request->has_encoderTwoMultiplier) rotaryOptions.encoderTwo.multiplier = request->encoderTwoMultiplier;
 
-    ReactiveLEDOptions& reactiveLEDOptions = Storage::getInstance().getAddonOptions().reactiveLEDOptions;
-    docToValue(reactiveLEDOptions.enabled, doc, "ReactiveLEDAddonEnabled");
+    PCF8575Options& pcf8575Options = addonOptions.pcf8575Options;
+    if (request->has_PCF8575AddonEnabled) pcf8575Options.enabled = request->PCF8575AddonEnabled;
 
-    DRV8833RumbleOptions& drv8833RumbleOptions = Storage::getInstance().getAddonOptions().drv8833RumbleOptions;
-    docToValue(drv8833RumbleOptions.enabled, doc, "DRV8833RumbleAddonEnabled");
-    docToPin(drv8833RumbleOptions.leftMotorPin, doc, "drv8833RumbleLeftMotorPin");
-    docToPin(drv8833RumbleOptions.rightMotorPin, doc, "drv8833RumbleRightMotorPin");
-    docToPin(drv8833RumbleOptions.motorSleepPin, doc, "drv8833RumbleMotorSleepPin");
-    docToValue(drv8833RumbleOptions.pwmFrequency, doc, "drv8833RumblePWMFrequency");
-    docToValue(drv8833RumbleOptions.dutyMin, doc, "drv8833RumbleDutyMin");
-    docToValue(drv8833RumbleOptions.dutyMax, doc, "drv8833RumbleDutyMax");
+    ReactiveLEDOptions& reactiveLEDOptions = addonOptions.reactiveLEDOptions;
+    if (request->has_ReactiveLEDAddonEnabled) reactiveLEDOptions.enabled = request->ReactiveLEDAddonEnabled;
 
-    TG16Options& tg16Options = Storage::getInstance().getAddonOptions().tg16Options;
-    docToValue(tg16Options.enabled, doc, "TG16padAddonEnabled");
-    docToPin(tg16Options.oePin, doc, "tg16PadOePin");
-    docToPin(tg16Options.selectPin, doc, "tg16PadSelectPin");
-    docToPin(tg16Options.dataPin0, doc, "tg16PadDataPin0");
-    docToPin(tg16Options.dataPin1, doc, "tg16PadDataPin1");
-    docToPin(tg16Options.dataPin2, doc, "tg16PadDataPin2");
-    docToPin(tg16Options.dataPin3, doc, "tg16PadDataPin3");
+    DRV8833RumbleOptions& drv8833RumbleOptions = addonOptions.drv8833RumbleOptions;
+    if (request->has_DRV8833RumbleAddonEnabled) drv8833RumbleOptions.enabled = request->DRV8833RumbleAddonEnabled;
+    if (request->has_drv8833RumbleLeftMotorPin) setAddonPin(drv8833RumbleOptions.leftMotorPin, request->drv8833RumbleLeftMotorPin);
+    if (request->has_drv8833RumbleRightMotorPin) setAddonPin(drv8833RumbleOptions.rightMotorPin, request->drv8833RumbleRightMotorPin);
+    if (request->has_drv8833RumbleMotorSleepPin) setAddonPin(drv8833RumbleOptions.motorSleepPin, request->drv8833RumbleMotorSleepPin);
+    if (request->has_drv8833RumblePWMFrequency) drv8833RumbleOptions.pwmFrequency = request->drv8833RumblePWMFrequency;
+    if (request->has_drv8833RumbleDutyMin) drv8833RumbleOptions.dutyMin = request->drv8833RumbleDutyMin;
+    if (request->has_drv8833RumbleDutyMax) drv8833RumbleOptions.dutyMax = request->drv8833RumbleDutyMax;
 
-    HETriggerOptions& heTriggerOptions = Storage::getInstance().getAddonOptions().heTriggerOptions;
-    docToValue(heTriggerOptions.enabled, doc, "HETriggerEnabled");
-    docToValue(heTriggerOptions.muxChannels, doc, "muxChannels");
+    TG16Options& tg16Options = addonOptions.tg16Options;
+    if (request->has_TG16padAddonEnabled) tg16Options.enabled = request->TG16padAddonEnabled;
+    if (request->has_tg16PadOePin) setAddonPin(tg16Options.oePin, request->tg16PadOePin);
+    if (request->has_tg16PadSelectPin) setAddonPin(tg16Options.selectPin, request->tg16PadSelectPin);
+    if (request->has_tg16PadDataPin0) setAddonPin(tg16Options.dataPin0, request->tg16PadDataPin0);
+    if (request->has_tg16PadDataPin1) setAddonPin(tg16Options.dataPin1, request->tg16PadDataPin1);
+    if (request->has_tg16PadDataPin2) setAddonPin(tg16Options.dataPin2, request->tg16PadDataPin2);
+    if (request->has_tg16PadDataPin3) setAddonPin(tg16Options.dataPin3, request->tg16PadDataPin3);
+
+    HETriggerOptions& heTriggerOptions = addonOptions.heTriggerOptions;
+    if (request->has_HETriggerEnabled) heTriggerOptions.enabled = request->HETriggerEnabled;
+    if (request->has_muxChannels) heTriggerOptions.muxChannels = request->muxChannels;
+    if (request->has_muxADCPin0) setAddonPin(heTriggerOptions.muxADCPin0, request->muxADCPin0);
+    if (request->has_muxADCPin1) setAddonPin(heTriggerOptions.muxADCPin1, request->muxADCPin1);
+    if (request->has_muxADCPin2) setAddonPin(heTriggerOptions.muxADCPin2, request->muxADCPin2);
+    if (request->has_muxADCPin3) setAddonPin(heTriggerOptions.muxADCPin3, request->muxADCPin3);
+    if (request->has_heTriggerSmoothing) heTriggerOptions.emaSmoothing = request->heTriggerSmoothing;
+    if (request->has_heTriggerSmoothingFactor) heTriggerOptions.smoothingFactor = request->heTriggerSmoothingFactor;
+    if (request->has_separateSelectPins) heTriggerOptions.separateSelectPins = request->separateSelectPins;
     if (!HETriggerAddon::isValidMuxChannels(heTriggerOptions.muxChannels))
         heTriggerOptions.muxChannels = HETRIGGER_MUX_CHANNELS;
-    docToPin(heTriggerOptions.muxADCPin0, doc, "muxADCPin0");
-    docToPin(heTriggerOptions.muxADCPin1, doc, "muxADCPin1");
-    docToPin(heTriggerOptions.muxADCPin2, doc, "muxADCPin2");
-    docToPin(heTriggerOptions.muxADCPin3, doc, "muxADCPin3");
-    docToValue(heTriggerOptions.emaSmoothing, doc, "heTriggerSmoothing");
-    docToValue(heTriggerOptions.smoothingFactor, doc, "heTriggerSmoothingFactor");
-    docToValue(heTriggerOptions.separateSelectPins, doc, "separateSelectPins");
-    docToValue(heTriggerOptions.switchTravel, doc, "heTriggerSwitchTravel");
+    if (request->has_heTriggerSwitchTravel) heTriggerOptions.switchTravel = request->heTriggerSwitchTravel;
     heTriggerOptions.switchTravel = clampSwitchTravel(heTriggerOptions.switchTravel);
-    static const char* selectPinKeys[4] = { "selectPin0", "selectPin1", "selectPin2", "selectPin3" };
-    for (int i = 0; i < 4; i++) {
-        Pin_t* muxSelectPins[4] = {
-            &heTriggerOptions.muxes[i].selectPin0,
-            &heTriggerOptions.muxes[i].selectPin1,
-            &heTriggerOptions.muxes[i].selectPin2,
-            &heTriggerOptions.muxes[i].selectPin3,
-        };
-        for (int b = 0; b < 4; b++) {
-            if (doc["muxes"][i].containsKey(selectPinKeys[b])) {
-                Pin_t oldPin = *muxSelectPins[b];
-                *muxSelectPins[b] = doc["muxes"][i][selectPinKeys[b]];
-                cleanAddonGpioMappings(*muxSelectPins[b], oldPin);
-            }
-        }
+    for (pb_size_t i = 0; i < request->muxes_count; i++) {
+        if (request->muxes[i].has_selectPin0) setAddonPin(heTriggerOptions.muxes[i].selectPin0, request->muxes[i].selectPin0);
+        if (request->muxes[i].has_selectPin1) setAddonPin(heTriggerOptions.muxes[i].selectPin1, request->muxes[i].selectPin1);
+        if (request->muxes[i].has_selectPin2) setAddonPin(heTriggerOptions.muxes[i].selectPin2, request->muxes[i].selectPin2);
+        if (request->muxes[i].has_selectPin3) setAddonPin(heTriggerOptions.muxes[i].selectPin3, request->muxes[i].selectPin3);
     }
     heTriggerOptions.muxes_count = 4;
 
-    AbsoluteAnalogOptions& absoluteAnalogOptions = Storage::getInstance().getAddonOptions().absoluteAnalogOptions;
-    docToValue(absoluteAnalogOptions.enabled, doc, "AbsoluteAnalogAddonEnabled");
-    for (int index = 0; index < ABSOLUTE_ANALOG_COUNT; index++) {
-        docToValue(absoluteAnalogOptions.entries[index].enabled, doc, ABSOLUTE_ANALOG_KEYS[index].enabled);
-        docToValue(absoluteAnalogOptions.entries[index].stick, doc, ABSOLUTE_ANALOG_KEYS[index].stick);
-        if (absoluteAnalogOptions.entries[index].stick != ABSOLUTE_ANALOG_STICK_RIGHT) {
-            absoluteAnalogOptions.entries[index].stick = ABSOLUTE_ANALOG_STICK_LEFT;
-        }
-        docToValue(absoluteAnalogOptions.entries[index].x, doc, ABSOLUTE_ANALOG_KEYS[index].x);
-        docToValue(absoluteAnalogOptions.entries[index].y, doc, ABSOLUTE_ANALOG_KEYS[index].y);
-    }
+    AbsoluteAnalogOptions& absoluteAnalogOptions = addonOptions.absoluteAnalogOptions;
+    if (request->has_AbsoluteAnalogAddonEnabled) absoluteAnalogOptions.enabled = request->AbsoluteAnalogAddonEnabled;
+    if (request->has_absoluteAnalog1Enabled) absoluteAnalogOptions.entries[0].enabled = request->absoluteAnalog1Enabled;
+    if (request->has_absoluteAnalog1Stick) absoluteAnalogOptions.entries[0].stick = request->absoluteAnalog1Stick;
+    if (request->has_absoluteAnalog1X) absoluteAnalogOptions.entries[0].x = request->absoluteAnalog1X;
+    if (request->has_absoluteAnalog1Y) absoluteAnalogOptions.entries[0].y = request->absoluteAnalog1Y;
+    if (request->has_absoluteAnalog2Enabled) absoluteAnalogOptions.entries[1].enabled = request->absoluteAnalog2Enabled;
+    if (request->has_absoluteAnalog2Stick) absoluteAnalogOptions.entries[1].stick = request->absoluteAnalog2Stick;
+    if (request->has_absoluteAnalog2X) absoluteAnalogOptions.entries[1].x = request->absoluteAnalog2X;
+    if (request->has_absoluteAnalog2Y) absoluteAnalogOptions.entries[1].y = request->absoluteAnalog2Y;
+    if (request->has_absoluteAnalog3Enabled) absoluteAnalogOptions.entries[2].enabled = request->absoluteAnalog3Enabled;
+    if (request->has_absoluteAnalog3Stick) absoluteAnalogOptions.entries[2].stick = request->absoluteAnalog3Stick;
+    if (request->has_absoluteAnalog3X) absoluteAnalogOptions.entries[2].x = request->absoluteAnalog3X;
+    if (request->has_absoluteAnalog3Y) absoluteAnalogOptions.entries[2].y = request->absoluteAnalog3Y;
+    if (request->has_absoluteAnalog4Enabled) absoluteAnalogOptions.entries[3].enabled = request->absoluteAnalog4Enabled;
+    if (request->has_absoluteAnalog4Stick) absoluteAnalogOptions.entries[3].stick = request->absoluteAnalog4Stick;
+    if (request->has_absoluteAnalog4X) absoluteAnalogOptions.entries[3].x = request->absoluteAnalog4X;
+    if (request->has_absoluteAnalog4Y) absoluteAnalogOptions.entries[3].y = request->absoluteAnalog4Y;
+    if (request->has_absoluteAnalog5Enabled) absoluteAnalogOptions.entries[4].enabled = request->absoluteAnalog5Enabled;
+    if (request->has_absoluteAnalog5Stick) absoluteAnalogOptions.entries[4].stick = request->absoluteAnalog5Stick;
+    if (request->has_absoluteAnalog5X) absoluteAnalogOptions.entries[4].x = request->absoluteAnalog5X;
+    if (request->has_absoluteAnalog5Y) absoluteAnalogOptions.entries[4].y = request->absoluteAnalog5Y;
+    if (request->has_absoluteAnalog6Enabled) absoluteAnalogOptions.entries[5].enabled = request->absoluteAnalog6Enabled;
+    if (request->has_absoluteAnalog6Stick) absoluteAnalogOptions.entries[5].stick = request->absoluteAnalog6Stick;
+    if (request->has_absoluteAnalog6X) absoluteAnalogOptions.entries[5].x = request->absoluteAnalog6X;
+    if (request->has_absoluteAnalog6Y) absoluteAnalogOptions.entries[5].y = request->absoluteAnalog6Y;
+    if (request->has_absoluteAnalog7Enabled) absoluteAnalogOptions.entries[6].enabled = request->absoluteAnalog7Enabled;
+    if (request->has_absoluteAnalog7Stick) absoluteAnalogOptions.entries[6].stick = request->absoluteAnalog7Stick;
+    if (request->has_absoluteAnalog7X) absoluteAnalogOptions.entries[6].x = request->absoluteAnalog7X;
+    if (request->has_absoluteAnalog7Y) absoluteAnalogOptions.entries[6].y = request->absoluteAnalog7Y;
+    if (request->has_absoluteAnalog8Enabled) absoluteAnalogOptions.entries[7].enabled = request->absoluteAnalog8Enabled;
+    if (request->has_absoluteAnalog8Stick) absoluteAnalogOptions.entries[7].stick = request->absoluteAnalog8Stick;
+    if (request->has_absoluteAnalog8X) absoluteAnalogOptions.entries[7].x = request->absoluteAnalog8X;
+    if (request->has_absoluteAnalog8Y) absoluteAnalogOptions.entries[7].y = request->absoluteAnalog8Y;
+    if (request->has_absoluteAnalog9Enabled) absoluteAnalogOptions.entries[8].enabled = request->absoluteAnalog9Enabled;
+    if (request->has_absoluteAnalog9Stick) absoluteAnalogOptions.entries[8].stick = request->absoluteAnalog9Stick;
+    if (request->has_absoluteAnalog9X) absoluteAnalogOptions.entries[8].x = request->absoluteAnalog9X;
+    if (request->has_absoluteAnalog9Y) absoluteAnalogOptions.entries[8].y = request->absoluteAnalog9Y;
     absoluteAnalogOptions.entries_count = ABSOLUTE_ANALOG_COUNT;
+
     markAddonGpioMappings();
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
-std::string setPS4Options()
+// Ignores a value that is missing or has the wrong size
+template <typename T>
+static void setPS4Bytes(T& target, const char* base64)
+{
+    std::string decoded;
+    if (Base64::Decode(base64, decoded) && decoded.length() == sizeof(target.bytes)) {
+        memcpy(target.bytes, decoded.data(), decoded.length());
+        target.size = decoded.length();
+    }
+}
+
+DataAndStatusCode setPS4Options()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_PS4Options>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
     PS4Options& ps4Options = Storage::getInstance().getAddonOptions().ps4Options;
-    std::string encoded;
-    std::string decoded;
-
-    const auto readEncoded = [&](const char* key) -> bool
-    {
-        if (doc.containsKey(key))
-        {
-            const char* str = nullptr;
-            readDoc(str, doc, key);
-            encoded = str;
-            return true;
-        }
-        else
-        {
-            return false;
-        }
-    };
-
     // RSA Context
-    if ( readEncoded("N") ) {
-        if ( Base64::Decode(encoded, decoded) && (decoded.length() == sizeof(ps4Options.rsaN.bytes)) ) {
-            memcpy(ps4Options.rsaN.bytes, decoded.data(), decoded.length());
-            ps4Options.rsaN.size = decoded.length();
-        }
-    }
-    if ( readEncoded("E") ) {
-        if ( Base64::Decode(encoded, decoded) && (decoded.length() == sizeof(ps4Options.rsaE.bytes)) ) {
-            memcpy(ps4Options.rsaE.bytes, decoded.data(), decoded.length());
-            ps4Options.rsaE.size = decoded.length();
-        }
-    }
-    if ( readEncoded("P") ) {
-        if ( Base64::Decode(encoded, decoded) && (decoded.length() == sizeof(ps4Options.rsaP.bytes)) ) {
-            memcpy(ps4Options.rsaP.bytes, decoded.data(), decoded.length());
-            ps4Options.rsaP.size = decoded.length();
-        }
-    }
-    if ( readEncoded("Q") ) {
-        if ( Base64::Decode(encoded, decoded) && (decoded.length() == sizeof(ps4Options.rsaQ.bytes)) ) {
-            memcpy(ps4Options.rsaQ.bytes, decoded.data(), decoded.length());
-            ps4Options.rsaQ.size = decoded.length();
-        }
-    }
+    setPS4Bytes(ps4Options.rsaN, request->N);
+    setPS4Bytes(ps4Options.rsaE, request->E);
+    setPS4Bytes(ps4Options.rsaP, request->P);
+    setPS4Bytes(ps4Options.rsaQ, request->Q);
     // Serial & Signature
-    if ( readEncoded("serial") ) {
-        if ( Base64::Decode(encoded, decoded) && (decoded.length() == sizeof(ps4Options.serial.bytes)) ) {
-            memcpy(ps4Options.serial.bytes, decoded.data(), decoded.length());
-            ps4Options.serial.size = decoded.length();
-        }
-    }
-    if ( readEncoded("signature") ) {
-        if ( Base64::Decode(encoded, decoded) && (decoded.length() == sizeof(ps4Options.signature.bytes)) ) {
-            memcpy(ps4Options.signature.bytes, decoded.data(), decoded.length());
-            ps4Options.signature.size = decoded.length();
-        }
-    }
+    setPS4Bytes(ps4Options.serial, request->serial);
+    setPS4Bytes(ps4Options.signature, request->signature);
 
     // Zap deprecated fields
     if (ps4Options.rsaD.size != 0) ps4Options.rsaD.size = 0;
@@ -2899,12 +2692,15 @@ std::string setPS4Options()
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return "{\"success\":true}";
+    return DataAndStatusCode(successResponse(), HttpStatusCode::_200);
 }
 
-std::string setWiiControls()
+DataAndStatusCode setWiiControls()
 {
-    DynamicJsonDocument doc = get_post_data();
+    DynamicJsonDocument doc(LWIP_HTTPD_POST_MAX_PAYLOAD_LEN);
+    if (deserializeJson(doc, http_post_payload, http_post_payload_len) || !doc.is<JsonObject>())
+        return invalidRequest();
+
     WiiOptions& wiiOptions = Storage::getInstance().getAddonOptions().wiiOptions;
 
     readDoc(wiiOptions.controllers.nunchuk.buttonC, doc, "nunchuk.buttonC");
@@ -2982,7 +2778,7 @@ std::string setWiiControls()
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
 
-    return "{\"success\":true}";
+    return DataAndStatusCode(successResponse(), HttpStatusCode::_200);
 }
 
 std::string getWiiControls()
@@ -3058,7 +2854,7 @@ std::string getWiiControls()
     writeDoc(doc, "turntable.buttonPlus", wiiOptions.controllers.turntable.buttonPlus);
     writeDoc(doc, "turntable.buttonEuphoria", wiiOptions.controllers.turntable.buttonEuphoria);
     writeDoc(doc, "turntable.analogStick.x.axisType", wiiOptions.controllers.turntable.stick.x.axisType);
-    writeDoc(doc, "turntable.analogStick.x.axisType", wiiOptions.controllers.turntable.stick.y.axisType);
+    writeDoc(doc, "turntable.analogStick.y.axisType", wiiOptions.controllers.turntable.stick.y.axisType);
     writeDoc(doc, "turntable.analogLeftTurntable.axisType", wiiOptions.controllers.turntable.leftTurntable.axisType);
     writeDoc(doc, "turntable.analogRightTurntable.axisType", wiiOptions.controllers.turntable.rightTurntable.axisType);
     writeDoc(doc, "turntable.analogEffects.axisType", wiiOptions.controllers.turntable.effects.axisType);
@@ -3069,390 +2865,416 @@ std::string getWiiControls()
 
 std::string getAddonOptions()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(500);
-    DynamicJsonDocument doc(capacity);
+    const AddonOptions& addonOptions = Storage::getInstance().getAddonOptions();
+    auto response = std::make_unique<webapi_AddonsOptions>();
 
-    const AnalogOptions& analogOptions = Storage::getInstance().getAddonOptions().analogOptions;
-    writeDoc(doc, "analogAdc1PinX", cleanPin(analogOptions.analogAdc1PinX));
-    writeDoc(doc, "analogAdc1PinY", cleanPin(analogOptions.analogAdc1PinY));
-    writeDoc(doc, "analogAdc1Mode", analogOptions.analogAdc1Mode);
-    writeDoc(doc, "analogAdc1Invert", analogOptions.analogAdc1Invert);
-    writeDoc(doc, "analogAdc2PinX", cleanPin(analogOptions.analogAdc2PinX));
-    writeDoc(doc, "analogAdc2PinY", cleanPin(analogOptions.analogAdc2PinY));
-    writeDoc(doc, "analogAdc2Mode", analogOptions.analogAdc2Mode);
-    writeDoc(doc, "analogAdc2Invert", analogOptions.analogAdc2Invert);
-    writeDoc(doc, "forced_circularity", analogOptions.forced_circularity);
-    writeDoc(doc, "forced_circularity2", analogOptions.forced_circularity2);
-    writeDoc(doc, "inner_deadzone", analogOptions.inner_deadzone);
-    writeDoc(doc, "inner_deadzone2", analogOptions.inner_deadzone2);
-    writeDoc(doc, "outer_deadzone", analogOptions.outer_deadzone);
-    writeDoc(doc, "outer_deadzone2", analogOptions.outer_deadzone2);
-    writeDoc(doc, "auto_calibrate", analogOptions.auto_calibrate);
-    writeDoc(doc, "auto_calibrate2", analogOptions.auto_calibrate2);
-    writeDoc(doc, "joystickCenterX", analogOptions.joystick_center_x);
-    writeDoc(doc, "joystickCenterY", analogOptions.joystick_center_y);
-    writeDoc(doc, "joystickCenterX2", analogOptions.joystick_center_x2);
-    writeDoc(doc, "joystickCenterY2", analogOptions.joystick_center_y2);
-    writeDoc(doc, "joystickMinX", analogOptions.joystick_min_x);
-    writeDoc(doc, "joystickMaxX", analogOptions.joystick_max_x);
-    writeDoc(doc, "joystickMinY", analogOptions.joystick_min_y);
-    writeDoc(doc, "joystickMaxY", analogOptions.joystick_max_y);
-    writeDoc(doc, "joystickMinX2", analogOptions.joystick_min_x2);
-    writeDoc(doc, "joystickMaxX2", analogOptions.joystick_max_x2);
-    writeDoc(doc, "joystickMinY2", analogOptions.joystick_min_y2);
-    writeDoc(doc, "joystickMaxY2", analogOptions.joystick_max_y2);
-    writeDoc(doc, "analog_smoothing", analogOptions.analog_smoothing);
-    writeDoc(doc, "analog_smoothing2", analogOptions.analog_smoothing2);
-    writeDoc(doc, "smoothing_factor", analogOptions.smoothing_factor);
-    writeDoc(doc, "smoothing_factor2", analogOptions.smoothing_factor2);
-    writeDoc(doc, "analog_error", analogOptions.analog_error);
-    writeDoc(doc, "analog_error2", analogOptions.analog_error2);
-    writeDoc(doc, "AnalogInputEnabled", analogOptions.enabled);
+    const AnalogOptions& analogOptions = addonOptions.analogOptions;
+    response->has_analogAdc1PinX = true; response->analogAdc1PinX = cleanPin(analogOptions.analogAdc1PinX);
+    response->has_analogAdc1PinY = true; response->analogAdc1PinY = cleanPin(analogOptions.analogAdc1PinY);
+    response->has_analogAdc1Mode = true; response->analogAdc1Mode = analogOptions.analogAdc1Mode;
+    response->has_analogAdc1Invert = true; response->analogAdc1Invert = analogOptions.analogAdc1Invert;
+    response->has_analogAdc2PinX = true; response->analogAdc2PinX = cleanPin(analogOptions.analogAdc2PinX);
+    response->has_analogAdc2PinY = true; response->analogAdc2PinY = cleanPin(analogOptions.analogAdc2PinY);
+    response->has_analogAdc2Mode = true; response->analogAdc2Mode = analogOptions.analogAdc2Mode;
+    response->has_analogAdc2Invert = true; response->analogAdc2Invert = analogOptions.analogAdc2Invert;
+    response->has_forced_circularity = true; response->forced_circularity = analogOptions.forced_circularity;
+    response->has_forced_circularity2 = true; response->forced_circularity2 = analogOptions.forced_circularity2;
+    response->has_inner_deadzone = true; response->inner_deadzone = analogOptions.inner_deadzone;
+    response->has_inner_deadzone2 = true; response->inner_deadzone2 = analogOptions.inner_deadzone2;
+    response->has_outer_deadzone = true; response->outer_deadzone = analogOptions.outer_deadzone;
+    response->has_outer_deadzone2 = true; response->outer_deadzone2 = analogOptions.outer_deadzone2;
+    response->has_auto_calibrate = true; response->auto_calibrate = analogOptions.auto_calibrate;
+    response->has_auto_calibrate2 = true; response->auto_calibrate2 = analogOptions.auto_calibrate2;
+    response->has_joystickCenterX = true; response->joystickCenterX = analogOptions.joystick_center_x;
+    response->has_joystickCenterY = true; response->joystickCenterY = analogOptions.joystick_center_y;
+    response->has_joystickCenterX2 = true; response->joystickCenterX2 = analogOptions.joystick_center_x2;
+    response->has_joystickCenterY2 = true; response->joystickCenterY2 = analogOptions.joystick_center_y2;
+    response->has_joystickMinX = true; response->joystickMinX = analogOptions.joystick_min_x;
+    response->has_joystickMaxX = true; response->joystickMaxX = analogOptions.joystick_max_x;
+    response->has_joystickMinY = true; response->joystickMinY = analogOptions.joystick_min_y;
+    response->has_joystickMaxY = true; response->joystickMaxY = analogOptions.joystick_max_y;
+    response->has_joystickMinX2 = true; response->joystickMinX2 = analogOptions.joystick_min_x2;
+    response->has_joystickMaxX2 = true; response->joystickMaxX2 = analogOptions.joystick_max_x2;
+    response->has_joystickMinY2 = true; response->joystickMinY2 = analogOptions.joystick_min_y2;
+    response->has_joystickMaxY2 = true; response->joystickMaxY2 = analogOptions.joystick_max_y2;
+    response->has_analog_smoothing = true; response->analog_smoothing = analogOptions.analog_smoothing;
+    response->has_analog_smoothing2 = true; response->analog_smoothing2 = analogOptions.analog_smoothing2;
+    response->has_smoothing_factor = true; response->smoothing_factor = analogOptions.smoothing_factor;
+    response->has_smoothing_factor2 = true; response->smoothing_factor2 = analogOptions.smoothing_factor2;
+    response->has_analog_error = true; response->analog_error = analogOptions.analog_error;
+    response->has_analog_error2 = true; response->analog_error2 = analogOptions.analog_error2;
+    response->has_AnalogInputEnabled = true; response->AnalogInputEnabled = analogOptions.enabled;
 
-    const BootselButtonOptions& bootselButtonOptions = Storage::getInstance().getAddonOptions().bootselButtonOptions;
-    writeDoc(doc, "bootselButtonMap", bootselButtonOptions.buttonMap);
-    writeDoc(doc, "BootselButtonAddonEnabled", bootselButtonOptions.enabled);
+    const BootselButtonOptions& bootselButtonOptions = addonOptions.bootselButtonOptions;
+    response->has_bootselButtonMap = true; response->bootselButtonMap = bootselButtonOptions.buttonMap;
+    response->has_BootselButtonAddonEnabled = true; response->BootselButtonAddonEnabled = bootselButtonOptions.enabled;
 
-    const BuzzerOptions& buzzerOptions = Storage::getInstance().getAddonOptions().buzzerOptions;
-    writeDoc(doc, "buzzerPin", cleanPin(buzzerOptions.pin));
-    writeDoc(doc, "buzzerVolume", buzzerOptions.volume);
-    writeDoc(doc, "buzzerEnablePin", buzzerOptions.enablePin);
-    writeDoc(doc, "BuzzerSpeakerAddonEnabled", buzzerOptions.enabled);
-    writeDoc(doc, "songPattern", buzzerOptions.songPattern);
+    const BuzzerOptions& buzzerOptions = addonOptions.buzzerOptions;
+    response->has_buzzerPin = true; response->buzzerPin = cleanPin(buzzerOptions.pin);
+    response->has_buzzerVolume = true; response->buzzerVolume = buzzerOptions.volume;
+    response->has_buzzerEnablePin = true; response->buzzerEnablePin = buzzerOptions.enablePin;
+    response->has_BuzzerSpeakerAddonEnabled = true; response->BuzzerSpeakerAddonEnabled = buzzerOptions.enabled;
+    response->has_songPattern = true; copyString(response->songPattern, buzzerOptions.songPattern);
 
-    const DualDirectionalOptions& dualDirectionalOptions = Storage::getInstance().getAddonOptions().dualDirectionalOptions;
-    writeDoc(doc, "dualDirDpadMode", dualDirectionalOptions.dpadMode);
-    writeDoc(doc, "dualDirCombineMode", dualDirectionalOptions.combineMode);
-    writeDoc(doc, "dualDirFourWayMode", dualDirectionalOptions.fourWayMode);
-    writeDoc(doc, "DualDirectionalInputEnabled", dualDirectionalOptions.enabled);
+    const DualDirectionalOptions& dualDirectionalOptions = addonOptions.dualDirectionalOptions;
+    response->has_dualDirDpadMode = true; response->dualDirDpadMode = dualDirectionalOptions.dpadMode;
+    response->has_dualDirCombineMode = true; response->dualDirCombineMode = dualDirectionalOptions.combineMode;
+    response->has_dualDirFourWayMode = true; response->dualDirFourWayMode = dualDirectionalOptions.fourWayMode;
+    response->has_DualDirectionalInputEnabled = true; response->DualDirectionalInputEnabled = dualDirectionalOptions.enabled;
 
-    const TiltOptions& tiltOptions = Storage::getInstance().getAddonOptions().tiltOptions;
-    writeDoc(doc, "factorTilt1LeftX", tiltOptions.factorTilt1LeftX);
-    writeDoc(doc, "factorTilt1LeftY", tiltOptions.factorTilt1LeftY);
-    writeDoc(doc, "factorTilt1RightX", tiltOptions.factorTilt1RightX);
-    writeDoc(doc, "factorTilt1RightY", tiltOptions.factorTilt1RightY);
-    writeDoc(doc, "factorTilt2LeftX", tiltOptions.factorTilt2LeftX);
-    writeDoc(doc, "factorTilt2LeftY", tiltOptions.factorTilt2LeftY);
-    writeDoc(doc, "factorTilt2RightX", tiltOptions.factorTilt2RightX);
-    writeDoc(doc, "factorTilt2RightY", tiltOptions.factorTilt2RightY);
-    writeDoc(doc, "tiltSOCDMode", tiltOptions.tiltSOCDMode);
-    writeDoc(doc, "TiltInputEnabled", tiltOptions.enabled);
+    const TiltOptions& tiltOptions = addonOptions.tiltOptions;
+    response->has_factorTilt1LeftX = true; response->factorTilt1LeftX = tiltOptions.factorTilt1LeftX;
+    response->has_factorTilt1LeftY = true; response->factorTilt1LeftY = tiltOptions.factorTilt1LeftY;
+    response->has_factorTilt1RightX = true; response->factorTilt1RightX = tiltOptions.factorTilt1RightX;
+    response->has_factorTilt1RightY = true; response->factorTilt1RightY = tiltOptions.factorTilt1RightY;
+    response->has_factorTilt2LeftX = true; response->factorTilt2LeftX = tiltOptions.factorTilt2LeftX;
+    response->has_factorTilt2LeftY = true; response->factorTilt2LeftY = tiltOptions.factorTilt2LeftY;
+    response->has_factorTilt2RightX = true; response->factorTilt2RightX = tiltOptions.factorTilt2RightX;
+    response->has_factorTilt2RightY = true; response->factorTilt2RightY = tiltOptions.factorTilt2RightY;
+    response->has_tiltSOCDMode = true; response->tiltSOCDMode = tiltOptions.tiltSOCDMode;
+    response->has_TiltInputEnabled = true; response->TiltInputEnabled = tiltOptions.enabled;
 
-    const AnalogADS1219Options& analogADS1219Options = Storage::getInstance().getAddonOptions().analogADS1219Options;
-    writeDoc(doc, "I2CAnalog1219InputEnabled", analogADS1219Options.enabled);
+    const FocusModeOptions& focusModeOptions = addonOptions.focusModeOptions;
+    response->has_focusModeButtonLockMask = true; response->focusModeButtonLockMask = focusModeOptions.buttonLockMask;
+    response->has_focusModeButtonLockEnabled = true; response->focusModeButtonLockEnabled = focusModeOptions.buttonLockEnabled;
+    response->has_focusModeMacroLockEnabled = true; response->focusModeMacroLockEnabled = focusModeOptions.macroLockEnabled;
+    response->has_FocusModeAddonEnabled = true; response->FocusModeAddonEnabled = focusModeOptions.enabled;
 
-    const AnalogADS1115Options& analogADS1115Options = Storage::getInstance().getAddonOptions().analogADS1115Options;
-    writeDoc(doc, "I2CAnalog1115InputEnabled", analogADS1115Options.enabled);
+    const AnalogADS1115Options& analogADS1115Options = addonOptions.analogADS1115Options;
+    response->has_I2CAnalog1115InputEnabled = true; response->I2CAnalog1115InputEnabled = analogADS1115Options.enabled;
+    response->has_lxChannel = true; response->lxChannel = analogADS1115Options.lxChannel;
+    response->has_lyChannel = true; response->lyChannel = analogADS1115Options.lyChannel;
+    response->has_rxChannel = true; response->rxChannel = analogADS1115Options.rxChannel;
+    response->has_ryChannel = true; response->ryChannel = analogADS1115Options.ryChannel;
+    response->has_channel0InnerDeadzone = true; response->channel0InnerDeadzone = analogADS1115Options.channel0InnerDeadzone;
+    response->has_channel1InnerDeadzone = true; response->channel1InnerDeadzone = analogADS1115Options.channel1InnerDeadzone;
+    response->has_channel2InnerDeadzone = true; response->channel2InnerDeadzone = analogADS1115Options.channel2InnerDeadzone;
+    response->has_channel3InnerDeadzone = true; response->channel3InnerDeadzone = analogADS1115Options.channel3InnerDeadzone;
+    response->has_channel0OuterDeadzone = true; response->channel0OuterDeadzone = analogADS1115Options.channel0OuterDeadzone;
+    response->has_channel1OuterDeadzone = true; response->channel1OuterDeadzone = analogADS1115Options.channel1OuterDeadzone;
+    response->has_channel2OuterDeadzone = true; response->channel2OuterDeadzone = analogADS1115Options.channel2OuterDeadzone;
+    response->has_channel3OuterDeadzone = true; response->channel3OuterDeadzone = analogADS1115Options.channel3OuterDeadzone;
+    response->has_leftStickDeadzoneEnable = true; response->leftStickDeadzoneEnable = analogADS1115Options.left_stick_deadzone_enabled;
+    response->has_rightStickDeadzoneEnable = true; response->rightStickDeadzoneEnable = analogADS1115Options.right_stick_deadzone_enabled;
+    response->has_leftStickDeadzone = true; response->leftStickDeadzone = analogADS1115Options.leftStickDeadzone;
+    response->has_rightStickDeadzone = true; response->rightStickDeadzone = analogADS1115Options.rightStickDeadzone;
 
-    writeDoc(doc, "lxChannel", analogADS1115Options.lxChannel);
-    writeDoc(doc, "lyChannel", analogADS1115Options.lyChannel);
-    writeDoc(doc, "rxChannel", analogADS1115Options.rxChannel);
-    writeDoc(doc, "ryChannel", analogADS1115Options.ryChannel);
-    writeDoc(doc, "channel0InnerDeadzone", analogADS1115Options.channel0InnerDeadzone);
-    writeDoc(doc, "channel1InnerDeadzone", analogADS1115Options.channel1InnerDeadzone);
-    writeDoc(doc, "channel2InnerDeadzone", analogADS1115Options.channel2InnerDeadzone);
-    writeDoc(doc, "channel3InnerDeadzone", analogADS1115Options.channel3InnerDeadzone);
-    writeDoc(doc, "channel0OuterDeadzone", analogADS1115Options.channel0OuterDeadzone);
-    writeDoc(doc, "channel1OuterDeadzone", analogADS1115Options.channel1OuterDeadzone);
-    writeDoc(doc, "channel2OuterDeadzone", analogADS1115Options.channel2OuterDeadzone);
-    writeDoc(doc, "channel3OuterDeadzone", analogADS1115Options.channel3OuterDeadzone);
-    writeDoc(doc, "leftStickDeadzoneEnable", analogADS1115Options.left_stick_deadzone_enabled);
-    writeDoc(doc, "rightStickDeadzoneEnable", analogADS1115Options.right_stick_deadzone_enabled);
-    writeDoc(doc, "leftStickDeadzone", analogADS1115Options.leftStickDeadzone);
-    writeDoc(doc, "rightStickDeadzone", analogADS1115Options.rightStickDeadzone);
+    const HostLightingOptions& hostLightingOptions = addonOptions.hostLightingOptions;
+    response->has_HostLightingAddonEnabled = true; response->HostLightingAddonEnabled = hostLightingOptions.enabled;
+    response->has_hostLightingXInputMode = true; response->hostLightingXInputMode = hostLightingOptions.xinputMode;
+    response->has_hostLightingAllowKeyboardMappingChanges = true; response->hostLightingAllowKeyboardMappingChanges = hostLightingOptions.allowKeyboardMappingChanges;
 
-    const ReverseOptions& reverseOptions = Storage::getInstance().getAddonOptions().reverseOptions;
-    writeDoc(doc, "reversePinLED", cleanPin(reverseOptions.ledPin));
-    writeDoc(doc, "reverseActionUp", reverseOptions.actionUp);
-    writeDoc(doc, "reverseActionDown", reverseOptions.actionDown);
-    writeDoc(doc, "reverseActionLeft", reverseOptions.actionLeft);
-    writeDoc(doc, "reverseActionRight", reverseOptions.actionRight);
-    writeDoc(doc, "ReverseInputEnabled", reverseOptions.enabled);
+    const LightingReportOptions& lightingReportOptions = addonOptions.lightingReportOptions;
+    response->has_LightingReportAddonEnabled = true; response->LightingReportAddonEnabled = lightingReportOptions.enabled;
+    response->has_lightingReportXInputMode = true; response->lightingReportXInputMode = lightingReportOptions.xinputMode;
 
-    const ProfileSliderOptions& profileSliderOptions = Storage::getInstance().getAddonOptions().profileSliderOptions;
-    writeDoc(doc, "SliderProfileInputEnabled", profileSliderOptions.enabled);
-    writeDoc(doc, "sliderProfileNumPositions", profileSliderOptions.numPositions);
-    writeDoc(doc, "sliderProfileDefaultProfile", profileSliderOptions.defaultProfile);
-    JsonArray profileAssignmentsArray = doc.createNestedArray("sliderProfileAssignments");
+    const AnalogADS1219Options& analogADS1219Options = addonOptions.analogADS1219Options;
+    response->has_I2CAnalog1219InputEnabled = true; response->I2CAnalog1219InputEnabled = analogADS1219Options.enabled;
+
+    const ReverseOptions& reverseOptions = addonOptions.reverseOptions;
+    response->has_ReverseInputEnabled = true; response->ReverseInputEnabled = reverseOptions.enabled;
+    response->has_reversePinLED = true; response->reversePinLED = cleanPin(reverseOptions.ledPin);
+    response->has_reverseActionUp = true; response->reverseActionUp = reverseOptions.actionUp;
+    response->has_reverseActionDown = true; response->reverseActionDown = reverseOptions.actionDown;
+    response->has_reverseActionLeft = true; response->reverseActionLeft = reverseOptions.actionLeft;
+    response->has_reverseActionRight = true; response->reverseActionRight = reverseOptions.actionRight;
+
+    const ProfileSliderOptions& profileSliderOptions = addonOptions.profileSliderOptions;
+    response->has_SliderProfileInputEnabled = true; response->SliderProfileInputEnabled = profileSliderOptions.enabled;
+    response->has_sliderProfileNumPositions = true; response->sliderProfileNumPositions = profileSliderOptions.numPositions;
+    response->has_sliderProfileDefaultProfile = true; response->sliderProfileDefaultProfile = profileSliderOptions.defaultProfile;
+    response->sliderProfileAssignments_count = profileSliderOptions.profileAssignments_count;
     for (size_t i = 0; i < profileSliderOptions.profileAssignments_count; i++) {
-        profileAssignmentsArray.add(profileSliderOptions.profileAssignments[i]);
+        response->sliderProfileAssignments[i] = profileSliderOptions.profileAssignments[i];
     }
 
-    const OnBoardLedOptions& onBoardLedOptions = Storage::getInstance().getAddonOptions().onBoardLedOptions;
-    writeDoc(doc, "onBoardLedMode", onBoardLedOptions.mode);
-    writeDoc(doc, "BoardLedAddonEnabled", onBoardLedOptions.enabled);
+    const OnBoardLedOptions& onBoardLedOptions = addonOptions.onBoardLedOptions;
+    response->has_onBoardLedMode = true; response->onBoardLedMode = onBoardLedOptions.mode;
+    response->has_BoardLedAddonEnabled = true; response->BoardLedAddonEnabled = onBoardLedOptions.enabled;
 
-    const TurboOptions& turboOptions = Storage::getInstance().getAddonOptions().turboOptions;
-    writeDoc(doc, "turboPinLED", cleanPin(turboOptions.ledPin));
-    writeDoc(doc, "turboShotCount", turboOptions.shotCount);
-    writeDoc(doc, "shmupMode", turboOptions.shmupModeEnabled);
-    writeDoc(doc, "shmupMixMode", turboOptions.shmupMixMode);
-    writeDoc(doc, "shmupAlwaysOn1", turboOptions.shmupAlwaysOn1);
-    writeDoc(doc, "shmupAlwaysOn2", turboOptions.shmupAlwaysOn2);
-    writeDoc(doc, "shmupAlwaysOn3", turboOptions.shmupAlwaysOn3);
-    writeDoc(doc, "shmupAlwaysOn4", turboOptions.shmupAlwaysOn4);
-    writeDoc(doc, "pinShmupBtn1", cleanPin(turboOptions.shmupBtn1Pin));
-    writeDoc(doc, "pinShmupBtn2", cleanPin(turboOptions.shmupBtn2Pin));
-    writeDoc(doc, "pinShmupBtn3", cleanPin(turboOptions.shmupBtn3Pin));
-    writeDoc(doc, "pinShmupBtn4", cleanPin(turboOptions.shmupBtn4Pin));
-    writeDoc(doc, "shmupBtnMask1", turboOptions.shmupBtnMask1);
-    writeDoc(doc, "shmupBtnMask2", turboOptions.shmupBtnMask2);
-    writeDoc(doc, "shmupBtnMask3", turboOptions.shmupBtnMask3);
-    writeDoc(doc, "shmupBtnMask4", turboOptions.shmupBtnMask4);
-    writeDoc(doc, "pinShmupDial", cleanPin(turboOptions.shmupDialPin));
-    writeDoc(doc, "turboLedType", turboOptions.turboLedType);
-    writeDoc(doc, "turboHoldToClear", turboOptions.holdToClear);
-    writeDoc(doc, "turboHoldToClearTime", turboOptions.holdToClearTime);
-    for (int index = 0; index < TURBO_TOGGLE_SLOT_COUNT; index++) {
-        writeDoc(doc, TURBO_TOGGLE_KEYS[index].pin, cleanPin(turboOptions.toggleSlots[index].pin));
-        writeDoc(doc, TURBO_TOGGLE_KEYS[index].buttonMask, turboOptions.toggleSlots[index].buttonMask);
-    }
-    writeDoc(doc, "TurboInputEnabled", turboOptions.enabled);
+    const TurboOptions& turboOptions = addonOptions.turboOptions;
+    response->has_turboPinLED = true; response->turboPinLED = cleanPin(turboOptions.ledPin);
+    response->has_turboShotCount = true; response->turboShotCount = turboOptions.shotCount;
+    response->has_shmupMode = true; response->shmupMode = turboOptions.shmupModeEnabled;
+    response->has_shmupMixMode = true; response->shmupMixMode = turboOptions.shmupMixMode;
+    response->has_shmupAlwaysOn1 = true; response->shmupAlwaysOn1 = turboOptions.shmupAlwaysOn1;
+    response->has_shmupAlwaysOn2 = true; response->shmupAlwaysOn2 = turboOptions.shmupAlwaysOn2;
+    response->has_shmupAlwaysOn3 = true; response->shmupAlwaysOn3 = turboOptions.shmupAlwaysOn3;
+    response->has_shmupAlwaysOn4 = true; response->shmupAlwaysOn4 = turboOptions.shmupAlwaysOn4;
+    response->has_pinShmupBtn1 = true; response->pinShmupBtn1 = cleanPin(turboOptions.shmupBtn1Pin);
+    response->has_pinShmupBtn2 = true; response->pinShmupBtn2 = cleanPin(turboOptions.shmupBtn2Pin);
+    response->has_pinShmupBtn3 = true; response->pinShmupBtn3 = cleanPin(turboOptions.shmupBtn3Pin);
+    response->has_pinShmupBtn4 = true; response->pinShmupBtn4 = cleanPin(turboOptions.shmupBtn4Pin);
+    response->has_shmupBtnMask1 = true; response->shmupBtnMask1 = turboOptions.shmupBtnMask1;
+    response->has_shmupBtnMask2 = true; response->shmupBtnMask2 = turboOptions.shmupBtnMask2;
+    response->has_shmupBtnMask3 = true; response->shmupBtnMask3 = turboOptions.shmupBtnMask3;
+    response->has_shmupBtnMask4 = true; response->shmupBtnMask4 = turboOptions.shmupBtnMask4;
+    response->has_pinShmupDial = true; response->pinShmupDial = cleanPin(turboOptions.shmupDialPin);
+    response->has_turboLedType = true; response->turboLedType = turboOptions.turboLedType;
+    response->has_turboHoldToClear = true; response->turboHoldToClear = turboOptions.holdToClear;
+    response->has_turboHoldToClearTime = true; response->turboHoldToClearTime = turboOptions.holdToClearTime;
+    response->has_TurboInputEnabled = true; response->TurboInputEnabled = turboOptions.enabled;
+    response->has_turboToggle1Pin = true; response->turboToggle1Pin = cleanPin(turboOptions.toggleSlots[0].pin);
+    response->has_turboToggle1ButtonMask = true; response->turboToggle1ButtonMask = turboOptions.toggleSlots[0].buttonMask;
+    response->has_turboToggle2Pin = true; response->turboToggle2Pin = cleanPin(turboOptions.toggleSlots[1].pin);
+    response->has_turboToggle2ButtonMask = true; response->turboToggle2ButtonMask = turboOptions.toggleSlots[1].buttonMask;
+    response->has_turboToggle3Pin = true; response->turboToggle3Pin = cleanPin(turboOptions.toggleSlots[2].pin);
+    response->has_turboToggle3ButtonMask = true; response->turboToggle3ButtonMask = turboOptions.toggleSlots[2].buttonMask;
+    response->has_turboToggle4Pin = true; response->turboToggle4Pin = cleanPin(turboOptions.toggleSlots[3].pin);
+    response->has_turboToggle4ButtonMask = true; response->turboToggle4ButtonMask = turboOptions.toggleSlots[3].buttonMask;
+    response->has_turboToggle5Pin = true; response->turboToggle5Pin = cleanPin(turboOptions.toggleSlots[4].pin);
+    response->has_turboToggle5ButtonMask = true; response->turboToggle5ButtonMask = turboOptions.toggleSlots[4].buttonMask;
+    response->has_turboToggle6Pin = true; response->turboToggle6Pin = cleanPin(turboOptions.toggleSlots[5].pin);
+    response->has_turboToggle6ButtonMask = true; response->turboToggle6ButtonMask = turboOptions.toggleSlots[5].buttonMask;
+    response->has_turboToggle7Pin = true; response->turboToggle7Pin = cleanPin(turboOptions.toggleSlots[6].pin);
+    response->has_turboToggle7ButtonMask = true; response->turboToggle7ButtonMask = turboOptions.toggleSlots[6].buttonMask;
+    response->has_turboToggle8Pin = true; response->turboToggle8Pin = cleanPin(turboOptions.toggleSlots[7].pin);
+    response->has_turboToggle8ButtonMask = true; response->turboToggle8ButtonMask = turboOptions.toggleSlots[7].buttonMask;
 
-    const WiiOptions& wiiOptions = Storage::getInstance().getAddonOptions().wiiOptions;
-    writeDoc(doc, "WiiExtensionAddonEnabled", wiiOptions.enabled);
+    const WiiOptions& wiiOptions = addonOptions.wiiOptions;
+    response->has_WiiExtensionAddonEnabled = true; response->WiiExtensionAddonEnabled = wiiOptions.enabled;
 
-    const SNESOptions& snesOptions = Storage::getInstance().getAddonOptions().snesOptions;
-    writeDoc(doc, "snesPadClockPin", cleanPin(snesOptions.clockPin));
-    writeDoc(doc, "snesPadLatchPin", cleanPin(snesOptions.latchPin));
-    writeDoc(doc, "snesPadDataPin", cleanPin(snesOptions.dataPin));
-    writeDoc(doc, "SNESpadAddonEnabled", snesOptions.enabled);
+    const SNESOptions& snesOptions = addonOptions.snesOptions;
+    response->has_SNESpadAddonEnabled = true; response->SNESpadAddonEnabled = snesOptions.enabled;
+    response->has_snesPadClockPin = true; response->snesPadClockPin = cleanPin(snesOptions.clockPin);
+    response->has_snesPadLatchPin = true; response->snesPadLatchPin = cleanPin(snesOptions.latchPin);
+    response->has_snesPadDataPin = true; response->snesPadDataPin = cleanPin(snesOptions.dataPin);
 
-    const KeyboardHostOptions& keyboardHostOptions = Storage::getInstance().getAddonOptions().keyboardHostOptions;
-    writeDoc(doc, "KeyboardHostAddonEnabled", keyboardHostOptions.enabled);
-    writeDoc(doc, "keyboardHostMap", "Up", keyboardHostOptions.mapping.keyDpadUp);
-    writeDoc(doc, "keyboardHostMap", "Down", keyboardHostOptions.mapping.keyDpadDown);
-    writeDoc(doc, "keyboardHostMap", "Left", keyboardHostOptions.mapping.keyDpadLeft);
-    writeDoc(doc, "keyboardHostMap", "Right", keyboardHostOptions.mapping.keyDpadRight);
-    writeDoc(doc, "keyboardHostMap", "B1", keyboardHostOptions.mapping.keyButtonB1);
-    writeDoc(doc, "keyboardHostMap", "B2", keyboardHostOptions.mapping.keyButtonB2);
-    writeDoc(doc, "keyboardHostMap", "B3", keyboardHostOptions.mapping.keyButtonB3);
-    writeDoc(doc, "keyboardHostMap", "B4", keyboardHostOptions.mapping.keyButtonB4);
-    writeDoc(doc, "keyboardHostMap", "L1", keyboardHostOptions.mapping.keyButtonL1);
-    writeDoc(doc, "keyboardHostMap", "R1", keyboardHostOptions.mapping.keyButtonR1);
-    writeDoc(doc, "keyboardHostMap", "L2", keyboardHostOptions.mapping.keyButtonL2);
-    writeDoc(doc, "keyboardHostMap", "R2", keyboardHostOptions.mapping.keyButtonR2);
-    writeDoc(doc, "keyboardHostMap", "S1", keyboardHostOptions.mapping.keyButtonS1);
-    writeDoc(doc, "keyboardHostMap", "S2", keyboardHostOptions.mapping.keyButtonS2);
-    writeDoc(doc, "keyboardHostMap", "L3", keyboardHostOptions.mapping.keyButtonL3);
-    writeDoc(doc, "keyboardHostMap", "R3", keyboardHostOptions.mapping.keyButtonR3);
-    writeDoc(doc, "keyboardHostMap", "A1", keyboardHostOptions.mapping.keyButtonA1);
-    writeDoc(doc, "keyboardHostMap", "A2", keyboardHostOptions.mapping.keyButtonA2);
-    writeDoc(doc, "keyboardHostMap", "A3", keyboardHostOptions.mapping.keyButtonA3);
-    writeDoc(doc, "keyboardHostMap", "A4", keyboardHostOptions.mapping.keyButtonA4);
-    writeDoc(doc, "keyboardHostMouseLeft", keyboardHostOptions.mouseLeft);
-    writeDoc(doc, "keyboardHostMouseMiddle", keyboardHostOptions.mouseMiddle);
-    writeDoc(doc, "keyboardHostMouseRight", keyboardHostOptions.mouseRight);
-    writeDoc(doc, "keyboardHostMouseSensitivity", keyboardHostOptions.mouseSensitivity);
-    writeDoc(doc, "keyboardHostMouseMovement", keyboardHostOptions.movementMode);
-    writeDoc(doc, "keyboardHostBootDelayEnabled", keyboardHostOptions.bootDelayEnabled);
-    writeDoc(doc, "keyboardHostBootDelayMs", keyboardHostOptions.bootDelayMs);
+    const KeyboardHostOptions& keyboardHostOptions = addonOptions.keyboardHostOptions;
+    response->has_KeyboardHostAddonEnabled = true; response->KeyboardHostAddonEnabled = keyboardHostOptions.enabled;
+    response->has_keyboardHostMouseLeft = true; response->keyboardHostMouseLeft = keyboardHostOptions.mouseLeft;
+    response->has_keyboardHostMouseMiddle = true; response->keyboardHostMouseMiddle = keyboardHostOptions.mouseMiddle;
+    response->has_keyboardHostMouseRight = true; response->keyboardHostMouseRight = keyboardHostOptions.mouseRight;
+    response->has_keyboardHostMouseSensitivity = true; response->keyboardHostMouseSensitivity = keyboardHostOptions.mouseSensitivity;
+    response->has_keyboardHostMouseMovement = true; response->keyboardHostMouseMovement = keyboardHostOptions.movementMode;
+    response->has_keyboardHostBootDelayEnabled = true; response->keyboardHostBootDelayEnabled = keyboardHostOptions.bootDelayEnabled;
+    response->has_keyboardHostBootDelayMs = true; response->keyboardHostBootDelayMs = keyboardHostOptions.bootDelayMs;
 
-    const GamepadUSBHostOptions& gamepadUSBHostOptions = Storage::getInstance().getAddonOptions().gamepadUSBHostOptions;
-    writeDoc(doc, "GamepadUSBHostAddonEnabled", gamepadUSBHostOptions.enabled);
+    const KeyboardMapping& keyboardHostMapping = keyboardHostOptions.mapping;
+    response->has_keyboardHostMap = true;
+    response->keyboardHostMap.has_Up = true; response->keyboardHostMap.Up = keyboardHostMapping.keyDpadUp;
+    response->keyboardHostMap.has_Down = true; response->keyboardHostMap.Down = keyboardHostMapping.keyDpadDown;
+    response->keyboardHostMap.has_Left = true; response->keyboardHostMap.Left = keyboardHostMapping.keyDpadLeft;
+    response->keyboardHostMap.has_Right = true; response->keyboardHostMap.Right = keyboardHostMapping.keyDpadRight;
+    response->keyboardHostMap.has_B1 = true; response->keyboardHostMap.B1 = keyboardHostMapping.keyButtonB1;
+    response->keyboardHostMap.has_B2 = true; response->keyboardHostMap.B2 = keyboardHostMapping.keyButtonB2;
+    response->keyboardHostMap.has_B3 = true; response->keyboardHostMap.B3 = keyboardHostMapping.keyButtonB3;
+    response->keyboardHostMap.has_B4 = true; response->keyboardHostMap.B4 = keyboardHostMapping.keyButtonB4;
+    response->keyboardHostMap.has_L1 = true; response->keyboardHostMap.L1 = keyboardHostMapping.keyButtonL1;
+    response->keyboardHostMap.has_R1 = true; response->keyboardHostMap.R1 = keyboardHostMapping.keyButtonR1;
+    response->keyboardHostMap.has_L2 = true; response->keyboardHostMap.L2 = keyboardHostMapping.keyButtonL2;
+    response->keyboardHostMap.has_R2 = true; response->keyboardHostMap.R2 = keyboardHostMapping.keyButtonR2;
+    response->keyboardHostMap.has_S1 = true; response->keyboardHostMap.S1 = keyboardHostMapping.keyButtonS1;
+    response->keyboardHostMap.has_S2 = true; response->keyboardHostMap.S2 = keyboardHostMapping.keyButtonS2;
+    response->keyboardHostMap.has_L3 = true; response->keyboardHostMap.L3 = keyboardHostMapping.keyButtonL3;
+    response->keyboardHostMap.has_R3 = true; response->keyboardHostMap.R3 = keyboardHostMapping.keyButtonR3;
+    response->keyboardHostMap.has_A1 = true; response->keyboardHostMap.A1 = keyboardHostMapping.keyButtonA1;
+    response->keyboardHostMap.has_A2 = true; response->keyboardHostMap.A2 = keyboardHostMapping.keyButtonA2;
+    response->keyboardHostMap.has_A3 = true; response->keyboardHostMap.A3 = keyboardHostMapping.keyButtonA3;
+    response->keyboardHostMap.has_A4 = true; response->keyboardHostMap.A4 = keyboardHostMapping.keyButtonA4;
 
-    AnalogADS1256Options& ads1256Options = Storage::getInstance().getAddonOptions().analogADS1256Options;
-    writeDoc(doc, "Analog1256Enabled", ads1256Options.enabled);
-    writeDoc(doc, "analog1256Block", ads1256Options.spiBlock);
-    writeDoc(doc, "analog1256CsPin", cleanPin(ads1256Options.csPin));
-    writeDoc(doc, "analog1256DrdyPin", cleanPin(ads1256Options.drdyPin));
-    writeDoc(doc, "analog1256AnalogMax", ads1256Options.avdd);
-    writeDoc(doc, "analog1256EnableTriggers", ads1256Options.enableTriggers);
+    const GamepadUSBHostOptions& gamepadUSBHostOptions = addonOptions.gamepadUSBHostOptions;
+    response->has_GamepadUSBHostAddonEnabled = true; response->GamepadUSBHostAddonEnabled = gamepadUSBHostOptions.enabled;
 
-    const FocusModeOptions& focusModeOptions = Storage::getInstance().getAddonOptions().focusModeOptions;
-    writeDoc(doc, "focusModeButtonLockMask", focusModeOptions.buttonLockMask);
-    writeDoc(doc, "focusModeButtonLockEnabled", focusModeOptions.buttonLockEnabled);
-    writeDoc(doc, "focusModeMacroLockEnabled", focusModeOptions.macroLockEnabled);
-    writeDoc(doc, "FocusModeAddonEnabled", focusModeOptions.enabled);
+    const AnalogADS1256Options& analogADS1256Options = addonOptions.analogADS1256Options;
+    response->has_Analog1256Enabled = true; response->Analog1256Enabled = analogADS1256Options.enabled;
+    response->has_analog1256Block = true; response->analog1256Block = analogADS1256Options.spiBlock;
+    response->has_analog1256CsPin = true; response->analog1256CsPin = cleanPin(analogADS1256Options.csPin);
+    response->has_analog1256DrdyPin = true; response->analog1256DrdyPin = cleanPin(analogADS1256Options.drdyPin);
+    response->has_analog1256AnalogMax = true; response->analog1256AnalogMax = analogADS1256Options.avdd;
+    response->has_analog1256EnableTriggers = true; response->analog1256EnableTriggers = analogADS1256Options.enableTriggers;
 
-    const HostLightingOptions& hostLightingOptions = Storage::getInstance().getAddonOptions().hostLightingOptions;
-    writeDoc(doc, "HostLightingAddonEnabled", hostLightingOptions.enabled);
-    writeDoc(doc, "hostLightingXInputMode", hostLightingOptions.xinputMode);
-    writeDoc(doc, "hostLightingAllowKeyboardMappingChanges", hostLightingOptions.allowKeyboardMappingChanges);
+    const RotaryOptions& rotaryOptions = addonOptions.rotaryOptions;
+    response->has_RotaryAddonEnabled = true; response->RotaryAddonEnabled = rotaryOptions.enabled;
+    response->has_encoderOneEnabled = true; response->encoderOneEnabled = rotaryOptions.encoderOne.enabled;
+    response->has_encoderOnePinA = true; response->encoderOnePinA = cleanPin(rotaryOptions.encoderOne.pinA);
+    response->has_encoderOnePinB = true; response->encoderOnePinB = cleanPin(rotaryOptions.encoderOne.pinB);
+    response->has_encoderOneMode = true; response->encoderOneMode = rotaryOptions.encoderOne.mode;
+    response->has_encoderOnePPR = true; response->encoderOnePPR = rotaryOptions.encoderOne.pulsesPerRevolution;
+    response->has_encoderOneResetAfter = true; response->encoderOneResetAfter = rotaryOptions.encoderOne.resetAfter;
+    response->has_encoderOneAllowWrapAround = true; response->encoderOneAllowWrapAround = rotaryOptions.encoderOne.allowWrapAround;
+    response->has_encoderOneMultiplier = true; response->encoderOneMultiplier = rotaryOptions.encoderOne.multiplier;
+    response->has_encoderTwoEnabled = true; response->encoderTwoEnabled = rotaryOptions.encoderTwo.enabled;
+    response->has_encoderTwoPinA = true; response->encoderTwoPinA = cleanPin(rotaryOptions.encoderTwo.pinA);
+    response->has_encoderTwoPinB = true; response->encoderTwoPinB = cleanPin(rotaryOptions.encoderTwo.pinB);
+    response->has_encoderTwoMode = true; response->encoderTwoMode = rotaryOptions.encoderTwo.mode;
+    response->has_encoderTwoPPR = true; response->encoderTwoPPR = rotaryOptions.encoderTwo.pulsesPerRevolution;
+    response->has_encoderTwoResetAfter = true; response->encoderTwoResetAfter = rotaryOptions.encoderTwo.resetAfter;
+    response->has_encoderTwoAllowWrapAround = true; response->encoderTwoAllowWrapAround = rotaryOptions.encoderTwo.allowWrapAround;
+    response->has_encoderTwoMultiplier = true; response->encoderTwoMultiplier = rotaryOptions.encoderTwo.multiplier;
 
-    const LightingReportOptions& lightingReportOptions = Storage::getInstance().getAddonOptions().lightingReportOptions;
-    writeDoc(doc, "LightingReportAddonEnabled", lightingReportOptions.enabled);
-    writeDoc(doc, "lightingReportXInputMode", lightingReportOptions.xinputMode);
+    const PCF8575Options& pcf8575Options = addonOptions.pcf8575Options;
+    response->has_PCF8575AddonEnabled = true; response->PCF8575AddonEnabled = pcf8575Options.enabled;
 
-    RotaryOptions& rotaryOptions = Storage::getInstance().getAddonOptions().rotaryOptions;
-    writeDoc(doc, "RotaryAddonEnabled", rotaryOptions.enabled);
-    writeDoc(doc, "encoderOneEnabled", rotaryOptions.encoderOne.enabled);
-    writeDoc(doc, "encoderOnePinA", cleanPin(rotaryOptions.encoderOne.pinA));
-    writeDoc(doc, "encoderOnePinB", cleanPin(rotaryOptions.encoderOne.pinB));
-    writeDoc(doc, "encoderOneMode", rotaryOptions.encoderOne.mode);
-    writeDoc(doc, "encoderOnePPR", rotaryOptions.encoderOne.pulsesPerRevolution);
-    writeDoc(doc, "encoderOneResetAfter", rotaryOptions.encoderOne.resetAfter);
-    writeDoc(doc, "encoderOneAllowWrapAround", rotaryOptions.encoderOne.allowWrapAround);
-    writeDoc(doc, "encoderOneMultiplier", rotaryOptions.encoderOne.multiplier);
-    writeDoc(doc, "encoderTwoEnabled", rotaryOptions.encoderTwo.enabled);
-    writeDoc(doc, "encoderTwoPinA", cleanPin(rotaryOptions.encoderTwo.pinA));
-    writeDoc(doc, "encoderTwoPinB", cleanPin(rotaryOptions.encoderTwo.pinB));
-    writeDoc(doc, "encoderTwoMode", rotaryOptions.encoderTwo.mode);
-    writeDoc(doc, "encoderTwoPPR", rotaryOptions.encoderTwo.pulsesPerRevolution);
-    writeDoc(doc, "encoderTwoResetAfter", rotaryOptions.encoderTwo.resetAfter);
-    writeDoc(doc, "encoderTwoAllowWrapAround", rotaryOptions.encoderTwo.allowWrapAround);
-    writeDoc(doc, "encoderTwoMultiplier", rotaryOptions.encoderTwo.multiplier);
+    const ReactiveLEDOptions& reactiveLEDOptions = addonOptions.reactiveLEDOptions;
+    response->has_ReactiveLEDAddonEnabled = true; response->ReactiveLEDAddonEnabled = reactiveLEDOptions.enabled;
 
-    PCF8575Options& pcf8575Options = Storage::getInstance().getAddonOptions().pcf8575Options;
-    writeDoc(doc, "PCF8575AddonEnabled", pcf8575Options.enabled);
+    const DRV8833RumbleOptions& drv8833RumbleOptions = addonOptions.drv8833RumbleOptions;
+    response->has_DRV8833RumbleAddonEnabled = true; response->DRV8833RumbleAddonEnabled = drv8833RumbleOptions.enabled;
+    response->has_drv8833RumbleLeftMotorPin = true; response->drv8833RumbleLeftMotorPin = cleanPin(drv8833RumbleOptions.leftMotorPin);
+    response->has_drv8833RumbleRightMotorPin = true; response->drv8833RumbleRightMotorPin = cleanPin(drv8833RumbleOptions.rightMotorPin);
+    response->has_drv8833RumbleMotorSleepPin = true; response->drv8833RumbleMotorSleepPin = cleanPin(drv8833RumbleOptions.motorSleepPin);
+    response->has_drv8833RumblePWMFrequency = true; response->drv8833RumblePWMFrequency = drv8833RumbleOptions.pwmFrequency;
+    response->has_drv8833RumbleDutyMin = true; response->drv8833RumbleDutyMin = drv8833RumbleOptions.dutyMin;
+    response->has_drv8833RumbleDutyMax = true; response->drv8833RumbleDutyMax = drv8833RumbleOptions.dutyMax;
 
-    ReactiveLEDOptions& reactiveLEDOptions = Storage::getInstance().getAddonOptions().reactiveLEDOptions;
-    writeDoc(doc, "ReactiveLEDAddonEnabled", reactiveLEDOptions.enabled);
+    const TG16Options& tg16Options = addonOptions.tg16Options;
+    response->has_TG16padAddonEnabled = true; response->TG16padAddonEnabled = tg16Options.enabled;
+    response->has_tg16PadOePin = true; response->tg16PadOePin = cleanPin(tg16Options.oePin);
+    response->has_tg16PadSelectPin = true; response->tg16PadSelectPin = cleanPin(tg16Options.selectPin);
+    response->has_tg16PadDataPin0 = true; response->tg16PadDataPin0 = cleanPin(tg16Options.dataPin0);
+    response->has_tg16PadDataPin1 = true; response->tg16PadDataPin1 = cleanPin(tg16Options.dataPin1);
+    response->has_tg16PadDataPin2 = true; response->tg16PadDataPin2 = cleanPin(tg16Options.dataPin2);
+    response->has_tg16PadDataPin3 = true; response->tg16PadDataPin3 = cleanPin(tg16Options.dataPin3);
 
-    const DRV8833RumbleOptions& drv8833RumbleOptions = Storage::getInstance().getAddonOptions().drv8833RumbleOptions;
-    writeDoc(doc, "DRV8833RumbleAddonEnabled", drv8833RumbleOptions.enabled);
-    writeDoc(doc, "drv8833RumbleLeftMotorPin", cleanPin(drv8833RumbleOptions.leftMotorPin));
-    writeDoc(doc, "drv8833RumbleRightMotorPin", cleanPin(drv8833RumbleOptions.rightMotorPin));
-    writeDoc(doc, "drv8833RumbleMotorSleepPin", cleanPin(drv8833RumbleOptions.motorSleepPin));
-    writeDoc(doc, "drv8833RumblePWMFrequency", drv8833RumbleOptions.pwmFrequency);
-    writeDoc(doc, "drv8833RumbleDutyMin", drv8833RumbleOptions.dutyMin);
-    writeDoc(doc, "drv8833RumbleDutyMax", drv8833RumbleOptions.dutyMax);
-
-    TG16Options& tg16Options = Storage::getInstance().getAddonOptions().tg16Options;
-    writeDoc(doc, "TG16padAddonEnabled", tg16Options.enabled);
-    writeDoc(doc, "tg16PadOePin", cleanPin(tg16Options.oePin));
-    writeDoc(doc, "tg16PadSelectPin", cleanPin(tg16Options.selectPin));
-    writeDoc(doc, "tg16PadDataPin0", cleanPin(tg16Options.dataPin0));
-    writeDoc(doc, "tg16PadDataPin1", cleanPin(tg16Options.dataPin1));
-    writeDoc(doc, "tg16PadDataPin2", cleanPin(tg16Options.dataPin2));
-    writeDoc(doc, "tg16PadDataPin3", cleanPin(tg16Options.dataPin3));
-
-    const HETriggerOptions& heTriggerOptions = Storage::getInstance().getAddonOptions().heTriggerOptions;
-    writeDoc(doc, "HETriggerEnabled", heTriggerOptions.enabled);
-    writeDoc(doc, "muxChannels", heTriggerOptions.muxChannels);
-    writeDoc(doc, "muxADCPin0", cleanPin(heTriggerOptions.muxADCPin0));
-    writeDoc(doc, "muxADCPin1", cleanPin(heTriggerOptions.muxADCPin1));
-    writeDoc(doc, "muxADCPin2", cleanPin(heTriggerOptions.muxADCPin2));
-    writeDoc(doc, "muxADCPin3", cleanPin(heTriggerOptions.muxADCPin3));
-    writeDoc(doc, "heTriggerSmoothing", heTriggerOptions.emaSmoothing);
-    writeDoc(doc, "heTriggerSmoothingFactor", heTriggerOptions.smoothingFactor);
-    writeDoc(doc, "separateSelectPins", heTriggerOptions.separateSelectPins);
-    // Round so 3.8f is reported as 3.8, not 3.799999952.
-    writeDoc(doc, "heTriggerSwitchTravel", std::round(heTriggerOptions.switchTravel * 100.0) / 100.0);
-    doc.createNestedArray("muxes");
+    const HETriggerOptions& heTriggerOptions = addonOptions.heTriggerOptions;
+    response->has_HETriggerEnabled = true; response->HETriggerEnabled = heTriggerOptions.enabled;
+    response->has_muxChannels = true; response->muxChannels = heTriggerOptions.muxChannels;
+    response->has_muxADCPin0 = true; response->muxADCPin0 = cleanPin(heTriggerOptions.muxADCPin0);
+    response->has_muxADCPin1 = true; response->muxADCPin1 = cleanPin(heTriggerOptions.muxADCPin1);
+    response->has_muxADCPin2 = true; response->muxADCPin2 = cleanPin(heTriggerOptions.muxADCPin2);
+    response->has_muxADCPin3 = true; response->muxADCPin3 = cleanPin(heTriggerOptions.muxADCPin3);
+    response->has_heTriggerSmoothing = true; response->heTriggerSmoothing = heTriggerOptions.emaSmoothing;
+    response->has_heTriggerSmoothingFactor = true; response->heTriggerSmoothingFactor = heTriggerOptions.smoothingFactor;
+    response->has_separateSelectPins = true; response->separateSelectPins = heTriggerOptions.separateSelectPins;
+    response->has_heTriggerSwitchTravel = true; response->heTriggerSwitchTravel = heTriggerOptions.switchTravel;
+    response->muxes_count = 4;
     for (int i = 0; i < 4; i++) {
-        writeDoc(doc, "muxes", i, "selectPin0", cleanPin(heTriggerOptions.muxes[i].selectPin0));
-        writeDoc(doc, "muxes", i, "selectPin1", cleanPin(heTriggerOptions.muxes[i].selectPin1));
-        writeDoc(doc, "muxes", i, "selectPin2", cleanPin(heTriggerOptions.muxes[i].selectPin2));
-        writeDoc(doc, "muxes", i, "selectPin3", cleanPin(heTriggerOptions.muxes[i].selectPin3));
+        response->muxes[i].has_selectPin0 = true; response->muxes[i].selectPin0 = cleanPin(heTriggerOptions.muxes[i].selectPin0);
+        response->muxes[i].has_selectPin1 = true; response->muxes[i].selectPin1 = cleanPin(heTriggerOptions.muxes[i].selectPin1);
+        response->muxes[i].has_selectPin2 = true; response->muxes[i].selectPin2 = cleanPin(heTriggerOptions.muxes[i].selectPin2);
+        response->muxes[i].has_selectPin3 = true; response->muxes[i].selectPin3 = cleanPin(heTriggerOptions.muxes[i].selectPin3);
     }
 
-    const AbsoluteAnalogOptions& absoluteAnalogOptions = Storage::getInstance().getAddonOptions().absoluteAnalogOptions;
-    writeDoc(doc, "AbsoluteAnalogAddonEnabled", absoluteAnalogOptions.enabled);
-    for (int index = 0; index < ABSOLUTE_ANALOG_COUNT; index++) {
-        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].enabled, absoluteAnalogOptions.entries[index].enabled);
-        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].stick, absoluteAnalogOptions.entries[index].stick);
-        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].x, absoluteAnalogOptions.entries[index].x);
-        writeDoc(doc, ABSOLUTE_ANALOG_KEYS[index].y, absoluteAnalogOptions.entries[index].y);
-    }
+    const AbsoluteAnalogOptions& absoluteAnalogOptions = addonOptions.absoluteAnalogOptions;
+    response->has_AbsoluteAnalogAddonEnabled = true; response->AbsoluteAnalogAddonEnabled = absoluteAnalogOptions.enabled;
+    response->has_absoluteAnalog1Enabled = true; response->absoluteAnalog1Enabled = absoluteAnalogOptions.entries[0].enabled;
+    response->has_absoluteAnalog1Stick = true; response->absoluteAnalog1Stick = absoluteAnalogOptions.entries[0].stick;
+    response->has_absoluteAnalog1X = true; response->absoluteAnalog1X = absoluteAnalogOptions.entries[0].x;
+    response->has_absoluteAnalog1Y = true; response->absoluteAnalog1Y = absoluteAnalogOptions.entries[0].y;
+    response->has_absoluteAnalog2Enabled = true; response->absoluteAnalog2Enabled = absoluteAnalogOptions.entries[1].enabled;
+    response->has_absoluteAnalog2Stick = true; response->absoluteAnalog2Stick = absoluteAnalogOptions.entries[1].stick;
+    response->has_absoluteAnalog2X = true; response->absoluteAnalog2X = absoluteAnalogOptions.entries[1].x;
+    response->has_absoluteAnalog2Y = true; response->absoluteAnalog2Y = absoluteAnalogOptions.entries[1].y;
+    response->has_absoluteAnalog3Enabled = true; response->absoluteAnalog3Enabled = absoluteAnalogOptions.entries[2].enabled;
+    response->has_absoluteAnalog3Stick = true; response->absoluteAnalog3Stick = absoluteAnalogOptions.entries[2].stick;
+    response->has_absoluteAnalog3X = true; response->absoluteAnalog3X = absoluteAnalogOptions.entries[2].x;
+    response->has_absoluteAnalog3Y = true; response->absoluteAnalog3Y = absoluteAnalogOptions.entries[2].y;
+    response->has_absoluteAnalog4Enabled = true; response->absoluteAnalog4Enabled = absoluteAnalogOptions.entries[3].enabled;
+    response->has_absoluteAnalog4Stick = true; response->absoluteAnalog4Stick = absoluteAnalogOptions.entries[3].stick;
+    response->has_absoluteAnalog4X = true; response->absoluteAnalog4X = absoluteAnalogOptions.entries[3].x;
+    response->has_absoluteAnalog4Y = true; response->absoluteAnalog4Y = absoluteAnalogOptions.entries[3].y;
+    response->has_absoluteAnalog5Enabled = true; response->absoluteAnalog5Enabled = absoluteAnalogOptions.entries[4].enabled;
+    response->has_absoluteAnalog5Stick = true; response->absoluteAnalog5Stick = absoluteAnalogOptions.entries[4].stick;
+    response->has_absoluteAnalog5X = true; response->absoluteAnalog5X = absoluteAnalogOptions.entries[4].x;
+    response->has_absoluteAnalog5Y = true; response->absoluteAnalog5Y = absoluteAnalogOptions.entries[4].y;
+    response->has_absoluteAnalog6Enabled = true; response->absoluteAnalog6Enabled = absoluteAnalogOptions.entries[5].enabled;
+    response->has_absoluteAnalog6Stick = true; response->absoluteAnalog6Stick = absoluteAnalogOptions.entries[5].stick;
+    response->has_absoluteAnalog6X = true; response->absoluteAnalog6X = absoluteAnalogOptions.entries[5].x;
+    response->has_absoluteAnalog6Y = true; response->absoluteAnalog6Y = absoluteAnalogOptions.entries[5].y;
+    response->has_absoluteAnalog7Enabled = true; response->absoluteAnalog7Enabled = absoluteAnalogOptions.entries[6].enabled;
+    response->has_absoluteAnalog7Stick = true; response->absoluteAnalog7Stick = absoluteAnalogOptions.entries[6].stick;
+    response->has_absoluteAnalog7X = true; response->absoluteAnalog7X = absoluteAnalogOptions.entries[6].x;
+    response->has_absoluteAnalog7Y = true; response->absoluteAnalog7Y = absoluteAnalogOptions.entries[6].y;
+    response->has_absoluteAnalog8Enabled = true; response->absoluteAnalog8Enabled = absoluteAnalogOptions.entries[7].enabled;
+    response->has_absoluteAnalog8Stick = true; response->absoluteAnalog8Stick = absoluteAnalogOptions.entries[7].stick;
+    response->has_absoluteAnalog8X = true; response->absoluteAnalog8X = absoluteAnalogOptions.entries[7].x;
+    response->has_absoluteAnalog8Y = true; response->absoluteAnalog8Y = absoluteAnalogOptions.entries[7].y;
+    response->has_absoluteAnalog9Enabled = true; response->absoluteAnalog9Enabled = absoluteAnalogOptions.entries[8].enabled;
+    response->has_absoluteAnalog9Stick = true; response->absoluteAnalog9Stick = absoluteAnalogOptions.entries[8].stick;
+    response->has_absoluteAnalog9X = true; response->absoluteAnalog9X = absoluteAnalogOptions.entries[8].x;
+    response->has_absoluteAnalog9Y = true; response->absoluteAnalog9Y = absoluteAnalogOptions.entries[8].y;
 
-    return serialize_json(doc);
+    return WebApi::toJSON(*response);
 }
 
-std::string setMacroAddonOptions()
+static_assert(std::extent_v<decltype(webapi_MacroAddonOptions::macroList)> == MAX_MACRO_LIMIT);
+static_assert(std::extent_v<decltype(webapi_Macro::macroInputs)> == MAX_MACRO_INPUT_LIMIT);
+
+DataAndStatusCode setMacroAddonOptions()
 {
     DynamicJsonDocument doc = get_post_data();
+    auto request = std::make_unique<webapi_MacroAddonOptions>();
+    if (!WebApi::fromJSON(*request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
 
     MacroOptions& macroOptions = Storage::getInstance().getAddonOptions().macroOptions;
-    docToValue(macroOptions.macroBoardLedEnabled, doc, "macroBoardLedEnabled");
-
-    JsonObject options = doc.as<JsonObject>();
-    JsonArray macros = options["macroList"];
-    int macrosIndex = 0;
-
-    for (JsonObject macro : macros) {
-        size_t macroLabelSize = sizeof(macroOptions.macroList[macrosIndex].macroLabel);
-        strncpy(macroOptions.macroList[macrosIndex].macroLabel, macro["macroLabel"] | "", macroLabelSize - 1);
-        macroOptions.macroList[macrosIndex].macroLabel[macroLabelSize - 1] = '\0';
-        macroOptions.macroList[macrosIndex].macroType = macro["macroType"].as<MacroType>();
-        macroOptions.macroList[macrosIndex].useMacroTriggerButton = macro["useMacroTriggerButton"].as<bool>();
-        macroOptions.macroList[macrosIndex].macroTriggerButton = macro["macroTriggerButton"].as<uint32_t>();
-        macroOptions.macroList[macrosIndex].enabled = macro["enabled"] == true;
-        macroOptions.macroList[macrosIndex].exclusive = macro["exclusive"] == true;
-        macroOptions.macroList[macrosIndex].interruptible = macro["interruptible"] == true;
-        macroOptions.macroList[macrosIndex].showFrames = macro["showFrames"] == true;
-        JsonArray macroInputs = macro["macroInputs"];
-        int macroInputsIndex = 0;
-
-        for (JsonObject input: macroInputs) {
-            macroOptions.macroList[macrosIndex].macroInputs[macroInputsIndex].duration = input["duration"].as<uint32_t>();
-            macroOptions.macroList[macrosIndex].macroInputs[macroInputsIndex].waitDuration = input["waitDuration"].as<uint32_t>();
-            macroOptions.macroList[macrosIndex].macroInputs[macroInputsIndex].buttonMask = input["buttonMask"].as<uint32_t>();
-            if (++macroInputsIndex >= MAX_MACRO_INPUT_LIMIT) break;
+    if (request->has_macroBoardLedEnabled) macroOptions.macroBoardLedEnabled = request->macroBoardLedEnabled;
+    for (pb_size_t i = 0; i < request->macroList_count; i++) {
+        const webapi_Macro& macroRequest = request->macroList[i];
+        Macro& macro = macroOptions.macroList[i];
+        copyString(macro.macroLabel, macroRequest.macroLabel);
+        macro.macroType = macroRequest.macroType;
+        macro.enabled = macroRequest.enabled;
+        macro.useMacroTriggerButton = macroRequest.useMacroTriggerButton;
+        macro.macroTriggerButton = macroRequest.macroTriggerButton;
+        macro.exclusive = macroRequest.exclusive;
+        macro.interruptible = macroRequest.interruptible;
+        macro.showFrames = macroRequest.showFrames;
+        for (pb_size_t j = 0; j < macroRequest.macroInputs_count; j++) {
+            macro.macroInputs[j].buttonMask = macroRequest.macroInputs[j].buttonMask;
+            macro.macroInputs[j].duration = macroRequest.macroInputs[j].duration;
+            macro.macroInputs[j].waitDuration = macroRequest.macroInputs[j].waitDuration;
         }
-        macroOptions.macroList[macrosIndex].macroInputs_count = macroInputsIndex;
-
-        if (++macrosIndex >= MAX_MACRO_LIMIT)
-            break;
+        macro.macroInputs_count = macroRequest.macroInputs_count;
     }
-
     macroOptions.macroList_count = MAX_MACRO_LIMIT;
 
     EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 std::string getMacroAddonOptions()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(MacroOptions_msg.field_count) + JSON_ARRAY_SIZE(MAX_MACRO_LIMIT)
-        + MAX_MACRO_LIMIT * (JSON_OBJECT_SIZE(Macro_msg.field_count) + sizeof(Macro::macroLabel)
-        + JSON_ARRAY_SIZE(MAX_MACRO_INPUT_LIMIT)
-        + MAX_MACRO_INPUT_LIMIT * JSON_OBJECT_SIZE(MacroInput_msg.field_count));
-    DynamicJsonDocument doc(capacity);
-
-    MacroOptions& macroOptions = Storage::getInstance().getAddonOptions().macroOptions;
-    JsonArray macroList = doc.createNestedArray("macroList");
-
-    writeDoc(doc, "macroBoardLedEnabled", macroOptions.macroBoardLedEnabled);
-
+    const MacroOptions& macroOptions = Storage::getInstance().getAddonOptions().macroOptions;
+    auto response = std::make_unique<webapi_MacroAddonOptions>();
+    response->has_macroBoardLedEnabled = true; response->macroBoardLedEnabled = macroOptions.macroBoardLedEnabled;
     for (int i = 0; i < MAX_MACRO_LIMIT; i++) {
-        JsonObject macro = macroList.createNestedObject();
-        macro["enabled"] = macroOptions.macroList[i].enabled ? 1 : 0;
-        macro["exclusive"] = macroOptions.macroList[i].exclusive ? 1 : 0;
-        macro["interruptible"] = macroOptions.macroList[i].interruptible ? 1 : 0;
-        macro["showFrames"] = macroOptions.macroList[i].showFrames ? 1 : 0;
-        macro["macroType"] = macroOptions.macroList[i].macroType;
-        macro["useMacroTriggerButton"] = macroOptions.macroList[i].useMacroTriggerButton ? 1 : 0;
-        macro["macroTriggerButton"] = macroOptions.macroList[i].macroTriggerButton;
-        macro["macroLabel"] = macroOptions.macroList[i].macroLabel;
-
-        JsonArray macroInputs = macro.createNestedArray("macroInputs");
-        for (int j = 0; j < macroOptions.macroList[i].macroInputs_count; j++) {
-            JsonObject macroInput = macroInputs.createNestedObject();
-            macroInput["buttonMask"] = macroOptions.macroList[i].macroInputs[j].buttonMask;
-            macroInput["duration"] = macroOptions.macroList[i].macroInputs[j].duration;
-            macroInput["waitDuration"] = macroOptions.macroList[i].macroInputs[j].waitDuration;
+        webapi_Macro& macroResponse = response->macroList[i];
+        const Macro& macro = macroOptions.macroList[i];
+        macroResponse.has_macroLabel = true; copyString(macroResponse.macroLabel, macro.macroLabel);
+        macroResponse.has_macroType = true; macroResponse.macroType = macro.macroType;
+        macroResponse.has_enabled = true; macroResponse.enabled = macro.enabled;
+        macroResponse.has_useMacroTriggerButton = true; macroResponse.useMacroTriggerButton = macro.useMacroTriggerButton;
+        macroResponse.has_macroTriggerButton = true; macroResponse.macroTriggerButton = macro.macroTriggerButton;
+        macroResponse.has_exclusive = true; macroResponse.exclusive = macro.exclusive;
+        macroResponse.has_interruptible = true; macroResponse.interruptible = macro.interruptible;
+        macroResponse.has_showFrames = true; macroResponse.showFrames = macro.showFrames;
+        for (pb_size_t j = 0; j < macro.macroInputs_count; j++) {
+            macroResponse.macroInputs[j].has_buttonMask = true; macroResponse.macroInputs[j].buttonMask = macro.macroInputs[j].buttonMask;
+            macroResponse.macroInputs[j].has_duration = true; macroResponse.macroInputs[j].duration = macro.macroInputs[j].duration;
+            macroResponse.macroInputs[j].has_waitDuration = true; macroResponse.macroInputs[j].waitDuration = macro.macroInputs[j].waitDuration;
         }
+        macroResponse.macroInputs_count = macro.macroInputs_count;
     }
-
-    return serialize_json(doc);
+    response->macroList_count = MAX_MACRO_LIMIT;
+    return WebApi::toJSON(*response);
 }
 
 std::string getFirmwareVersion()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(10);
-    DynamicJsonDocument doc(capacity);
-    writeDoc(doc, "version", GP2040VERSION);
-    writeDoc(doc, "boardArchitecture", GP2040PLATFORM);
-    writeDoc(doc, "boardBuild", GP2040BUILD);
-    writeDoc(doc, "boardBuildType", GP2040CONFIG);
-    writeDoc(doc, "boardConfigLabel", BOARD_CONFIG_LABEL);
-    writeDoc(doc, "boardConfigFileName", BOARD_CONFIG_FILE_NAME);
-    writeDoc(doc, "boardConfig", GP2040_BOARDCONFIG);
-    return serialize_json(doc);
+    auto response = std::make_unique<webapi_FirmwareVersion>();
+    response->has_version = true; copyString(response->version, GP2040VERSION);
+    response->has_boardArchitecture = true; copyString(response->boardArchitecture, GP2040PLATFORM);
+    response->has_boardBuild = true; copyString(response->boardBuild, GP2040BUILD);
+    response->has_boardBuildType = true; copyString(response->boardBuildType, GP2040CONFIG);
+    response->has_boardConfigLabel = true; copyString(response->boardConfigLabel, BOARD_CONFIG_LABEL);
+    response->has_boardConfigFileName = true; copyString(response->boardConfigFileName, BOARD_CONFIG_FILE_NAME);
+    response->has_boardConfig = true; copyString(response->boardConfig, GP2040_BOARDCONFIG);
+    return WebApi::toJSON(*response);
 }
 
 std::string getMemoryReport()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(10);
-    DynamicJsonDocument doc(capacity);
-    writeDoc(doc, "totalFlash", System::getTotalFlash());
-    writeDoc(doc, "usedFlash", System::getUsedFlash());
-    writeDoc(doc, "physicalFlash", Storage::getInstance().GetFlashSize());
-    writeDoc(doc, "staticAllocs", System::getStaticAllocs());
-    writeDoc(doc, "totalHeap", System::getTotalHeap());
-    writeDoc(doc, "usedHeap", System::getUsedHeap());
-    return serialize_json(doc);
+    webapi_MemoryReport response = webapi_MemoryReport_init_zero;
+    response.has_totalFlash = true; response.totalFlash = System::getTotalFlash();
+    response.has_usedFlash = true; response.usedFlash = System::getUsedFlash();
+    response.has_physicalFlash = true; response.physicalFlash = Storage::getInstance().GetFlashSize();
+    response.has_staticAllocs = true; response.staticAllocs = System::getStaticAllocs();
+    response.has_totalHeap = true; response.totalHeap = System::getTotalHeap();
+    response.has_usedHeap = true; response.usedHeap = System::getUsedHeap();
+
+    return WebApi::toJSON(response);
 }
 
 static bool _abortGetHeldPins = false;
@@ -3460,7 +3282,6 @@ static bool _abortGetHeldPins = false;
 std::string getHeldPins()
 {
     _abortGetHeldPins = false;
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(100));
 
     // Initialize unassigned pins for reading
     GpioMappings& gpioMappings = Storage::getInstance().getGpioMappings();
@@ -3511,10 +3332,10 @@ std::string getHeldPins()
         return {};
     }
 
-    auto heldPins = doc.createNestedArray("heldPins");
-    for (uint32_t pin : heldPinsSet) heldPins.add(pin);
+    webapi_HeldPins response = webapi_HeldPins_init_zero;
+    for (uint32_t pin : heldPinsSet) response.heldPins[response.heldPins_count++] = pin;
 
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
 std::string abortGetHeldPins()
@@ -3523,13 +3344,20 @@ std::string abortGetHeldPins()
     return {};
 }
 
-std::string getConfig()
+DataAndStatusCode getConfig()
 {
-    std::unique_ptr<Config> config(new Config);
-    *config.get() = Storage::getInstance().getConfig();
-    config->has_switchIdentitySeed = false;
-    config->switchIdentitySeed.size = 0;
-    return ConfigUtils::toJSON(*config.get());
+    // Without a copy of the config, there is no memory for it. The seed is not sent.
+    Config& config = Storage::getInstance().getConfig();
+    const auto switchIdentitySeed = config.switchIdentitySeed;
+    config.switchIdentitySeed.size = 0;
+
+    // Leaves room for the HTTP header
+    const size_t size = ConfigUtils::measureJSON(config) + 512;
+    const bool hasMemory = System::getUsedHeap() + size + 4096 <= System::getTotalHeap();
+    std::string json = hasMemory ? ConfigUtils::toJSON(config, size) : errorResponse("not enough memory");
+
+    config.switchIdentitySeed = switchIdentitySeed;
+    return DataAndStatusCode(std::move(json), hasMemory ? HttpStatusCode::_200 : HttpStatusCode::_500);
 }
 
 DataAndStatusCode setConfig()
@@ -3546,7 +3374,8 @@ DataAndStatusCode setConfig()
         config.reset();
         if (Storage::getInstance().save(true))
         {
-            return DataAndStatusCode(getConfig(), HttpStatusCode::_200);
+            DataAndStatusCode response = getConfig();
+            return response.statusCode == HttpStatusCode::_200 ? std::move(response) : DataAndStatusCode(successResponse(), HttpStatusCode::_200);
         }
         else
         {
@@ -3555,7 +3384,7 @@ DataAndStatusCode setConfig()
     }
     else
     {
-        return DataAndStatusCode("{ \"error\": \"invalid JSON document\" }", HttpStatusCode::_400);
+        return invalidRequest();
     }
 }
 
@@ -3563,10 +3392,7 @@ DataAndStatusCode setConfig()
 std::string resetSettings()
 {
     Storage::getInstance().ResetSettings();
-    const size_t capacity = JSON_OBJECT_SIZE(10);
-    DynamicJsonDocument doc(capacity);
-    doc["success"] = true;
-    return serialize_json(doc);
+    return successResponse();
 }
 
 #if !defined(NDEBUG)
@@ -3577,35 +3403,38 @@ std::string echo()
 }
 #endif
 
-std::string reboot() {
+DataAndStatusCode reboot() {
     DynamicJsonDocument doc = get_post_data();
-    uint32_t bootMode = doc["bootMode"];
+    webapi_RebootRequest request = webapi_RebootRequest_init_zero;
+    if (!WebApi::fromJSON(request, doc.as<JsonObjectConst>()))
+        return invalidRequest();
+
     System::BootMode systemBootMode = System::BootMode::DEFAULT;
-    rebootModeToBootMode(bootMode, systemBootMode);
+    rebootModeToBootMode(request.bootMode, systemBootMode);
     EventManager::getInstance().triggerEvent(new GPRestartEvent((System::BootMode)systemBootMode));
     doc["success"] = true;
-    return serialize_json(doc);
+    return DataAndStatusCode(serialize_json(doc), HttpStatusCode::_200);
 }
 
 static std::string getJoystickCalibrationSample(Pin_t pinX, Pin_t pinY) {
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(8));
+    webapi_JoystickCenter response = webapi_JoystickCenter_init_zero;
     const bool validX = AnalogInput::isAdcPin(pinX);
     const bool validY = AnalogInput::isAdcPin(pinY);
     if (!Storage::getInstance().getAddonOptions().analogOptions.enabled) {
-        doc["success"] = false;
-        doc["error"] = "analog is not enabled";
+        response.has_success = true; response.success = false;
+        response.has_error = true; copyString(response.error, "analog is not enabled");
     } else if ((!validX && pinX != -1) || (!validY && pinY != -1) || (!validX && !validY)) {
-        doc["success"] = false;
-        doc["error"] = "select valid ADC pins";
+        response.has_success = true; response.success = false;
+        response.has_error = true; copyString(response.error, "select valid ADC pins");
     } else {
         adc_init();
-        doc["success"] = true;
-        doc["pinX"] = pinX;
-        doc["pinY"] = pinY;
-        doc["x"] = AnalogInput::readCalibrationSample(pinX);
-        doc["y"] = AnalogInput::readCalibrationSample(pinY);
+        response.has_success = true; response.success = true;
+        response.has_pinX = true; response.pinX = pinX;
+        response.has_pinY = true; response.pinY = pinY;
+        response.has_x = true; response.x = AnalogInput::readCalibrationSample(pinX);
+        response.has_y = true; response.y = AnalogInput::readCalibrationSample(pinY);
     }
-    return serialize_json(doc);
+    return WebApi::toJSON(response);
 }
 
 std::string getJoystickCenter() {
@@ -3619,93 +3448,78 @@ std::string getJoystickCenter2() {
 }
 
 std::string getBoardDefinition() {
-    const size_t capacity = JSON_OBJECT_SIZE(100);
-    DynamicJsonDocument doc(capacity);
-    JsonObject root = doc.to<JsonObject>();
+    const GpioMappings& gpioMappings = Storage::getInstance().getGpioMappings();
+    auto response = std::make_unique<webapi_BoardDefinition>();
 
-    GpioMappings& gpioMappings = Storage::getInstance().getGpioMappings();
-
-    JsonObject picoPins = root["pico"].to<JsonObject>();
-    picoPins["minPin"] = 0;
-    picoPins["maxPin"] = NUM_BANK0_GPIOS-1;
-
-    JsonArray analogPins = picoPins.createNestedArray("analogPins");
-
-    JsonArray availablePins = picoPins.createNestedArray("availablePins");
+    response->has_pico = true;
+    webapi_BoardPinInfo& picoPins = response->pico;
+    picoPins.has_minPin = true; picoPins.minPin = 0;
+    picoPins.has_maxPin = true; picoPins.maxPin = NUM_BANK0_GPIOS - 1;
+    static_assert(std::extent_v<decltype(webapi_BoardPinInfo::analogPins)> >= NUM_ADC_CHANNELS - 1);
     for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
-        if (AnalogInput::isAdcPin(pin)) analogPins.add(pin);
-        availablePins.add(pin);
+        if (AnalogInput::isAdcPin(pin)) picoPins.analogPins[picoPins.analogPins_count++] = pin;
+        picoPins.availablePins[picoPins.availablePins_count++] = pin;
     }
-
-    JsonObject usedPins = picoPins.createNestedObject("usedPins");
-    usedPins["pin00"] = gpioMappings.pins[0].action;
-    usedPins["pin01"] = gpioMappings.pins[1].action;
-    usedPins["pin02"] = gpioMappings.pins[2].action;
-    usedPins["pin03"] = gpioMappings.pins[3].action;
-    usedPins["pin04"] = gpioMappings.pins[4].action;
-    usedPins["pin05"] = gpioMappings.pins[5].action;
-    usedPins["pin06"] = gpioMappings.pins[6].action;
-    usedPins["pin07"] = gpioMappings.pins[7].action;
-    usedPins["pin08"] = gpioMappings.pins[8].action;
-    usedPins["pin09"] = gpioMappings.pins[9].action;
-    usedPins["pin10"] = gpioMappings.pins[10].action;
-    usedPins["pin11"] = gpioMappings.pins[11].action;
-    usedPins["pin12"] = gpioMappings.pins[12].action;
-    usedPins["pin13"] = gpioMappings.pins[13].action;
-    usedPins["pin14"] = gpioMappings.pins[14].action;
-    usedPins["pin15"] = gpioMappings.pins[15].action;
-    usedPins["pin16"] = gpioMappings.pins[16].action;
-    usedPins["pin17"] = gpioMappings.pins[17].action;
-    usedPins["pin18"] = gpioMappings.pins[18].action;
-    usedPins["pin19"] = gpioMappings.pins[19].action;
-    usedPins["pin20"] = gpioMappings.pins[20].action;
-    usedPins["pin21"] = gpioMappings.pins[21].action;
-    usedPins["pin22"] = gpioMappings.pins[22].action;
-    usedPins["pin23"] = gpioMappings.pins[23].action;
-    usedPins["pin24"] = gpioMappings.pins[24].action;
-    usedPins["pin25"] = gpioMappings.pins[25].action;
-    usedPins["pin26"] = gpioMappings.pins[26].action;
-    usedPins["pin27"] = gpioMappings.pins[27].action;
-    usedPins["pin28"] = gpioMappings.pins[28].action;
-    usedPins["pin29"] = gpioMappings.pins[29].action;
+    picoPins.has_usedPins = true;
+    picoPins.usedPins.has_pin00 = true; picoPins.usedPins.pin00 = gpioMappings.pins[0].action;
+    picoPins.usedPins.has_pin01 = true; picoPins.usedPins.pin01 = gpioMappings.pins[1].action;
+    picoPins.usedPins.has_pin02 = true; picoPins.usedPins.pin02 = gpioMappings.pins[2].action;
+    picoPins.usedPins.has_pin03 = true; picoPins.usedPins.pin03 = gpioMappings.pins[3].action;
+    picoPins.usedPins.has_pin04 = true; picoPins.usedPins.pin04 = gpioMappings.pins[4].action;
+    picoPins.usedPins.has_pin05 = true; picoPins.usedPins.pin05 = gpioMappings.pins[5].action;
+    picoPins.usedPins.has_pin06 = true; picoPins.usedPins.pin06 = gpioMappings.pins[6].action;
+    picoPins.usedPins.has_pin07 = true; picoPins.usedPins.pin07 = gpioMappings.pins[7].action;
+    picoPins.usedPins.has_pin08 = true; picoPins.usedPins.pin08 = gpioMappings.pins[8].action;
+    picoPins.usedPins.has_pin09 = true; picoPins.usedPins.pin09 = gpioMappings.pins[9].action;
+    picoPins.usedPins.has_pin10 = true; picoPins.usedPins.pin10 = gpioMappings.pins[10].action;
+    picoPins.usedPins.has_pin11 = true; picoPins.usedPins.pin11 = gpioMappings.pins[11].action;
+    picoPins.usedPins.has_pin12 = true; picoPins.usedPins.pin12 = gpioMappings.pins[12].action;
+    picoPins.usedPins.has_pin13 = true; picoPins.usedPins.pin13 = gpioMappings.pins[13].action;
+    picoPins.usedPins.has_pin14 = true; picoPins.usedPins.pin14 = gpioMappings.pins[14].action;
+    picoPins.usedPins.has_pin15 = true; picoPins.usedPins.pin15 = gpioMappings.pins[15].action;
+    picoPins.usedPins.has_pin16 = true; picoPins.usedPins.pin16 = gpioMappings.pins[16].action;
+    picoPins.usedPins.has_pin17 = true; picoPins.usedPins.pin17 = gpioMappings.pins[17].action;
+    picoPins.usedPins.has_pin18 = true; picoPins.usedPins.pin18 = gpioMappings.pins[18].action;
+    picoPins.usedPins.has_pin19 = true; picoPins.usedPins.pin19 = gpioMappings.pins[19].action;
+    picoPins.usedPins.has_pin20 = true; picoPins.usedPins.pin20 = gpioMappings.pins[20].action;
+    picoPins.usedPins.has_pin21 = true; picoPins.usedPins.pin21 = gpioMappings.pins[21].action;
+    picoPins.usedPins.has_pin22 = true; picoPins.usedPins.pin22 = gpioMappings.pins[22].action;
+    picoPins.usedPins.has_pin23 = true; picoPins.usedPins.pin23 = gpioMappings.pins[23].action;
+    picoPins.usedPins.has_pin24 = true; picoPins.usedPins.pin24 = gpioMappings.pins[24].action;
+    picoPins.usedPins.has_pin25 = true; picoPins.usedPins.pin25 = gpioMappings.pins[25].action;
+    picoPins.usedPins.has_pin26 = true; picoPins.usedPins.pin26 = gpioMappings.pins[26].action;
+    picoPins.usedPins.has_pin27 = true; picoPins.usedPins.pin27 = gpioMappings.pins[27].action;
+    picoPins.usedPins.has_pin28 = true; picoPins.usedPins.pin28 = gpioMappings.pins[28].action;
+    picoPins.usedPins.has_pin29 = true; picoPins.usedPins.pin29 = gpioMappings.pins[29].action;
 #if NUM_BANK0_GPIOS > 32
-    usedPins["pin30"] = gpioMappings.pins[30].action;
-    usedPins["pin31"] = gpioMappings.pins[31].action;
-    usedPins["pin32"] = gpioMappings.pins[32].action;
-    usedPins["pin33"] = gpioMappings.pins[33].action;
-    usedPins["pin34"] = gpioMappings.pins[34].action;
-    usedPins["pin35"] = gpioMappings.pins[35].action;
-    usedPins["pin36"] = gpioMappings.pins[36].action;
-    usedPins["pin37"] = gpioMappings.pins[37].action;
-    usedPins["pin38"] = gpioMappings.pins[38].action;
-    usedPins["pin39"] = gpioMappings.pins[39].action;
-    usedPins["pin40"] = gpioMappings.pins[40].action;
-    usedPins["pin41"] = gpioMappings.pins[41].action;
-    usedPins["pin42"] = gpioMappings.pins[42].action;
-    usedPins["pin43"] = gpioMappings.pins[43].action;
-    usedPins["pin44"] = gpioMappings.pins[44].action;
-    usedPins["pin45"] = gpioMappings.pins[45].action;
-    usedPins["pin46"] = gpioMappings.pins[46].action;
-    usedPins["pin47"] = gpioMappings.pins[47].action;
+    picoPins.usedPins.has_pin30 = true; picoPins.usedPins.pin30 = gpioMappings.pins[30].action;
+    picoPins.usedPins.has_pin31 = true; picoPins.usedPins.pin31 = gpioMappings.pins[31].action;
+    picoPins.usedPins.has_pin32 = true; picoPins.usedPins.pin32 = gpioMappings.pins[32].action;
+    picoPins.usedPins.has_pin33 = true; picoPins.usedPins.pin33 = gpioMappings.pins[33].action;
+    picoPins.usedPins.has_pin34 = true; picoPins.usedPins.pin34 = gpioMappings.pins[34].action;
+    picoPins.usedPins.has_pin35 = true; picoPins.usedPins.pin35 = gpioMappings.pins[35].action;
+    picoPins.usedPins.has_pin36 = true; picoPins.usedPins.pin36 = gpioMappings.pins[36].action;
+    picoPins.usedPins.has_pin37 = true; picoPins.usedPins.pin37 = gpioMappings.pins[37].action;
+    picoPins.usedPins.has_pin38 = true; picoPins.usedPins.pin38 = gpioMappings.pins[38].action;
+    picoPins.usedPins.has_pin39 = true; picoPins.usedPins.pin39 = gpioMappings.pins[39].action;
+    picoPins.usedPins.has_pin40 = true; picoPins.usedPins.pin40 = gpioMappings.pins[40].action;
+    picoPins.usedPins.has_pin41 = true; picoPins.usedPins.pin41 = gpioMappings.pins[41].action;
+    picoPins.usedPins.has_pin42 = true; picoPins.usedPins.pin42 = gpioMappings.pins[42].action;
+    picoPins.usedPins.has_pin43 = true; picoPins.usedPins.pin43 = gpioMappings.pins[43].action;
+    picoPins.usedPins.has_pin44 = true; picoPins.usedPins.pin44 = gpioMappings.pins[44].action;
+    picoPins.usedPins.has_pin45 = true; picoPins.usedPins.pin45 = gpioMappings.pins[45].action;
+    picoPins.usedPins.has_pin46 = true; picoPins.usedPins.pin46 = gpioMappings.pins[46].action;
+    picoPins.usedPins.has_pin47 = true; picoPins.usedPins.pin47 = gpioMappings.pins[47].action;
 #endif
 
-    return serialize_json(doc);
+    return WebApi::toJSON(*response);
 }
 
 typedef std::string (*HandlerFuncPtr)();
 static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
 {
-    { "/api/setDisplayOptions", setDisplayOptions },
-    { "/api/setPreviewDisplayOptions", setPreviewDisplayOptions },
-    { "/api/setGamepadOptions", setGamepadOptions },
-    { "/api/setLedOptions", setLedOptions },
-    { "/api/setAnimationButtonTestMode", setAnimationButtonTestMode },
-    { "/api/setAnimationButtonTestState", setAnimationButtonTestState },
-    { "/api/setAnimationButtonTestLights", setAnimationButtonTestLights },
     { "/api/clearAnimationButtonTestMode", clearAnimationButtonTestMode },
-    { "/api/setAnimationProtoOptions", setAnimationProtoOptions },
     { "/api/getAnimationProtoOptions", getAnimationProtoOptions },
-    { "/api/setLightsDataOptions", setLightsDataOptions },
     { "/api/getLightsDataOptions", getLightsDataOptions },
     { "/api/getLightsPresets/0", getLightsPresets0 },
     { "/api/getLightsPresets/1", getLightsPresets1 },
@@ -3716,29 +3530,13 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/getLightsPresets/6", getLightsPresets6 },
     { "/api/getLightsPresets/7", getLightsPresets7 },
     { "/api/getLightsDataPresets", getLightsDataPresets },
-    { "/api/setLightsToDefault", setLightsToDefault },
-    { "/api/setPinMappings", setPinMappings },
-    { "/api/setProfileOptions", setProfileOptions },
     { "/api/setPeripheralOptions", setPeripheralOptions },
     { "/api/getPeripheralOptions", getPeripheralOptions },
     { "/api/getI2CPeripheralMap", getI2CPeripheralMap },
-    { "/api/setExpansionPins", setExpansionPins },
     { "/api/getExpansionPins", getExpansionPins },
-    { "/api/setHETriggerCalibrations", setHETriggerCalibrations },
     { "/api/getHETriggerCalibrations", getHETriggerCalibrations },
-    { "/api/getHETriggerVoltage", getHETriggerVoltage },
     { "/api/getHETriggerVoltages", getHETriggerVoltages },
-    { "/api/setHETriggerOptions", setHETriggerOptions },
-    { "/api/setReactiveLEDs", setReactiveLEDs },
     { "/api/getReactiveLEDs", getReactiveLEDs },
-    { "/api/setKeyMappings", setKeyMappings },
-    { "/api/setProfileKeyMappings", setProfileKeyMappings },
-    { "/api/setAddonsOptions", setAddonOptions },
-    { "/api/setMacroAddonOptions", setMacroAddonOptions },
-    { "/api/setPS4Options", setPS4Options },
-    { "/api/setWiiControls", setWiiControls },
-    { "/api/setSplashImage", setSplashImage },
-    { "/api/reboot", reboot },
     { "/api/getDisplayOptions", getDisplayOptions },
     { "/api/getGamepadOptions", getGamepadOptions },
     { "/api/getButtonLayoutDefs", getButtonLayoutDefs },
@@ -3758,12 +3556,10 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/getHeldPins", getHeldPins },
     { "/api/abortGetHeldPins", abortGetHeldPins },
     { "/api/getUsedPins", getUsedPins },
-    { "/api/getConfig", getConfig },
     { "/api/getJoystickCenter", getJoystickCenter },
     { "/api/getJoystickCenter2", getJoystickCenter2 },
     { "/api/getBoardDefinition", getBoardDefinition },
     { "/api/getBootModeOptions", getBootModeOptions },
-    { "/api/setBootModeOptions", setBootModeOptions },
 #if !defined(NDEBUG)
     { "/api/echo", echo },
 #endif
@@ -3772,7 +3568,34 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
 typedef DataAndStatusCode (*HandlerFuncStatusCodePtr)();
 static const std::pair<const char*, HandlerFuncStatusCodePtr> handlerFuncsWithStatusCode[] =
 {
+    { "/api/getConfig", getConfig },
     { "/api/setConfig", setConfig },
+    { "/api/setLedOptions", setLedOptions },
+    { "/api/setWiiControls", setWiiControls },
+    { "/api/setBootModeOptions", setBootModeOptions },
+    { "/api/setHETriggerCalibrations", setHETriggerCalibrations },
+    { "/api/setReactiveLEDs", setReactiveLEDs },
+    { "/api/setExpansionPins", setExpansionPins },
+    { "/api/setProfileKeyMappings", setProfileKeyMappings },
+    { "/api/setKeyMappings", setKeyMappings },
+    { "/api/setDisplayOptions", setDisplayOptions },
+    { "/api/setPreviewDisplayOptions", setPreviewDisplayOptions },
+    { "/api/setGamepadOptions", setGamepadOptions },
+    { "/api/setAnimationButtonTestMode", setAnimationButtonTestMode },
+    { "/api/setAnimationButtonTestState", setAnimationButtonTestState },
+    { "/api/setAnimationButtonTestLights", setAnimationButtonTestLights },
+    { "/api/setAnimationProtoOptions", setAnimationProtoOptions },
+    { "/api/setLightsDataOptions", setLightsDataOptions },
+    { "/api/setLightsToDefault", setLightsToDefault },
+    { "/api/setPinMappings", setPinMappings },
+    { "/api/setProfileOptions", setProfileOptions },
+    { "/api/getHETriggerVoltage", getHETriggerVoltage },
+    { "/api/setHETriggerOptions", setHETriggerOptions },
+    { "/api/setAddonsOptions", setAddonOptions },
+    { "/api/setMacroAddonOptions", setMacroAddonOptions },
+    { "/api/setPS4Options", setPS4Options },
+    { "/api/setSplashImage", setSplashImage },
+    { "/api/reboot", reboot },
 };
 
 int fs_open_custom(struct fs_file *file, const char *name)

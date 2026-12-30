@@ -7,15 +7,15 @@ import {
 	FormikHelpers,
 	useFormikContext,
 } from 'formik';
-import * as yup from 'yup';
 import { useTranslation } from 'react-i18next';
 
 import get from 'lodash/get';
+import isEqual from 'lodash/isEqual';
 import set from 'lodash/set';
 
 import { AppContext } from '../Contexts/AppContext';
 
-import { hexToInt } from '../Services/Utilities';
+import { formFields, formikValidate } from '../Services/FormSchema';
 
 import WebApi from '../Services/WebApi';
 import Analog, { analogScheme, analogState } from '../Addons/Analog';
@@ -95,7 +95,7 @@ export type AddonPropTypes = {
 	setFieldValue: FormikHelpers<typeof DEFAULT_VALUES>['setFieldValue'];
 };
 
-const schema = yup.object().shape({
+const schema = formFields({
 	...analogScheme,
 	...analog1256Scheme,
 	...bootselScheme,
@@ -122,7 +122,9 @@ const schema = yup.object().shape({
 	...absoluteAnalogScheme,
 });
 
-export const DEFAULT_VALUES = {
+const validate = formikValidate(schema);
+
+const DEFAULT_VALUES = {
 	...analogState,
 	...analog1256State,
 	...bootselState,
@@ -180,8 +182,12 @@ const ADDONS = [
 	AbsoluteAnalog,
 ];
 
-const FormContext = ({ setStoredData }) => {
-	const { values, setValues } = useFormikContext();
+const FormContext = ({
+	setStoredData,
+}: {
+	setStoredData: (data: object) => void;
+}) => {
+	const { setValues } = useFormikContext();
 	const { setLoading } = useContext(AppContext);
 
 	useEffect(() => {
@@ -194,41 +200,20 @@ const FormContext = ({ setStoredData }) => {
 		fetchData();
 	}, [setValues]);
 
-	useEffect(() => {
-		sanitizeData(values);
-	}, [values, setValues]);
-
 	return null;
 };
 
-const sanitizeData = (values) => {
-	for (const prop in Object.keys(values).filter(
-		(key) =>
-			!!!key.includes('keyboardHostMap') && key !== 'heTriggerSwitchTravel',
-	)) {
-		if (!!values[prop]) values[prop] = parseInt(values[prop]);
-	}
-};
-
-function flattenObject(object) {
-	var toReturn = {};
-
-	for (var i in object) {
-		if (!object.hasOwnProperty(i)) continue;
-
-		if (typeof object[i] == 'object' && object[i] !== null) {
-			var flatObject = flattenObject(object[i]);
-			for (var x in flatObject) {
-				if (!flatObject.hasOwnProperty(x)) continue;
-
-				toReturn[i + '.' + x] = flatObject[x];
-			}
-		} else {
-			toReturn[i] = object[i];
-		}
-	}
-	return toReturn;
-}
+const flattenObject = (object: object): Record<string, unknown> =>
+	Object.fromEntries(
+		Object.entries(object).flatMap(([key, value]) =>
+			typeof value === 'object' && value !== null
+				? Object.entries(flattenObject(value)).map(([subKey, subValue]) => [
+						`${key}.${subKey}`,
+						subValue,
+					])
+				: [[key, value]],
+		),
+	);
 
 export default function AddonsConfigPage() {
 	const { updateUsedPins, updatePeripherals } = useContext(AppContext);
@@ -243,18 +228,25 @@ export default function AddonsConfigPage() {
 
 	const onSuccess = async (values: typeof DEFAULT_VALUES) => {
 		const flattened = flattenObject(storedData);
-		const valuesSchema = schema.cast(values); // Strip invalid values
+		const valuesSchema = schema(values).parse(values); // Strip invalid values
 
 		// Compare what's changed and set it to resultObject
-		let resultObject = {};
-		Object.entries(flattened)?.map((entry) => {
-			const [key, oldVal] = entry;
+		const resultObject = {};
+		Object.entries(flattened).forEach(([key, oldVal]) => {
 			const newVal = get(valuesSchema, key);
 			if (newVal !== oldVal) {
 				set(resultObject, key, newVal);
 			}
 		});
-		sanitizeData(resultObject);
+		// A list with only the changed items would have gaps
+		const { sliderProfileAssignments } = valuesSchema;
+		if (
+			!isEqual(
+				get(storedData, 'sliderProfileAssignments'),
+				sliderProfileAssignments,
+			)
+		)
+			set(resultObject, 'sliderProfileAssignments', sliderProfileAssignments);
 		const success = await WebApi.setAddonsOptions(resultObject);
 		setStoredData(JSON.parse(JSON.stringify(values))); // Update to reflect saved data
 		setSaveMessage(
@@ -268,7 +260,7 @@ export default function AddonsConfigPage() {
 	return (
 		<Formik
 			enableReinitialize={true}
-			validationSchema={schema}
+			validate={validate}
 			onSubmit={onSuccess}
 			initialValues={DEFAULT_VALUES}
 		>

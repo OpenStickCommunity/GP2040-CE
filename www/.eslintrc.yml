@@ -9,6 +9,8 @@ extends:
   - plugin:react/recommended
   - plugin:react-hooks/recommended
   - plugin:i18next/recommended
+ignorePatterns:
+  - src_gen
 overrides: []
 parserOptions:
   ecmaVersion: latest

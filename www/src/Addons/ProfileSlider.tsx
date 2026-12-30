@@ -1,7 +1,8 @@
 import { ChangeEvent } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import * as z from 'zod/mini';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormControl from '../Components/FormControl';
@@ -15,26 +16,23 @@ const MIN_SLIDER_POSITIONS = 2;
 const MAX_PROFILES = 6;
 
 export const profileSliderScheme = {
-	SliderProfileInputEnabled: yup
-		.number()
-		.required()
-		.label('Slider Profile Input Enabled'),
-	sliderProfileNumPositions: yup
-		.number()
-		.label('Slider Profile Num Positions')
-		.min(MIN_SLIDER_POSITIONS)
-		.max(MAX_SLIDER_POSITIONS)
-		.typeError('Slider Profile Num Positions must be a number'),
-	sliderProfileDefaultProfile: yup
-		.number()
-		.label('Slider Profile Default Profile')
-		.min(1)
-		.max(MAX_PROFILES),
-	sliderProfileAssignments: yup
-		.array()
-		.of(yup.number().min(1).max(MAX_PROFILES))
-		.label('Slider Profile Assignments'),
-};
+	SliderProfileInputEnabled: formNumber('Slider Profile Input Enabled', {
+		required: true,
+	}),
+	sliderProfileNumPositions: formNumber('Slider Profile Num Positions', {
+		min: MIN_SLIDER_POSITIONS,
+		max: MAX_SLIDER_POSITIONS,
+	}),
+	sliderProfileDefaultProfile: formNumber('Slider Profile Default Profile', {
+		min: 1,
+		max: MAX_PROFILES,
+	}),
+	sliderProfileAssignments: z.optional(
+		z.array(
+			formNumber('Slider Profile Assignment', { min: 1, max: MAX_PROFILES }),
+		),
+	),
+} satisfies AddonFields;
 
 export const profileSliderState = {
 	SliderProfileInputEnabled: 0,

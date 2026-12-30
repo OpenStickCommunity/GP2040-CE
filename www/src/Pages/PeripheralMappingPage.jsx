@@ -2,67 +2,19 @@ import { useContext, useEffect, useState } from 'react';
 import { AppContext } from '../Contexts/AppContext';
 import { Button, Form, FormCheck, FormSelect, Table } from 'react-bootstrap';
 import { Formik, useFormikContext, getIn } from 'formik';
-import * as yup from 'yup';
 import { useTranslation } from 'react-i18next';
 import ContextualHelpOverlay from '../Components/ContextualHelpOverlay';
 
 import Section from '../Components/Section';
 import WebApi, { basePeripheralMapping } from '../Services/WebApi';
 import { PERIPHERAL_DEVICES } from '../Data/Peripherals';
+import { peripheralOptionsSchema } from '../Schemas/PeripheralOptions';
+import { formikValidate } from '../Services/FormSchema';
 import boards from '../Data/Boards.json';
 
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
 
-let peripheralFieldsSchema = {
-	peripheral: yup.object().shape(
-		Object.assign(
-			{},
-			...PERIPHERAL_DEVICES.map((device) => {
-				let deviceProps = Object.assign(
-					{},
-					...device.blocks.map((block) => {
-						return {
-							[block.label]: yup.object().shape(
-								Object.assign(
-									{ enabled: yup.boolean().label(`${block.label} Enabled`) },
-									//...Array.from(Object.keys(block.pins), (pin) => ({[pin]: yup.number().label(`${pin} Pin`).validatePinWhenValue(`peripheral.${block.label}.enabled`)}) ),
-									...Array.from(Object.keys(block.pins), (pin) => ({
-										[pin]: yup.number().label(`${pin} Pin`),
-									})),
-									...Array.from(Object.keys(device.options), (opt) => ({
-										[opt]: yup.number().label('${block.label} ${opt} Setting'),
-									})),
-									...Array.from(
-										Object.keys(device.checkboxes ?? {}),
-										(opt) => ({
-											[opt]: yup.boolean().default(false),
-										}),
-									),
-								),
-							),
-						};
-					}),
-				);
-				return deviceProps;
-			}),
-		),
-	),
-};
-
-const schema = yup
-	.object()
-	.shape(peripheralFieldsSchema)
-	.test(
-		'usb-pins-consecutive',
-		'PeripheralMapping:usb-pins-consecutive',
-		function ({ peripheral: { usb0 } }) {
-			return (
-				!usb0.enabled ||
-				(usb0.dp >= 0 && usb0.dm >= 0 && Math.abs(usb0.dp - usb0.dm) === 1) ||
-				this.createError({ path: 'peripheral.usb0.dm' })
-			);
-		},
-	);
+const validate = formikValidate(peripheralOptionsSchema);
 
 const FormContext = () => {
 	const { values, setValues } = useFormikContext();
@@ -103,7 +55,7 @@ export default function PeripheralMappingPage() {
 	};
 
 	const onSuccess = async (values) => {
-		const cleanValues = schema.cast(values);
+		const cleanValues = peripheralOptionsSchema.parse(values);
 		const { dm, ...usb0 } = cleanValues.peripheral.usb0;
 		cleanValues.peripheral.usb0 = { ...usb0, order: dm < usb0.dp ? 1 : 0 };
 		console.dir(cleanValues);
@@ -172,7 +124,7 @@ export default function PeripheralMappingPage() {
 	return (
 		<Formik
 			onSubmit={onSuccess}
-			validationSchema={schema}
+			validate={validate}
 			initialValues={basePeripheralMapping}
 		>
 			{({ errors, handleSubmit, setFieldValue, values }) =>

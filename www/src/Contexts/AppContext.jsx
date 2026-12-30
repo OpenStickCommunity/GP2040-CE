@@ -1,101 +1,16 @@
 import { createContext, useEffect, useState } from 'react';
-import * as yup from 'yup';
 
 import WebApi, {
 	basePeripheralMapping,
 	baseBoardDefinitions,
 } from '../Services/WebApi';
 import { PERIPHERAL_DEVICES } from '../Data/Peripherals';
+import { setPinCheck } from '../Services/FormSchema';
 
-export const AppContext = createContext(null);
+export const AppContext = createContext(/** @type {any} */ (null));
 
-let checkPins = null;
 let checkPeripherals = basePeripheralMapping;
 let checkExpansionPins = null;
-
-yup.addMethod(yup.string, 'validateColor', function () {
-	return this.test('', 'Valid hex color required', (value) =>
-		value?.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i),
-	);
-});
-
-yup.addMethod(yup.string, 'validateUSBHexID', function () {
-	return this.test('', 'Valid USB hex ID required', (value) =>
-		value?.match(/^([0-9a-f]{4})$/i),
-	);
-});
-
-yup.addMethod(
-	yup.NumberSchema,
-	'validateSelectionWhenValue',
-	function (name, choices) {
-		return this.when(name, {
-			is: 1,
-			then: () => this.required().oneOf(choices.map((o) => o.value)),
-			otherwise: () => yup.mixed().notRequired(),
-		});
-	},
-);
-
-yup.addMethod(yup.NumberSchema, 'validateNumberWhenValue', function (name) {
-	return this.when(name, {
-		is: 1,
-		then: () => this.required(),
-		otherwise: () => yup.mixed().notRequired().strip(),
-	});
-});
-
-yup.addMethod(
-	yup.NumberSchema,
-	'validateMinWhenEqualTo',
-	function (name, compareValue, min) {
-		return this.when(name, {
-			is: (value) => parseInt(value) === compareValue,
-			then: () => this.required().min(min),
-			otherwise: () => yup.mixed().notRequired().strip(),
-		});
-	},
-);
-
-yup.addMethod(
-	yup.NumberSchema,
-	'validateRangeWhenValue',
-	function (name, min, max) {
-		return this.when(name, {
-			is: 1,
-			then: () => this.required().min(min).max(max),
-			otherwise: () => yup.mixed().notRequired().strip(),
-		});
-	},
-);
-
-yup.addMethod(
-	yup.NumberSchema,
-	'validatePinWhenEqualTo',
-	function (name, compareName, compareValue) {
-		return this.when(compareName, {
-			is: (value) => parseInt(value) === compareValue,
-			then: () => this.validatePinWhenValue(name),
-			otherwise: () => yup.mixed().notRequired().strip(),
-		});
-	},
-);
-
-yup.addMethod(yup.NumberSchema, 'validatePinWhenValue', function (name) {
-	return this.when(name, {
-		is: 1,
-		then: () => this.checkUsedPins(),
-		otherwise: () => yup.mixed().notRequired().strip(),
-	});
-});
-
-yup.addMethod(yup.NumberSchema, 'checkUsedPins', function () {
-	return this.test(
-		'',
-		'${originalValue} is unavailable/already assigned!',
-		(value) => checkPins(value),
-	);
-});
 
 const parseBoolean = (bool) => String(bool).toLowerCase() === 'true';
 
@@ -198,7 +113,7 @@ export const AppContextProvider = ({ children, ...props }) => {
 	}, []);
 
 	useEffect(() => {
-		checkPins = (value) => {
+		setPinCheck((value) => {
 			const hasValue = value > -1;
 			const isValid =
 				value === undefined ||
@@ -207,7 +122,7 @@ export const AppContextProvider = ({ children, ...props }) => {
 					value <= boardDefinition.maxPin &&
 					(usedPins || []).indexOf(value) === -1);
 			return isValid;
-		};
+		});
 	}, [boardDefinition.maxPin, usedPins]);
 
 	useEffect(() => {}, [

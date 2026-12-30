@@ -1,7 +1,14 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, FormCheck, Modal, Row, Tab, Tabs } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	type DependentField,
+	formNumber,
+	pinWhen,
+	rangeWhen,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
@@ -9,6 +16,7 @@ import AnalogPinOptions from '../Components/AnalogPinOptions';
 import { AppContext } from '../Contexts/AppContext';
 import FormControl from '../Components/FormControl';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
+import Api from '../Services/Api';
 
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
@@ -44,148 +52,125 @@ const ANALOG_ERROR_RATES = [
 	{ label: '15%', value: 821 },
 ];
 
-export const analogScheme = {
-	AnalogInputEnabled: yup.number().required().label('Analog Input Enabled'),
-	analogAdc1PinX: yup
-		.number()
-		.label('Analog Stick 1 Pin X')
-		.validatePinWhenValue('AnalogInputEnabled'),
-	analogAdc1PinY: yup
-		.number()
-		.label('Analog Stick 1 Pin Y')
-		.validatePinWhenValue('AnalogInputEnabled'),
-	analogAdc1Mode: yup
-		.number()
-		.label('Analog Stick 1 Mode')
-		.validateSelectionWhenValue('AnalogInputEnabled', ANALOG_STICK_MODES),
-	analogAdc1Invert: yup
-		.number()
-		.label('Analog Stick 1 Invert')
-		.validateSelectionWhenValue('AnalogInputEnabled', INVERT_MODES),
-	analogAdc2PinX: yup
-		.number()
-		.label('Analog Stick 2 Pin X')
-		.validatePinWhenValue('AnalogInputEnabled'),
-	analogAdc2PinY: yup
-		.number()
-		.label('Analog Stick 2 Pin Y')
-		.validatePinWhenValue('AnalogInputEnabled'),
-	analogAdc2Mode: yup
-		.number()
-		.label('Analog Stick 2 Mode')
-		.validateSelectionWhenValue('AnalogInputEnabled', ANALOG_STICK_MODES),
-	analogAdc2Invert: yup
-		.number()
-		.label('Analog Stick 2 Invert')
-		.validateSelectionWhenValue('AnalogInputEnabled', INVERT_MODES),
+const outerDeadzone =
+	(innerDeadzone: string): DependentField =>
+	(values) =>
+		rangeWhen('AnalogInputEnabled', 'Outer Deadzone Size (%)', 0, 100, {
+			moreThan: Number(values[innerDeadzone]),
+		})(values);
 
-	forced_circularity: yup
-		.number()
-		.label('Force Circularity')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
-	forced_circularity2: yup
-		.number()
-		.label('Force Circularity')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
-	inner_deadzone: yup
-		.number()
-		.label('Inner Deadzone Size (%)')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 99),
-	inner_deadzone2: yup
-		.number()
-		.label('Inner Deadzone Size (%)')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 99),
-	outer_deadzone: yup
-		.number()
-		.label('Outer Deadzone Size (%)')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 100)
-		.when('AnalogInputEnabled', {
-			is: 1,
-			then: (schema: yup.NumberSchema) =>
-				schema.moreThan(yup.ref('inner_deadzone')),
-		}),
-	outer_deadzone2: yup
-		.number()
-		.label('Outer Deadzone Size (%)')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 100)
-		.when('AnalogInputEnabled', {
-			is: 1,
-			then: (schema: yup.NumberSchema) =>
-				schema.moreThan(yup.ref('inner_deadzone2')),
-		}),
-	auto_calibrate: yup
-		.number()
-		.label('Auto Calibration')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
-	auto_calibrate2: yup
-		.number()
-		.label('Auto Calibration')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
-	analog_smoothing: yup
-		.number()
-		.label('Analog Smoothing')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
-	analog_smoothing2: yup
-		.number()
-		.label('Analog Smoothing 2')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 1),
-	smoothing_factor: yup
-		.number()
-		.label('Smoothing Factor')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 10),
-	smoothing_factor2: yup
-		.number()
-		.label('Smoothing Factor 2')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 10),
-	analog_error: yup
-		.number()
-		.label('Error Rate')
-		.validateSelectionWhenValue('AnalogInputEnabled', ANALOG_ERROR_RATES),
-	analog_error2: yup
-		.number()
-		.label('Error Rate 2')
-		.validateSelectionWhenValue('AnalogInputEnabled', ANALOG_ERROR_RATES),
-	joystickCenterX: yup
-		.number()
-		.label('Joystick Center X')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickCenterY: yup
-		.number()
-		.label('Joystick Center Y')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickCenterX2: yup
-		.number()
-		.label('Joystick Center X2')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickCenterY2: yup
-		.number()
-		.label('Joystick Center Y2')
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMinX: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMaxX: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMinY: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMaxY: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMinX2: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMaxX2: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMinY2: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-	joystickMaxY2: yup
-		.number()
-		.validateRangeWhenValue('AnalogInputEnabled', 0, 4095),
-};
+export const analogScheme = {
+	AnalogInputEnabled: formNumber('Analog Input Enabled', { required: true }),
+	analogAdc1PinX: pinWhen('AnalogInputEnabled', 'Analog Stick 1 Pin X'),
+	analogAdc1PinY: pinWhen('AnalogInputEnabled', 'Analog Stick 1 Pin Y'),
+	analogAdc1Mode: selectionWhen(
+		'AnalogInputEnabled',
+		'Analog Stick 1 Mode',
+		ANALOG_STICK_MODES,
+	),
+	analogAdc1Invert: selectionWhen(
+		'AnalogInputEnabled',
+		'Analog Stick 1 Invert',
+		INVERT_MODES,
+	),
+	analogAdc2PinX: pinWhen('AnalogInputEnabled', 'Analog Stick 2 Pin X'),
+	analogAdc2PinY: pinWhen('AnalogInputEnabled', 'Analog Stick 2 Pin Y'),
+	analogAdc2Mode: selectionWhen(
+		'AnalogInputEnabled',
+		'Analog Stick 2 Mode',
+		ANALOG_STICK_MODES,
+	),
+	analogAdc2Invert: selectionWhen(
+		'AnalogInputEnabled',
+		'Analog Stick 2 Invert',
+		INVERT_MODES,
+	),
+
+	forced_circularity: rangeWhen(
+		'AnalogInputEnabled',
+		'Force Circularity',
+		0,
+		1,
+	),
+	forced_circularity2: rangeWhen(
+		'AnalogInputEnabled',
+		'Force Circularity',
+		0,
+		1,
+	),
+	inner_deadzone: rangeWhen(
+		'AnalogInputEnabled',
+		'Inner Deadzone Size (%)',
+		0,
+		99,
+	),
+	inner_deadzone2: rangeWhen(
+		'AnalogInputEnabled',
+		'Inner Deadzone Size (%)',
+		0,
+		99,
+	),
+	outer_deadzone: outerDeadzone('inner_deadzone'),
+	outer_deadzone2: outerDeadzone('inner_deadzone2'),
+	auto_calibrate: rangeWhen('AnalogInputEnabled', 'Auto Calibration', 0, 1),
+	auto_calibrate2: rangeWhen('AnalogInputEnabled', 'Auto Calibration', 0, 1),
+	analog_smoothing: rangeWhen('AnalogInputEnabled', 'Analog Smoothing', 0, 1),
+	analog_smoothing2: rangeWhen(
+		'AnalogInputEnabled',
+		'Analog Smoothing 2',
+		0,
+		1,
+	),
+	smoothing_factor: rangeWhen('AnalogInputEnabled', 'Smoothing Factor', 0, 10),
+	smoothing_factor2: rangeWhen(
+		'AnalogInputEnabled',
+		'Smoothing Factor 2',
+		0,
+		10,
+	),
+	analog_error: selectionWhen(
+		'AnalogInputEnabled',
+		'Error Rate',
+		ANALOG_ERROR_RATES,
+	),
+	analog_error2: selectionWhen(
+		'AnalogInputEnabled',
+		'Error Rate 2',
+		ANALOG_ERROR_RATES,
+	),
+	joystickCenterX: rangeWhen(
+		'AnalogInputEnabled',
+		'Joystick Center X',
+		0,
+		4095,
+	),
+	joystickCenterY: rangeWhen(
+		'AnalogInputEnabled',
+		'Joystick Center Y',
+		0,
+		4095,
+	),
+	joystickCenterX2: rangeWhen(
+		'AnalogInputEnabled',
+		'Joystick Center X2',
+		0,
+		4095,
+	),
+	joystickCenterY2: rangeWhen(
+		'AnalogInputEnabled',
+		'Joystick Center Y2',
+		0,
+		4095,
+	),
+	joystickMinX: rangeWhen('AnalogInputEnabled', 'joystickMinX', 0, 4095),
+	joystickMaxX: rangeWhen('AnalogInputEnabled', 'joystickMaxX', 0, 4095),
+	joystickMinY: rangeWhen('AnalogInputEnabled', 'joystickMinY', 0, 4095),
+	joystickMaxY: rangeWhen('AnalogInputEnabled', 'joystickMaxY', 0, 4095),
+	joystickMinX2: rangeWhen('AnalogInputEnabled', 'joystickMinX2', 0, 4095),
+	joystickMaxX2: rangeWhen('AnalogInputEnabled', 'joystickMaxX2', 0, 4095),
+	joystickMinY2: rangeWhen('AnalogInputEnabled', 'joystickMinY2', 0, 4095),
+	joystickMaxY2: rangeWhen('AnalogInputEnabled', 'joystickMaxY2', 0, 4095),
+} satisfies AddonFields;
 
 export const analogState = {
 	AnalogInputEnabled: 0,
@@ -274,7 +259,7 @@ const Analog = ({
 			Y: Number(values[`analogAdc${stick}PinY`]),
 		};
 		const axes = (['X', 'Y'] as const)
-			.filter((axis) => pins[axis] >= 26 && pins[axis] <= 29)
+			.filter((axis) => ANALOG_PINS.includes(pins[axis]))
 			.map((axis) => ({ axis, low: [4095, 4095], high: [0, 0] }));
 		const restSamples: { time: number; values: number[] }[] = [];
 		const session = { controller: new AbortController(), centerStarted: 0 };
@@ -302,14 +287,11 @@ const Analog = ({
 					y: number;
 				};
 				try {
-					const response = await fetch(`/api/getJoystickCenter${suffix}`, {
+					const response = await Api.get(`getJoystickCenter${suffix}`, {
 						signal,
 						cache: 'no-store',
 					});
-					if (!response.ok) {
-						throw new Error(`HTTP ${response.status}`);
-					}
-					sample = await response.json();
+					sample = response.data;
 				} finally {
 					clearTimeout(timeout);
 				}
@@ -445,6 +427,7 @@ const Analog = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/analog"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:analog-header-text')}

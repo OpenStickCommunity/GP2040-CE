@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import { type AddonFields, formNumber, pinWhen } from '../Services/FormSchema';
 
 import { AppContext } from '../Contexts/AppContext';
 import Section from '../Components/Section';
@@ -18,12 +18,9 @@ const REVERSE_ACTION = [
 ];
 
 export const reverseScheme = {
-	ReverseInputEnabled: yup.number().required().label('Reverse Input Enabled'),
-	reversePinLED: yup
-		.number()
-		.label('Reverse Pin LED')
-		.validatePinWhenValue('ReverseInputEnabled'),
-};
+	ReverseInputEnabled: formNumber('Reverse Input Enabled', { required: true }),
+	reversePinLED: pinWhen('ReverseInputEnabled', 'Reverse Pin LED'),
+} satisfies AddonFields;
 
 export const reverseState = {
 	ReverseInputEnabled: 0,
@@ -53,6 +50,7 @@ const Reverse = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/input-reverse"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:input-reverse-header-text')}

@@ -2,7 +2,12 @@ import { useContext } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { FormCheck, Row, FormLabel, Form } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -16,39 +21,41 @@ import { BUTTON_MASKS_OPTIONS } from '../Data/Buttons';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const keyboardScheme = {
-	KeyboardHostAddonEnabled: yup
-		.number()
-		.required()
-		.label('Keyboard Host Add-On Enabled'),
-	keyboardHostMouseLeft: yup
-		.number()
-		.label('Left Mouse Button')
-		.validateSelectionWhenValue(
-			'KeyboardHostAddonEnabled',
-			BUTTON_MASKS_OPTIONS,
-		),
-	keyboardHostMouseMiddle: yup
-		.number()
-		.label('Middle Mouse Button')
-		.validateSelectionWhenValue(
-			'KeyboardHostAddonEnabled',
-			BUTTON_MASKS_OPTIONS,
-		),
-	keyboardHostMouseRight: yup
-		.number()
-		.label('Right Mouse Button')
-		.validateSelectionWhenValue(
-			'KeyboardHostAddonEnabled',
-			BUTTON_MASKS_OPTIONS,
-		),
-	keyboardHostMouseSensitivity: yup.number().required().min(1).max(100),
-	keyboardHostMouseMovement: yup.string().required().oneOf(['0', '1', '2']),
-	keyboardHostBootDelayEnabled: yup.number().label('Boot Input Delay Enabled'),
-	keyboardHostBootDelayMs: yup
-		.number()
-		.label('Boot Input Max Wait')
-		.validateRangeWhenValue('keyboardHostBootDelayEnabled', 500, 3000),
-};
+	KeyboardHostAddonEnabled: formNumber('Keyboard Host Add-On Enabled', {
+		required: true,
+	}),
+	keyboardHostMouseLeft: selectionWhen(
+		'KeyboardHostAddonEnabled',
+		'Left Mouse Button',
+		BUTTON_MASKS_OPTIONS,
+	),
+	keyboardHostMouseMiddle: selectionWhen(
+		'KeyboardHostAddonEnabled',
+		'Middle Mouse Button',
+		BUTTON_MASKS_OPTIONS,
+	),
+	keyboardHostMouseRight: selectionWhen(
+		'KeyboardHostAddonEnabled',
+		'Right Mouse Button',
+		BUTTON_MASKS_OPTIONS,
+	),
+	keyboardHostMouseSensitivity: formNumber('Mouse Sensitivity', {
+		required: true,
+		min: 1,
+		max: 100,
+	}),
+	keyboardHostMouseMovement: formNumber('Mouse Movement', {
+		required: true,
+		oneOf: [0, 1, 2],
+	}),
+	keyboardHostBootDelayEnabled: formNumber('Boot Input Delay Enabled'),
+	keyboardHostBootDelayMs: rangeWhen(
+		'keyboardHostBootDelayEnabled',
+		'Boot Input Max Wait',
+		500,
+		3000,
+	),
+} satisfies AddonFields;
 
 export const keyboardState = {
 	keyboardHostMap: baseButtonMappings,
@@ -103,6 +110,7 @@ const Keyboard = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/keyboard-host"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:keyboard-host-header-text')}

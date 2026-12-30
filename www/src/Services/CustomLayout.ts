@@ -1,7 +1,9 @@
 import invert from 'lodash/invert';
-import * as yup from 'yup';
+import memoize from 'lodash/memoize';
+import * as z from 'zod/mini';
 import { GPElement, GPLever_Mode, GPShape_Type } from '@proto/enums';
 import { BUTTON_MASKS, DPAD_MASKS } from '../Data/Buttons';
+import { toNumber } from './FormSchema';
 import { createEnumRecord } from './Utilities';
 
 const MAX_CUSTOM_LAYOUT_ELEMENTS = 24;
@@ -44,130 +46,140 @@ const BYTES_PER_ELEMENT = 12;
 const MAX_ANGLE = 720;
 const MAX_POLYGON_SIDES = 32;
 
-const resolveNames =
-	(names: Record<string, number>) => (value: unknown, original: unknown) => {
-		if (typeof original !== 'string') return value;
-		let result = 0;
-		for (const part of original.split('|').map((name) => name.trim())) {
-			if (!(part in names)) return NaN;
-			result |= names[part];
-		}
-		return result;
-	};
-
-const param = (name: string, max: number) =>
-	yup
-		.number()
-		.label(name)
-		.typeError('${path} must be a number')
-		.integer()
-		.min(0)
-		.max(max);
-
-const layoutSchema = (maxPin: number) => {
-	const fields = {
-		type: yup
-			.number()
-			.label('type')
-			.transform(resolveNames(ELEMENT_VALUES))
-			.typeError(
-				`\${path} must be one of ${Object.keys(ELEMENT_VALUES).join(', ')}`,
-			)
-			.oneOf(
-				Object.values(ELEMENT_VALUES),
-				`\${path} must be one of ${Object.keys(ELEMENT_VALUES).join(', ')}`,
-			)
-			.required(),
-		x1: param('x1', 255).required(),
-		y1: param('y1', 255).required(),
-		x2: param('x2', 255).required(),
-		y2: param('y2', 255).required(),
-		stroke: param('stroke', 1).required(),
-		fill: param('fill', 3).required(),
-		value: param('value', 0xffff)
-			.transform(resolveNames(VALUE_NAMES))
-			.typeError('${path} must be a number or a known constant name')
-			.when('type', ([type], schema) => {
-				const max =
-					type === GPElement.GP_ELEMENT_PIN_BUTTON ? maxPin : MAX_VALUE[type];
-				return max === undefined ? schema : schema.max(max);
-			})
-			.required(),
-		shape: param('shape', 0xff)
-			.transform(resolveNames(SHAPE_VALUES))
-			.typeError(
-				`\${path} must be one of ${Object.keys(SHAPE_VALUES).join(', ')}`,
-			)
-			.oneOf(
-				Object.values(SHAPE_VALUES),
-				`\${path} must be one of ${Object.keys(SHAPE_VALUES).join(', ')}`,
-			)
-			.default(0),
-		angleStart: param('angleStart', MAX_ANGLE).default(0),
-		angleEnd: param('angleEnd', MAX_ANGLE).default(0),
-		closed: param('closed', 1).default(0),
-	};
-	const element = yup
-		.object(fields)
-		.test('no-unknown', (_, context) => {
-			const unknown = Object.keys(context.originalValue ?? {}).filter(
-				(key) => !(key in fields),
-			);
-			return (
-				unknown.length === 0 ||
-				context.createError({
-					message: `unknown field(s) ${unknown.join(', ')}`,
-				})
-			);
-		})
-		.test('shape-bounds', (element, context) => {
-			const { type, shape, x1, y1, x2, y2 } = element;
-			if (type === GPElement.GP_ELEMENT_LEVER) return true;
-			if (
-				shape === GPShape_Type.GP_SHAPE_POLYGON &&
-				(y2 < 1 || y2 > MAX_POLYGON_SIDES)
-			)
-				return context.createError({
-					message: `polygon needs 1 to ${MAX_POLYGON_SIDES} sides in y2 (got ${y2})`,
-				});
-			if (
-				(shape === GPShape_Type.GP_SHAPE_ARC ||
-					shape === GPShape_Type.GP_SHAPE_POLYGON) &&
-				(x1 < x2 || y1 < x2)
-			)
-				return context.createError({
-					message: `${shape === GPShape_Type.GP_SHAPE_ARC ? 'arc' : 'polygon'} runs off the left or top of the screen (x1 and y1 must be at least the radius ${x2})`,
-				});
-			return true;
-		});
-
-	return yup
-		.array(element)
-		.typeError('Layout must be a JSON array of elements')
-		.required()
-		.min(
-			1,
-			'No layout elements found, expected entries like {"type": "GP_ELEMENT_PIN_BUTTON", "x1": 47, "y1": 19, "x2": 4, "y2": 4, "stroke": 1, "fill": 1, "value": 27, "shape": "GP_SHAPE_ELLIPSE"}',
-		)
-		.max(
-			MAX_CUSTOM_LAYOUT_ELEMENTS,
-			`Too many elements (maximum is ${MAX_CUSTOM_LAYOUT_ELEMENTS})`,
-		);
+const resolveNames = (names: Record<string, number>) => (value: unknown) => {
+	if (typeof value !== 'string') return value;
+	let result = 0;
+	for (const part of value.split('|').map((name) => name.trim())) {
+		if (!(part in names)) return NaN;
+		result |= names[part];
+	}
+	return result;
 };
 
-export type LayoutElement = yup.InferType<
-	ReturnType<typeof layoutSchema>
->[number];
+const paramNumber = (name: string, max: number, message: string) =>
+	z
+		.number({
+			error: ({ input }) =>
+				input === undefined ? `${name} is a required field` : message,
+		})
+		.check(
+			z.refine(Number.isInteger, `${name} must be an integer`),
+			z.minimum(0, `${name} must be greater than or equal to 0`),
+			z.maximum(max, `${name} must be less than or equal to ${max}`),
+		);
+
+const param = (name: string, max: number) =>
+	z.pipe(
+		z.transform(toNumber),
+		paramNumber(name, max, `${name} must be a number`),
+	);
+
+const optionalParam = (name: string, max: number) =>
+	z._default(param(name, max), 0);
+
+const namedValue = (name: string, names: Record<string, number>) => {
+	const message = `${name} must be one of ${Object.keys(names).join(', ')}`;
+	return z.pipe(
+		z.transform(resolveNames(names)),
+		z
+			.number({
+				error: ({ input }) =>
+					input === undefined ? `${name} is a required field` : message,
+			})
+			.check(
+				z.refine((value) => Object.values(names).includes(value), message),
+			),
+	);
+};
+
+const layoutElement = z.strictObject(
+	{
+		type: namedValue('type', ELEMENT_VALUES),
+		x1: param('x1', 255),
+		y1: param('y1', 255),
+		x2: param('x2', 255),
+		y2: param('y2', 255),
+		stroke: param('stroke', 1),
+		fill: param('fill', 3),
+		value: z.pipe(
+			z.transform(resolveNames(VALUE_NAMES)),
+			paramNumber(
+				'value',
+				0xffff,
+				'value must be a number or a known constant name',
+			),
+		),
+		shape: z._default(namedValue('shape', SHAPE_VALUES), 0),
+		angleStart: optionalParam('angleStart', MAX_ANGLE),
+		angleEnd: optionalParam('angleEnd', MAX_ANGLE),
+		closed: optionalParam('closed', 1),
+	},
+	{
+		error: (issue) =>
+			issue.code === 'unrecognized_keys'
+				? `unknown field(s) ${issue.keys.join(', ')}`
+				: 'must be an object',
+	},
+);
+
+export type LayoutElement = z.output<typeof layoutElement>;
+
+const getElementError = (element: LayoutElement, maxPin: number) => {
+	const { type, value, shape, x1, y1, x2, y2 } = element;
+	const maxValue =
+		type === GPElement.GP_ELEMENT_PIN_BUTTON ? maxPin : MAX_VALUE[type];
+	if (value > maxValue)
+		return `value must be less than or equal to ${maxValue}`;
+	if (type === GPElement.GP_ELEMENT_LEVER) return;
+	if (
+		shape === GPShape_Type.GP_SHAPE_POLYGON &&
+		(y2 < 1 || y2 > MAX_POLYGON_SIDES)
+	)
+		return `polygon needs 1 to ${MAX_POLYGON_SIDES} sides in y2 (got ${y2})`;
+	if (
+		(shape === GPShape_Type.GP_SHAPE_ARC ||
+			shape === GPShape_Type.GP_SHAPE_POLYGON) &&
+		(x1 < x2 || y1 < x2)
+	)
+		return `${shape === GPShape_Type.GP_SHAPE_ARC ? 'arc' : 'polygon'} runs off the left or top of the screen (x1 and y1 must be at least the radius ${x2})`;
+};
+
+const layoutSchema = memoize((maxPin: number) =>
+	z
+		.array(
+			layoutElement.check(
+				z.superRefine((element, context) => {
+					const error = getElementError(element, maxPin);
+					if (error) context.addIssue(error);
+				}),
+			),
+			'Layout must be a JSON array of elements',
+		)
+		.check(
+			z.minLength(
+				1,
+				'No layout elements found, expected entries like {"type": "GP_ELEMENT_PIN_BUTTON", "x1": 47, "y1": 19, "x2": 4, "y2": 4, "stroke": 1, "fill": 1, "value": 27, "shape": "GP_SHAPE_ELLIPSE"}',
+			),
+			z.maxLength(
+				MAX_CUSTOM_LAYOUT_ELEMENTS,
+				`Too many elements (maximum is ${MAX_CUSTOM_LAYOUT_ELEMENTS})`,
+			),
+		),
+);
 
 type ParseResult =
 	| { elements: LayoutElement[]; error: null }
 	| { elements: null; error: string };
 
-const formatError = (error: yup.ValidationError) => {
-	const index = error.path?.match(/^\[(\d+)\]/)?.[1];
-	return index === undefined
-		? error.message
-		: `Element ${Number(index) + 1}: ${error.message}`;
+const formatError = (issues: z.core.$ZodIssue[]) => {
+	const index = issues[0].path[0];
+	if (index === undefined) return issues[0].message;
+	// A misspelled field is also missing, so name it first
+	const { message } =
+		issues.find(
+			({ code, path }) => path[0] === index && code === 'unrecognized_keys',
+		) ?? issues[0];
+	return `Element ${Number(index) + 1}: ${message}`;
 };
 
 export function parseLayoutCode(
@@ -186,16 +198,10 @@ export function parseLayoutCode(
 		};
 	}
 
-	try {
-		return {
-			elements: layoutSchema(maxPin).validateSync(json),
-			error: null,
-		};
-	} catch (error) {
-		if (error instanceof yup.ValidationError)
-			return { elements: null, error: formatError(error) };
-		throw error;
-	}
+	const { data, error } = layoutSchema(maxPin).safeParse(json);
+	return error
+		? { elements: null, error: formatError(error.issues) }
+		: { elements: data, error: null };
 }
 
 function generateLayoutCode(elements: LayoutElement[]) {

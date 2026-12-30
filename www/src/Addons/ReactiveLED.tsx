@@ -1,7 +1,7 @@
 import { AppContext } from '../Contexts/AppContext';
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as yup from 'yup';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 
 import invert from 'lodash/invert';
 import omit from 'lodash/omit';
@@ -34,11 +34,10 @@ const REACTIVE_LED_MODES = [
 ];
 
 export const reactiveLEDScheme = {
-	ReactiveLEDAddonEnabled: yup
-		.number()
-		.required()
-		.label('Reactive LED Add-On Enabled'),
-};
+	ReactiveLEDAddonEnabled: formNumber('Reactive LED Add-On Enabled', {
+		required: true,
+	}),
+} satisfies AddonFields;
 
 export const reactiveLEDState = {
 	ReactiveLEDAddonEnabled: 0,
@@ -99,6 +98,7 @@ const ReactiveLED = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/reactive-led"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('ReactiveLED:header-text')}

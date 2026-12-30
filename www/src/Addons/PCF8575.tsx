@@ -5,7 +5,7 @@ import useExpansionPinStore from '../Store/useExpansionPinStore';
 
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 import invert from 'lodash/invert';
 import omit from 'lodash/omit';
 
@@ -31,11 +31,10 @@ const SELECTABLE_BUTTON_ACTIONS = [
 const isSelectable = (value) => SELECTABLE_BUTTON_ACTIONS.includes(value);
 
 export const pcf8575Scheme = {
-	PCF8575AddonEnabled: yup
-		.number()
-		.required()
-		.label('PCF8575 IO Add-On Enabled'),
-};
+	PCF8575AddonEnabled: formNumber('PCF8575 IO Add-On Enabled', {
+		required: true,
+	}),
+} satisfies AddonFields;
 
 export const pcf8575State = {
 	PCF8575AddonEnabled: 0,
@@ -196,9 +195,7 @@ const PCF8575 = ({ values, handleChange, handleCheckbox }: AddonPropTypes) => {
 		fetchPins();
 	}, []);
 
-	const saveAll = useCallback(() => {
-		savePins();
-	}, [savePins]);
+	const saveAll = useCallback(() => savePins(), [savePins]);
 
 	return (
 		<Section
@@ -206,6 +203,7 @@ const PCF8575 = ({ values, handleChange, handleCheckbox }: AddonPropTypes) => {
 				<a
 					href="https://gp2040-ce.info/add-ons/pcf8575-io-expander"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('PCF8575:header-text')}

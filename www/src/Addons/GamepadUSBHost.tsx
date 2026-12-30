@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { FormCheck, FormLabel } from 'react-bootstrap';
-import * as yup from 'yup';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -8,11 +8,10 @@ import { AppContext } from '../Contexts/AppContext';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const gamepadUSBHostScheme = {
-	GamepadUSBHostAddonEnabled: yup
-		.number()
-		.required()
-		.label('Gamepad USB Host Add-On Enabled'),
-};
+	GamepadUSBHostAddonEnabled: formNumber('Gamepad USB Host Add-On Enabled', {
+		required: true,
+	}),
+} satisfies AddonFields;
 
 export const gamepadUSBHostState = {
 	GamepadUSBHostAddonEnabled: 0,
@@ -30,6 +29,7 @@ const GamepadUSBHost = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/gamepad-usb-host"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{'Gamepad USB Host Addon'}

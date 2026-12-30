@@ -2,7 +2,6 @@ import { useContext, useEffect, useState } from 'react';
 import { Button, Form, Modal, Nav, Row, Col, Tab } from 'react-bootstrap';
 import { Formik, useFormikContext } from 'formik';
 import { NavLink } from 'react-router-dom';
-import * as yup from 'yup';
 import { Trans, useTranslation } from 'react-i18next';
 import JSEncrypt from 'jsencrypt';
 import isNil from 'lodash/isNil';
@@ -21,12 +20,13 @@ import Section from '../Components/Section';
 import WebApi, { baseButtonMappings } from '../Services/WebApi';
 import AdvancedSOCD, {
 	ADVANCED_SOCD_SLOTS,
-	advancedSOCDScheme,
 	getAdvancedSOCDLabel,
 	getEnabledAdvancedSOCDSlots,
 } from '../Components/AdvancedSOCD';
 import { BUTTON_MASKS_OPTIONS, getButtonLabels } from '../Data/Buttons';
 
+import { gamepadOptionsSchema, HOTKEY_NAMES } from '../Schemas/GamepadOptions';
+import { formikValidate } from '../Services/FormSchema';
 import { hexToInt, rgbIntToHex } from '../Services/Utilities';
 
 import {
@@ -845,243 +845,7 @@ const INPUT_MODES_BINDS = [
 	{ value: 'R2' },
 ];
 
-const hotkeySchema = {
-	action: yup
-		.number()
-		.required()
-		.oneOf(HOTKEY_ACTIONS.map((o) => o.value))
-		.label('Hotkey Action'),
-	buttonsMask: yup.number().required().label('Button Mask'),
-	auxMask: yup.number().required().label('Function Key'),
-};
-
-const hotkeyFields = Array(16)
-	.fill(0)
-	.reduce((acc, a, i) => {
-		const number = String(i + 1).padStart(2, '0');
-		const newSchema = yup
-			.object()
-			.label('Hotkey ' + number)
-			.shape({ ...hotkeySchema })
-			.test(
-				'duplicate-hotkeys',
-				'Duplicate button combinations are not allowed',
-				function (currentValue) {
-					return !Object.entries(this.parent).some(
-						([key, { buttonsMask, auxMask }]) => {
-							if (
-								!key.includes('hotkey') || // Skip non-hotkey rows
-								key === 'hotkey' + number || // Skip current hotkey
-								!Boolean(currentValue.buttonsMask + currentValue.auxMask) // Skip unset hotkey rows
-							) {
-								return false;
-							}
-							return (
-								buttonsMask === currentValue.buttonsMask &&
-								auxMask === currentValue.auxMask
-							);
-						},
-					);
-				},
-			);
-		acc['hotkey' + number] = newSchema;
-		return acc;
-	}, {});
-
-const schema = yup.object().shape({
-	dpadMode: yup
-		.number()
-		.required()
-		.oneOf(DPAD_MODES.map((o) => o.value))
-		.label('D-Pad Mode'),
-	...hotkeyFields,
-	inputMode: yup
-		.number()
-		.required()
-		.oneOf(INPUT_MODES.map((o) => o.value))
-		.label('Input Mode'),
-	inputDeviceType: yup
-		.number()
-		.required()
-		.oneOf(
-			Object.keys(InputModeDeviceType)
-				.filter((key) => isNaN(Number(key)))
-				.map((o) => InputModeDeviceType[o]),
-		)
-		.label('Input Mode Device Type'),
-	socdMode: yup
-		.number()
-		.required()
-		.oneOf([
-			...SOCD_MODES.map((o) => o.value),
-			...ADVANCED_SOCD_SLOTS.map((o) => o.value),
-		])
-		.label('SOCD Cleaning Mode'),
-	...advancedSOCDScheme,
-	switchTpShareForDs4: yup
-		.number()
-		.required()
-		.label('Switch Touchpad and Share'),
-	ps4ControllerIDMode: yup
-		.number()
-		.required()
-		.oneOf(PS4_ID_MODES.map((o) => o.value))
-		.label('PS4 Controller Identification Mode'),
-	switchProControllerType: yup
-		.number()
-		.oneOf(SWITCH_PRO_CONTROLLER_TYPES.map((o) => o.value))
-		.label('Switch Pro Controller Type'),
-	switchProColorPreset: yup
-		.number()
-		.oneOf(SWITCH_PRO_COLOR_PRESETS.map((o) => o.value))
-		.label('Switch Pro Controller Colors'),
-	switchProBodyColor: yup.number().label('Switch Pro Body Color'),
-	switchProButtonsColor: yup.number().label('Switch Pro Buttons Color'),
-	switchProLeftGripColor: yup.number().label('Switch Pro Left Grip Color'),
-	switchProRightGripColor: yup.number().label('Switch Pro Right Grip Color'),
-	switchProJoyConColorPreset: yup
-		.number()
-		.oneOf(JOYCON_COLOR_PRESETS.map((o) => o.value))
-		.label('Joy-Con Colors'),
-	switchProJoyConLeftBodyColor: yup.number().label('Joy-Con (L) Body Color'),
-	switchProJoyConLeftButtonsColor: yup
-		.number()
-		.label('Joy-Con (L) Buttons Color'),
-	switchProJoyConRightBodyColor: yup.number().label('Joy-Con (R) Body Color'),
-	switchProJoyConRightButtonsColor: yup
-		.number()
-		.label('Joy-Con (R) Buttons Color'),
-	switch2ProJoyCon2ColorPreset: yup
-		.number()
-		.oneOf(JOYCON2_COLOR_PRESETS.map((o) => o.value))
-		.label('Joy-Con 2 Colors'),
-	switch2ProJoyCon2LeftBodyColor: yup
-		.number()
-		.label('Joy-Con 2 (L) Body Color'),
-	switch2ProJoyCon2LeftButtonsColor: yup
-		.number()
-		.label('Joy-Con 2 (L) Buttons Color'),
-	switch2ProJoyCon2LeftAccentColor: yup
-		.number()
-		.label('Joy-Con 2 (L) Accent Color'),
-	switch2ProJoyCon2LeftStickColor: yup
-		.number()
-		.label('Joy-Con 2 (L) Stick Color'),
-	switch2ProJoyCon2RightBodyColor: yup
-		.number()
-		.label('Joy-Con 2 (R) Body Color'),
-	switch2ProJoyCon2RightButtonsColor: yup
-		.number()
-		.label('Joy-Con 2 (R) Buttons Color'),
-	switch2ProJoyCon2RightAccentColor: yup
-		.number()
-		.label('Joy-Con 2 (R) Accent Color'),
-	switch2ProJoyCon2RightStickColor: yup
-		.number()
-		.label('Joy-Con 2 (R) Stick Color'),
-	switch2ProIdentity: yup
-		.number()
-		.oneOf(SWITCH2_PRO_IDENTITIES.map((o) => o.value))
-		.label('Switch 2 Controller Type'),
-	switch2ProColorPreset: yup
-		.number()
-		.oneOf(SWITCH2_PRO_COLOR_PRESETS.map((o) => o.value))
-		.label('Switch 2 Pro Controller Colors'),
-	switch2ProBodyColor: yup.number().label('Switch 2 Pro Body Color'),
-	switch2ProButtonsColor: yup.number().label('Switch 2 Pro Buttons Color'),
-	switch2ProHighlightColor: yup.number().label('Switch 2 Pro Highlight Color'),
-	switch2ProGripColor: yup.number().label('Switch 2 Pro Grip Color'),
-	switch2ProLeftShoulderColor: yup
-		.number()
-		.label('Switch 2 Pro Left Shoulder Color'),
-	switch2ProRightShoulderColor: yup
-		.number()
-		.label('Switch 2 Pro Right Shoulder Color'),
-	switch2ProStickColor: yup.number().label('Switch 2 Pro Stick Color'),
-	switch2ProLeftRingColor: yup.number().label('Switch 2 Pro Left Ring Color'),
-	switch2ProRightRingColor: yup.number().label('Switch 2 Pro Right Ring Color'),
-	genericDpadMode: yup
-		.number()
-		.required()
-		.oneOf(GENERIC_DPAD_MODES.map((o) => o.value))
-		.label('Generic HID D-Pad Mode'),
-	forcedSetupMode: yup
-		.number()
-		.required()
-		.oneOf(FORCED_SETUP_MODES.map((o) => o.value))
-		.label('SOCD Cleaning Mode'),
-	lockHotkeys: yup.number().required().label('Lock Hotkeys'),
-	fourWayMode: yup.number().required().label('4-Way Joystick Mode'),
-	profileNumber: yup.number().required().label('Profile Number'),
-	ps4AuthType: yup
-		.number()
-		.required()
-		.oneOf(AUTHENTICATION_TYPES.map((o) => o.value))
-		.label('PS4 Authentication Type'),
-	ps5AuthType: yup
-		.number()
-		.required()
-		.oneOf(AUTHENTICATION_TYPES.map((o) => o.value))
-		.label('PS5 Authentication Type'),
-	xinputAuthType: yup
-		.number()
-		.required()
-		.oneOf(AUTHENTICATION_TYPES.map((o) => o.value))
-		.label('X-Input Authentication Type'),
-	debounceDelay: yup.number().required().label('Debounce Delay'),
-	miniMenuGamepadInput: yup.number().required().label('Mini Menu'),
-	keyboardInterfaceEnabled: yup.number().required().label('Keyboard Interface'),
-	keyboardInterfaceXInputMode: yup
-		.number()
-		.required()
-		.oneOf(KEYBOARD_INTERFACE_XINPUT_MODES.map((o) => o.value))
-		.label('XInput Keyboard'),
-	inputModeB1: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('B1 Input Mode'),
-	inputModeB2: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('B2 Input Mode'),
-	inputModeB3: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('B3 Input Mode'),
-	inputModeB4: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('B4 Input Mode'),
-	inputModeL1: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('L1 Input Mode'),
-	inputModeL2: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('L2 Input Mode'),
-	inputModeR1: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('R1 Input Mode'),
-	inputModeR2: yup
-		.number()
-		.required()
-		.oneOf(INPUT_BOOT_MODES.map((o) => o.value))
-		.label('R2 Input Mode'),
-	usbDescProduct: yup.string().label('USB Description: Product Name'),
-	usbDescManufacturer: yup.string().label('USB Description: Manufacturer'),
-	usbDescVersion: yup.string().label('USB Description: Version'),
-	usbVendorID: yup.string().label('USB Vendor ID').validateUSBHexID(),
-	usbProductID: yup.string().label('USB Product ID').validateUSBHexID(),
-});
+const validate = formikValidate(gamepadOptionsSchema);
 
 const FormContext = ({ setButtonLabels, setKeyMappings }) => {
 	const { values, setValues } = useFormikContext();
@@ -1162,7 +926,7 @@ const FormContext = ({ setButtonLabels, setKeyMappings }) => {
 				values.switchTpShareForDs4 === 1 && values.inputMode === 4,
 		});
 
-		Object.keys(hotkeyFields).forEach((a) => {
+		HOTKEY_NAMES.forEach((a) => {
 			const value = values[a];
 			if (value) {
 				values[a] = {
@@ -2778,12 +2542,6 @@ export default function SettingsPage() {
 			INPUT_MODES.find((o) => o.value == values.inputMode)?.keyboardInterface &&
 			Boolean(values.keyboardInterfaceEnabled);
 
-		const data = {
-			...values,
-			usbProductID: hexToInt(values.usbProductID || '0000'),
-			usbVendorID: hexToInt(values.usbVendorID || '0000'),
-		};
-
 		if (values.forcedSetupMode > 1) {
 			setWarning({ show: true, acceptText: '' });
 		} else {
@@ -2793,7 +2551,7 @@ export default function SettingsPage() {
 				if (profileMappings.length)
 					await WebApi.setProfileKeyMappings(profileMappings);
 			}
-			await saveSettings(data);
+			await saveSettings(values);
 		}
 	};
 
@@ -2862,7 +2620,7 @@ export default function SettingsPage() {
 		translateArray(AUTHENTICATION_TYPES);
 
 	return (
-		<Formik validationSchema={schema} onSubmit={onSubmit} initialValues={{}}>
+		<Formik validate={validate} onSubmit={onSubmit} initialValues={{}}>
 			{({ handleSubmit, handleChange, values, errors, setFieldValue }) =>
 				console.log('errors', errors) || (
 					<div>
@@ -3280,7 +3038,7 @@ export default function SettingsPage() {
 															</div>
 														)}
 														<div id="Hotkeys" className={`d-grid gap-2`}>
-															{Object.keys(hotkeyFields).map((o, i) => (
+															{HOTKEY_NAMES.map((o, i) => (
 																<Form.Group
 																	key={`hotkey-${i}-base`}
 																	className={`row row-gap-2 align-items-center gx-2`}

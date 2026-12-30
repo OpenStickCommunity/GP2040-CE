@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import * as yup from 'yup';
+import { type AddonFields, formNumber, pinWhen } from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
@@ -44,55 +44,46 @@ const ENCODER_MIN_MULTIPLE = 0.1;
 const ENCODER_MAX_MULTIPLE = 200;
 
 export const rotaryScheme = {
-	RotaryAddonEnabled: yup
-		.number()
-		.required()
-		.label('Rotary Encoder Add-On Enabled'),
-	encoderOneEnabled: yup.number().required().label('Encoder One Enabled'),
-	encoderOnePinA: yup
-		.number()
-		.label('Encoder One Pin A')
-		.required()
-		.validatePinWhenValue('RotaryAddonEnabled'),
-	encoderOnePinB: yup
-		.number()
-		.label('Encoder One Pin B')
-		.required()
-		.validatePinWhenValue('RotaryAddonEnabled'),
-	encoderOneMode: yup.number().required().label('Encoder One Mode'),
-	encoderOnePPR: yup.number().label('Encoder One PPR').required(),
-	encoderOneResetAfter: yup
-		.number()
-		.label('Encoder One Reset After')
-		.required(),
-	encoderOneAllowWrapAround: yup
-		.number()
-		.required()
-		.label('Encoder One Allow Wrap Around'),
-	encoderOneMultiplier: yup.number().label('Encoder One Multiplier').required(),
-	encoderTwoEnabled: yup.number().required().label('Encoder Two Enabled'),
-	encoderTwoPinA: yup
-		.number()
-		.label('Encoder Two Pin A')
-		.required()
-		.validatePinWhenValue('RotaryAddonEnabled'),
-	encoderTwoPinB: yup
-		.number()
-		.label('Encoder Two Pin B')
-		.required()
-		.validatePinWhenValue('RotaryAddonEnabled'),
-	encoderTwoMode: yup.number().required().label('Encoder Two Mode'),
-	encoderTwoPPR: yup.number().label('Encoder Two PPR').required(),
-	encoderTwoResetAfter: yup
-		.number()
-		.label('Encoder Two Reset After')
-		.required(),
-	encoderTwoAllowWrapAround: yup
-		.number()
-		.required()
-		.label('Encoder Two Allow Wrap Around'),
-	encoderTwoMultiplier: yup.number().label('Encoder Two Multiplier').required(),
-};
+	RotaryAddonEnabled: formNumber('Rotary Encoder Add-On Enabled', {
+		required: true,
+	}),
+	encoderOneEnabled: formNumber('Encoder One Enabled', { required: true }),
+	encoderOnePinA: pinWhen('RotaryAddonEnabled', 'Encoder One Pin A', {
+		required: true,
+	}),
+	encoderOnePinB: pinWhen('RotaryAddonEnabled', 'Encoder One Pin B', {
+		required: true,
+	}),
+	encoderOneMode: formNumber('Encoder One Mode', { required: true }),
+	encoderOnePPR: formNumber('Encoder One PPR', { required: true }),
+	encoderOneResetAfter: formNumber('Encoder One Reset After', {
+		required: true,
+	}),
+	encoderOneAllowWrapAround: formNumber('Encoder One Allow Wrap Around', {
+		required: true,
+	}),
+	encoderOneMultiplier: formNumber('Encoder One Multiplier', {
+		required: true,
+	}),
+	encoderTwoEnabled: formNumber('Encoder Two Enabled', { required: true }),
+	encoderTwoPinA: pinWhen('RotaryAddonEnabled', 'Encoder Two Pin A', {
+		required: true,
+	}),
+	encoderTwoPinB: pinWhen('RotaryAddonEnabled', 'Encoder Two Pin B', {
+		required: true,
+	}),
+	encoderTwoMode: formNumber('Encoder Two Mode', { required: true }),
+	encoderTwoPPR: formNumber('Encoder Two PPR', { required: true }),
+	encoderTwoResetAfter: formNumber('Encoder Two Reset After', {
+		required: true,
+	}),
+	encoderTwoAllowWrapAround: formNumber('Encoder Two Allow Wrap Around', {
+		required: true,
+	}),
+	encoderTwoMultiplier: formNumber('Encoder Two Multiplier', {
+		required: true,
+	}),
+} satisfies AddonFields;
 
 export const rotaryState = {
 	encoderOneEnabled: 0,
@@ -128,6 +119,7 @@ const Rotary = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/rotary-encoders"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('Rotary:header-text')}

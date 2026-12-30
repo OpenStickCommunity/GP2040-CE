@@ -3,7 +3,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button, Row, FormCheck, Tab, Tabs, FormLabel } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
-import * as yup from 'yup';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 import invert from 'lodash/invert';
 import omit from 'lodash/omit';
 
@@ -17,11 +17,10 @@ import WebApi, { baseWiiControls } from '../Services/WebApi';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
 
 export const wiiScheme = {
-	WiiExtensionAddonEnabled: yup
-		.number()
-		.required()
-		.label('Wii Extensions Enabled'),
-};
+	WiiExtensionAddonEnabled: formNumber('Wii Extensions Enabled', {
+		required: true,
+	}),
+} satisfies AddonFields;
 
 export const wiiState = {
 	WiiExtensionAddonEnabled: 0,
@@ -204,6 +203,7 @@ const Wii = ({
 	const { t } = useTranslation();
 	const [wiiControls, setWiiControls] = useState(baseWiiControls);
 	const [selectedControls] = useState(baseWiiControls);
+	const [saveMessage, setSaveMessage] = useState('');
 	const { setLoading, getAvailablePeripherals, getSelectedPeripheral } =
 		useContext(AppContext);
 
@@ -280,13 +280,12 @@ const Wii = ({
 			return o;
 		}, wiiMap);
 
-		try {
-			let success = await WebApi.setWiiControls(wiiMap);
-
-			if (success) {
-			} else {
-			}
-		} catch (e) {}
+		const success = await WebApi.setWiiControls(wiiMap);
+		setSaveMessage(
+			success
+				? t('Common:saved-success-message')
+				: t('Common:saved-error-message'),
+		);
 	};
 
 	const getJoystickMode = (searchValue: number) =>
@@ -360,6 +359,7 @@ const Wii = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/wii-extensions"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('WiiAddon:header-text')}
@@ -554,6 +554,7 @@ const Wii = ({
 						<Button type="button" onClick={saveWiiOptions}>
 							{t('WiiAddon:button-save')}
 						</Button>
+						{saveMessage ? <span className="alert">{saveMessage}</span> : null}
 					</div>
 				</Row>
 			</div>
