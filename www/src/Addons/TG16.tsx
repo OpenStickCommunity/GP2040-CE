@@ -38,6 +38,7 @@ const TG16 = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/tg16-input"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:tg16-extension-header-text')}

@@ -118,17 +118,22 @@ const HEQuickCalibration = ({
 		resetReadings();
 		setError('');
 		// Same pins the single-trigger calibration sends, so unsaved form values are used
-		await WebApi.setHETriggerOptions({
-			muxChannels: values['muxChannels'],
-			separateSelectPins: values['separateSelectPins'],
-			muxes: values['muxes'],
-			muxADCPin0: values['muxADCPin0'],
-			muxADCPin1: values['muxADCPin1'],
-			muxADCPin2: values['muxADCPin2'],
-			muxADCPin3: values['muxADCPin3'],
-			heTriggerSmoothing: values['heTriggerSmoothing'],
-			heTriggerSmoothingFactor: values['heTriggerSmoothingFactor'],
-		});
+		try {
+			await WebApi.setHETriggerOptions({
+				muxChannels: values['muxChannels'],
+				separateSelectPins: values['separateSelectPins'],
+				muxes: values['muxes'],
+				muxADCPin0: values['muxADCPin0'],
+				muxADCPin1: values['muxADCPin1'],
+				muxADCPin2: values['muxADCPin2'],
+				muxADCPin3: values['muxADCPin3'],
+				heTriggerSmoothing: values['heTriggerSmoothing'],
+				heTriggerSmoothingFactor: values['heTriggerSmoothingFactor'],
+			});
+		} catch (error) {
+			setError(String(error));
+			return;
+		}
 		stopPolling();
 		timerId.current = setInterval(poll, POLL_INTERVAL_MS);
 	};

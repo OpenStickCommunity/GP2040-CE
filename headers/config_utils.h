@@ -11,7 +11,9 @@ namespace ConfigUtils {
     
     void initUnsetPropertiesWithDefaults(Config& config);
 
-    std::string toJSON(const Config& config);
+    // The JSON of the whole config is close to the size of the free memory of an RP2040, so measure it first
+    size_t measureJSON(const Config& config);
+    std::string toJSON(const Config& config, size_t reservedSize);
     bool fromJSON(Config& config, const char* data, size_t dataLen);
     bool fromLegacyStorage(Config& config);
 

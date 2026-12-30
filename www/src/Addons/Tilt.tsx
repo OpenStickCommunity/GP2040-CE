@@ -1,6 +1,11 @@
 import { useTranslation, Trans } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
@@ -10,44 +15,57 @@ import { SOCD_MODES, TILT_SOCD_MODES } from '../Data/Addons';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const tiltScheme = {
-	TiltInputEnabled: yup.number().required().label('Tilt Input Enabled'),
-	factorTilt1LeftX: yup
-		.number()
-		.label('Tilt 1 Factor Left X')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt1LeftY: yup
-		.number()
-		.label('Tilt 1 Factor Left Y')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt1RightX: yup
-		.number()
-		.label('Tilt 1 Factor Right X')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt1RightY: yup
-		.number()
-		.label('Tilt 1 Factor Right Y')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt2LeftX: yup
-		.number()
-		.label('Tilt 2 Factor Left X')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt2LeftY: yup
-		.number()
-		.label('Tilt 2 Factor Left Y')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt2RightX: yup
-		.number()
-		.label('Tilt 2 Factor Right X')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	factorTilt2RightY: yup
-		.number()
-		.label('Tilt 2 Factor Right Y')
-		.validateRangeWhenValue('TiltInputEnabled', 0, 100),
-	tiltSOCDMode: yup
-		.number()
-		.label('Tilt SOCE Mode')
-		.validateSelectionWhenValue('TiltInputEnabled', SOCD_MODES),
-};
+	TiltInputEnabled: formNumber('Tilt Input Enabled', { required: true }),
+	factorTilt1LeftX: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 1 Factor Left X',
+		0,
+		100,
+	),
+	factorTilt1LeftY: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 1 Factor Left Y',
+		0,
+		100,
+	),
+	factorTilt1RightX: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 1 Factor Right X',
+		0,
+		100,
+	),
+	factorTilt1RightY: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 1 Factor Right Y',
+		0,
+		100,
+	),
+	factorTilt2LeftX: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 2 Factor Left X',
+		0,
+		100,
+	),
+	factorTilt2LeftY: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 2 Factor Left Y',
+		0,
+		100,
+	),
+	factorTilt2RightX: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 2 Factor Right X',
+		0,
+		100,
+	),
+	factorTilt2RightY: rangeWhen(
+		'TiltInputEnabled',
+		'Tilt 2 Factor Right Y',
+		0,
+		100,
+	),
+	tiltSOCDMode: selectionWhen('TiltInputEnabled', 'Tilt SOCE Mode', SOCD_MODES),
+} satisfies AddonFields;
 
 export const tiltState = {
 	TiltInputEnabled: 0,
@@ -75,6 +93,7 @@ const Tilt = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/tilt-input"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:tilt-header-text')}

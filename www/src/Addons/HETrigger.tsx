@@ -8,10 +8,14 @@ import {
 	Row,
 } from 'react-bootstrap';
 
-import { FormikErrors } from 'formik';
-
 import { useTranslation } from 'react-i18next';
-import * as yup from 'yup';
+import * as z from 'zod/mini';
+import {
+	type AddonFields,
+	formNumber,
+	pinWhen,
+	rangeWhen,
+} from '../Services/FormSchema';
 import invert from 'lodash/invert';
 import omit from 'lodash/omit';
 
@@ -34,7 +38,7 @@ import FormControl from '../Components/FormControl';
 import CustomSelect from '../Components/CustomSelect';
 import AnalogPinOptions from '../Components/AnalogPinOptions';
 import { getButtonLabels } from '../Data/Buttons';
-import { AddonPropTypes, DEFAULT_VALUES } from '../Pages/AddonsConfigPage';
+import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 import './HETrigger.scss';
 
@@ -61,56 +65,42 @@ const getOption = (e, actionId) => {
 const isSelectable = (value) => SELECTABLE_BUTTON_ACTIONS.includes(value);
 
 export const HETriggerScheme = {
-	HETriggerEnabled: yup
-		.number()
-		.required()
-		.label('Hall Effect Triggers Enabled'),
-	muxChannels: yup
-		.number()
-		.label('Multiplexer Channels')
-		.validateRangeWhenValue('HETriggerEnabled', 0, 16),
-	muxADCPin0: yup
-		.number()
-		.label('Multiplexer ADC 0 Pin')
-		.validatePinWhenValue('HETriggerEnabled'),
-	muxADCPin1: yup
-		.number()
-		.label('Multiplexer ADC 1 Pin')
-		.validatePinWhenValue('HETriggerEnabled'),
-	muxADCPin2: yup
-		.number()
-		.label('Multiplexer ADC 2 Pin')
-		.validatePinWhenValue('HETriggerEnabled'),
-	muxADCPin3: yup
-		.number()
-		.label('Multiplexer ADC 3 Pin')
-		.validatePinWhenValue('HETriggerEnabled'),
-	separateSelectPins: yup
-		.number()
-		.label('Separate Select Pins')
-		.validateRangeWhenValue('HETriggerEnabled', 0, 1),
-	muxes: yup.array().of(
-		yup.object().shape({
-			selectPin0: yup.number().label('Mux Select 0 Pin'),
-			selectPin1: yup.number().label('Mux Select 1 Pin'),
-			selectPin2: yup.number().label('Mux Select 2 Pin'),
-			selectPin3: yup.number().label('Mux Select 3 Pin'),
-		}),
+	HETriggerEnabled: formNumber('Hall Effect Triggers Enabled', {
+		required: true,
+	}),
+	muxChannels: rangeWhen('HETriggerEnabled', 'Multiplexer Channels', 0, 16),
+	muxADCPin0: pinWhen('HETriggerEnabled', 'Multiplexer ADC 0 Pin'),
+	muxADCPin1: pinWhen('HETriggerEnabled', 'Multiplexer ADC 1 Pin'),
+	muxADCPin2: pinWhen('HETriggerEnabled', 'Multiplexer ADC 2 Pin'),
+	muxADCPin3: pinWhen('HETriggerEnabled', 'Multiplexer ADC 3 Pin'),
+	separateSelectPins: rangeWhen(
+		'HETriggerEnabled',
+		'Separate Select Pins',
+		0,
+		1,
 	),
-	heTriggerSmoothing: yup
-		.number()
-		.label('EMA Smoothing')
-		.validateRangeWhenValue('HETriggerEnabled', 0, 1),
-	heTriggerSmoothingFactor: yup
-		.number()
-		.label('EMA Smoothing Factor')
-		.validateRangeWhenValue('HETriggerEnabled', 1, 99),
-	heTriggerSwitchTravel: yup
-		.number()
-		.label('Switch Travel Conversion (mm)')
-		.min(0)
-		.max(20),
-};
+	muxes: z.optional(
+		z.array(
+			z.looseObject({
+				selectPin0: formNumber('Mux Select 0 Pin'),
+				selectPin1: formNumber('Mux Select 1 Pin'),
+				selectPin2: formNumber('Mux Select 2 Pin'),
+				selectPin3: formNumber('Mux Select 3 Pin'),
+			}),
+		),
+	),
+	heTriggerSmoothing: rangeWhen('HETriggerEnabled', 'EMA Smoothing', 0, 1),
+	heTriggerSmoothingFactor: rangeWhen(
+		'HETriggerEnabled',
+		'EMA Smoothing Factor',
+		1,
+		99,
+	),
+	heTriggerSwitchTravel: formNumber('Switch Travel Conversion (mm)', {
+		min: 0,
+		max: 20,
+	}),
+} satisfies AddonFields;
 
 export const HETriggerState = {
 	HETriggerEnabled: 0,
@@ -140,8 +130,8 @@ const options = Object.entries(BUTTON_ACTIONS)
 
 type TriggerActionsFormTypes = {
 	triggers: Trigger[];
-	values: typeof DEFAULT_VALUES;
-	errors: FormikErrors<typeof DEFAULT_VALUES>;
+	values: AddonPropTypes['values'];
+	errors: AddonPropTypes['errors'];
 	muxChannels: number;
 	handleChange: (e: Event) => void;
 	handleCheckbox: (e: Event) => void;
@@ -440,6 +430,7 @@ const HETrigger = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/he-trigger"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('HETrigger:header-text')}

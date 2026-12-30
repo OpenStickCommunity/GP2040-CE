@@ -19,7 +19,6 @@ import {
 	Formik,
 	useFormikContext,
 } from 'formik';
-import * as yup from 'yup';
 
 import useLedsPreview from '../../Hooks/useLedsPreview';
 import useLedStore, {
@@ -34,6 +33,8 @@ import Section from '../../Components/Section';
 import FormControl from '../../Components/FormControl';
 import FormSelect from '../../Components/FormSelect';
 import InfoCircle from '../../Icons/InfoCircle';
+import { ledConfigSchema, lightsSchema } from '../../Schemas/LedOptions';
+import { formikValidate } from '../../Services/FormSchema';
 import { hexToInt, rgbIntToHex } from '../../Services/Utilities';
 import {
 	ANIMATION_NON_PRESSED_EFFECTS,
@@ -51,159 +52,12 @@ import {
 import LightCoordsSection from './LightCoordsSection';
 import ButtonLayoutPreview from './ButtonLayoutPreview';
 import ImportLayout from './ImportLayout';
-import { getProfileError, GRID_SIZE } from './ledFormUtils';
+import { getProfileError } from './ledFormUtils';
 
 const GPIO_PIN_LENGTH =
 	boards[import.meta.env.VITE_GP2040_BOARD as keyof typeof boards].maxPin + 1;
 
-const schema = yup.object({
-	ledOptions: yup.object().shape({
-		dataPin: yup.number().required().checkUsedPins(),
-		ledFormat: yup
-			.number()
-			.required()
-			.positive()
-			.integer()
-			.min(0)
-			.max(3)
-			.label('LED Format'),
-		brightnessMaximum: yup
-			.number()
-			.required()
-			.positive()
-			.integer()
-			.min(0)
-			.max(100)
-			.label('Max Brightness'),
-		turnOffWhenSuspended: yup.number().label('Turn Off When Suspended'),
-		pledType: yup.number().required().label('Player LED Type'),
-		pledPin1: yup
-			.number()
-			.label('PLED 1')
-			.validatePinWhenEqualTo('pledPin1', 'pledType', 0),
-		pledPin2: yup
-			.number()
-			.label('PLED 2')
-			.validatePinWhenEqualTo('pledPin2', 'pledType', 0),
-		pledPin3: yup
-			.number()
-			.label('PLED 3')
-			.validatePinWhenEqualTo('pledPin3', 'pledType', 0),
-		pledPin4: yup
-			.number()
-			.label('PLED 4')
-			.validatePinWhenEqualTo('pledPin4', 'pledType', 0),
-	}),
-	AnimationOptions: yup.object().shape({
-		baseProfileIndex: yup.number().required('Selecting a profile is required'),
-		brightness: yup
-			.number()
-			.min(0, 'Brightness must be at least 0')
-			.max(10, 'Brightness cannot be more than 10')
-			.required('Brightness is required'),
-		idletimeout: yup
-			.number()
-			.min(0, 'Idle timout value must be at least 0')
-			.max(300, 'Idle timout value cannot be more than 300 seconds')
-			.required('Idle timout value is required'),
-		profiles: yup.array().of(
-			yup.object().shape({
-				bEnabled: yup.number().required(),
-				bUseCaseLightsInPressedAnimations: yup.number().required(),
-				baseCaseEffect: yup.number().required(),
-				baseNonPressedEffect: yup.number().required(),
-				basePressedEffect: yup.number().required(),
-				buttonPressFadeOutTimeInMs: yup.number().required(),
-				buttonPressHoldTimeInMs: yup.number().required(),
-				nonButtonStaticColors: yup.array().of(yup.number()).required(),
-				nonPressedSpecialColor: yup.number().required(),
-				notPressedStaticColors: yup.array().of(yup.number()).required(),
-				pressedSpecialColor: yup.number().required(),
-				pressedStaticColors: yup.array().of(yup.number()),
-				extNotPressedStaticColors: yup.array().of(yup.number()),
-				extPressedStaticColors: yup.array().of(yup.number()),
-				caseSpecialColor: yup.number().required(),
-				bNonPressedSpecialColorIsRainbow: yup.number().required(),
-				bPressedSpecialColorIsRainbow: yup.number().required(),
-				bCaseSpecialColorIsRainbow: yup.number().required(),
-				nonPressedContextParam: yup.number().required(),
-				pressedContextParam: yup.number().required(),
-				caseContextParam: yup.number().required(),
-				baseCycleTime: yup.number().required(),
-				basePressedCycleTime: yup.number().required(),
-				baseCaseCycleTime: yup.number().required(),
-			}),
-		),
-	}),
-	Lights: yup
-		.array()
-		.of(
-			yup.object({
-				GPIOPinOrNonButtonIndex: yup.number().required(),
-				firstLedIndex: yup
-					.number()
-					.min(0, 'First LED index must be at least 0')
-					.required('First LED index is required'),
-				lightType: yup.number().required(),
-				inputSource: yup.number().default(0),
-				numLedsOnLight: yup
-					.number()
-					.min(1, 'Number of LEDs on Light must be at least 1')
-					.required('Number of LEDs on Light is required'),
-				xCoord: yup
-					.number()
-					.min(0, 'X coordinate must be at least 0')
-					.max(
-						GRID_SIZE - 1,
-						`X coordinate cannot be more than ${GRID_SIZE - 1}`,
-					)
-					.required('X coordinate is required'),
-				yCoord: yup
-					.number()
-					.min(0, 'Y coordinate must be at least 0')
-					.max(
-						GRID_SIZE - 1,
-						`Y coordinate cannot be more than ${GRID_SIZE - 1}`,
-					)
-					.required('Y coordinate is required'),
-			}),
-		)
-		// TODO: lookup how to make this better with yup
-		.test('no-duplicate-coords', 'Overlapping light', function (lights) {
-			if (!lights) return true;
-			const coordMap = new Map();
-			const overlaps = [];
-
-			for (let i = 0; i < lights.length; i++) {
-				const key = `${lights[i].xCoord},${lights[i].yCoord}`;
-				if (coordMap.has(key)) {
-					overlaps.push(coordMap.get(key), i);
-				} else {
-					coordMap.set(key, i);
-				}
-			}
-			if (overlaps.length) {
-				const errors = Array.from(new Set(overlaps)).reduce(
-					(acc, i) => [
-						...acc,
-						new yup.ValidationError(
-							'Overlapping light',
-							null,
-							`Lights.${i}.xCoord`,
-						),
-						new yup.ValidationError(
-							'Overlapping light',
-							null,
-							`Lights.${i}.yCoord`,
-						),
-					],
-					[] as yup.ValidationError[],
-				);
-				throw new yup.ValidationError(errors);
-			}
-			return true;
-		}),
-});
+const validate = formikValidate(ledConfigSchema);
 
 const emptyAnimationProfile = {
 	bEnabled: 1,
@@ -297,7 +151,7 @@ const PreviewLedChanges = ({
 	// Sent on their own, as the LEDs restart for these
 	useEffect(() => {
 		// Only preview a layout that can be saved
-		if (!schema.pick(['Lights']).isValidSync(values)) return;
+		if (!lightsSchema.safeParse(values.Lights).success) return;
 		activateLedsLayout(values.Lights, values.ledOptions.ledFormat);
 	}, [values.Lights, values.ledOptions.ledFormat]);
 
@@ -377,7 +231,7 @@ export default function LedConfigPage() {
 
 	return (
 		<Formik
-			validationSchema={schema}
+			validate={validate}
 			onSubmit={onSuccess}
 			initialValues={{ AnimationOptions, Lights, ledOptions }}
 			validateOnChange={true}
@@ -448,11 +302,11 @@ export default function LedConfigPage() {
 									label={t('LedConfigPage:rgb.turn-off-when-suspended')}
 									type="switch"
 									isInvalid={false}
-									checked={Boolean(values.ledOptions.turnOffWhenSuspended)}
+									checked={values.ledOptions.turnOffWhenSuspended}
 									onChange={(e) => {
 										setFieldValue(
 											'ledOptions.turnOffWhenSuspended',
-											e.target.checked ? 1 : 0,
+											e.target.checked,
 										);
 									}}
 								/>

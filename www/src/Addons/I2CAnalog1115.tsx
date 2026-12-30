@@ -5,50 +5,25 @@ import { FormCheck, FormLabel, Row } from 'react-bootstrap';
 import FormSelect from '../Components/FormSelect';
 import FormControl from '../Components/FormControl';
 import { NavLink } from 'react-router-dom';
-import * as yup from 'yup';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 // import Form4BitSwitches from '../Components/FormBitConfig'
 
 export const i2cAnalogScheme = {
-	I2CAnalog1115InputEnabled: yup
-		.number()
-		.required()
-		.label('I2C Analog1115 Input Enabled'),
-	// channelEnabled: yup
-	// 	.number()
-	// 	.label('Channel Enabled')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0b0000, 0b1111),
-	// channelInnerDeadzoneEnable: yup
-	// 	.number()
-	// 	.label('Channel Inner Deadzone Enable')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0b0000, 0b1111),
-	// channelOuterDeadzoneEnable: yup
-	// 	.number()
-	// 	.label('Channel Outer Deadzone Enable')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0b0000, 0b1111),
-	// invertEnabled: yup
-	// 	.number()
-	// 	.label('Invert Enable by-channel')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0b0000, 0b1111),
-	// lxChannel: yup
-	// 	.number()
-	// 	.label('Analog Left Stick X-axis Channel Number')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0, 3),
-	// lyChannel: yup
-	// 	.number()
-	// 	.label('Analog Left Stick Y-axis Channel Number')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0, 3),
-	// rxChannel: yup
-	// 	.number()
-	// 	.label('Analog Right Stick X-axis Channel Number')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0, 3),
-	// ryChannel: yup
-	// 	.number()
-	// 	.label('Analog Right Stick Y-axis Channel Number')
-	// 	.validateRangeWhenValue('I2CAnalog1115InputEnabled', 0, 3),
-};
+	I2CAnalog1115InputEnabled: formNumber('I2C Analog1115 Input Enabled', {
+		required: true,
+	}),
+	// channelEnabled: rangeWhen('I2CAnalog1115InputEnabled', 'Channel Enabled', 0b0000, 0b1111),
+	// channelInnerDeadzoneEnable: rangeWhen('I2CAnalog1115InputEnabled', 'Channel Inner Deadzone Enable', 0b0000, 0b1111),
+	// channelOuterDeadzoneEnable: rangeWhen('I2CAnalog1115InputEnabled', 'Channel Outer Deadzone Enable', 0b0000, 0b1111),
+	// invertEnabled: rangeWhen('I2CAnalog1115InputEnabled', 'Invert Enable by-channel', 0b0000, 0b1111),
+	// lxChannel: rangeWhen('I2CAnalog1115InputEnabled', 'Analog Left Stick X-axis Channel Number', 0, 3),
+	// lyChannel: rangeWhen('I2CAnalog1115InputEnabled', 'Analog Left Stick Y-axis Channel Number', 0, 3),
+	// rxChannel: rangeWhen('I2CAnalog1115InputEnabled', 'Analog Right Stick X-axis Channel Number', 0, 3),
+	// ryChannel: rangeWhen('I2CAnalog1115InputEnabled', 'Analog Right Stick Y-axis Channel Number', 0, 3),
+} satisfies AddonFields;
 
 export const i2cAnalogState = {
 	I2CAnalog1115InputEnabled: 0,
@@ -96,6 +71,7 @@ const I2CAnalog1115 = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/i2c-analog-ads1115"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:i2c-analog-ads1115-header-text')}

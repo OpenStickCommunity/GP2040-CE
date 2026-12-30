@@ -1,6 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import * as z from 'zod/mini';
+import {
+	type AddonFields,
+	formNumber,
+	pinWhen,
+	rangeWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -10,26 +16,14 @@ import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
 
 export const buzzerScheme = {
-	BuzzerSpeakerAddonEnabled: yup
-		.number()
-		.required()
-		.label('Buzzer Speaker Add-On Enabled'),
-	buzzerPin: yup
-		.number()
-		.label('Buzzer Pin')
-		.validatePinWhenValue('BuzzerSpeakerAddonEnabled'),
-	buzzerEnablePin: yup
-		.number()
-		.label('Buzzer Enable Pin')
-		.validatePinWhenValue('BuzzerSpeakerAddonEnabled'),
-	buzzerVolume: yup
-		.number()
-		.label('Buzzer Volume')
-		.validateRangeWhenValue('BuzzerSpeakerAddonEnabled', 0, 100),
-	songPattern: yup
-		.string()
-		.label('Song Pattern'),
-};
+	BuzzerSpeakerAddonEnabled: formNumber('Buzzer Speaker Add-On Enabled', {
+		required: true,
+	}),
+	buzzerPin: pinWhen('BuzzerSpeakerAddonEnabled', 'Buzzer Pin'),
+	buzzerEnablePin: pinWhen('BuzzerSpeakerAddonEnabled', 'Buzzer Enable Pin'),
+	buzzerVolume: rangeWhen('BuzzerSpeakerAddonEnabled', 'Buzzer Volume', 0, 100),
+	songPattern: z.optional(z.string()),
+} satisfies AddonFields;
 
 export const buzzerState = {
 	BuzzerSpeakerAddonEnabled: 0,
@@ -53,6 +47,7 @@ const Buzzer = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/buzzer-speaker"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:buzzer-speaker-header-text')}

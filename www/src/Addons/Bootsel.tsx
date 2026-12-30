@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { FormCheck } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
@@ -8,18 +12,15 @@ import { BUTTON_MASKS_OPTIONS } from '../Data/Buttons';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const bootselScheme = {
-	BootselButtonAddonEnabled: yup
-		.number()
-		.required()
-		.label('Boot Select Button Add-On Enabled'),
-	bootselButtonMap: yup
-		.number()
-		.label('BOOTSEL Button Map')
-		.validateSelectionWhenValue(
-			'BootselButtonAddonEnabled',
-			BUTTON_MASKS_OPTIONS,
-		),
-};
+	BootselButtonAddonEnabled: formNumber('Boot Select Button Add-On Enabled', {
+		required: true,
+	}),
+	bootselButtonMap: selectionWhen(
+		'BootselButtonAddonEnabled',
+		'BOOTSEL Button Map',
+		BUTTON_MASKS_OPTIONS,
+	),
+} satisfies AddonFields;
 
 export const bootselState = {
 	bootselButtonMap: 0,
@@ -39,6 +40,7 @@ const Bootsel = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/bootsel-button"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:bootsel-header-text')}

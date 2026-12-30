@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -8,19 +12,22 @@ import FormSelect from '../Components/FormSelect';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const hostLightingScheme = {
-	HostLightingAddonEnabled: yup
-		.number()
-		.required()
-		.label('Host Lighting Add-On Enabled'),
-	hostLightingXInputMode: yup
-		.number()
-		.label('Host Lighting XInput Mode')
-		.validateRangeWhenValue('HostLightingAddonEnabled', 0, 2),
-	hostLightingAllowKeyboardMappingChanges: yup
-		.number()
-		.label('Host Lighting Allow Keyboard Mapping Changes')
-		.validateRangeWhenValue('HostLightingAddonEnabled', 0, 1),
-};
+	HostLightingAddonEnabled: formNumber('Host Lighting Add-On Enabled', {
+		required: true,
+	}),
+	hostLightingXInputMode: rangeWhen(
+		'HostLightingAddonEnabled',
+		'Host Lighting XInput Mode',
+		0,
+		2,
+	),
+	hostLightingAllowKeyboardMappingChanges: rangeWhen(
+		'HostLightingAddonEnabled',
+		'Host Lighting Allow Keyboard Mapping Changes',
+		0,
+		1,
+	),
+} satisfies AddonFields;
 
 export const hostLightingState = {
 	HostLightingAddonEnabled: 0,

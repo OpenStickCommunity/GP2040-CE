@@ -1,0 +1,83 @@
+import type { z } from '@hono/zod-openapi';
+import type * as S from '../schemas';
+
+export const animationOptions: z.input<typeof S.AnimationOptions> = {
+	AnimationOptions: {
+		brightness: 5,
+		idletimeout: 0,
+		baseProfileIndex: 0,
+		customColors: [255],
+		profiles: [
+			{
+				bEnabled: 1,
+				baseNonPressedEffect: 1,
+				basePressedEffect: 0,
+				buttonPressHoldTimeInMs: 500,
+				buttonPressFadeOutTimeInMs: 500,
+				nonPressedSpecialColor: 0xffff00,
+				bUseCaseLightsInPressedAnimations: 0,
+				baseCaseEffect: 0,
+				pressedSpecialColor: 0,
+				caseSpecialColor: 0,
+				baseCycleTime: 0,
+				basePressedCycleTime: 0,
+				baseCaseCycleTime: 0,
+				bNonPressedSpecialColorIsRainbow: 0,
+				bPressedSpecialColorIsRainbow: 0,
+				nonButtonStaticColors: [
+					1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+					1,
+				],
+				bCaseSpecialColorIsRainbow: 0,
+				nonPressedContextParam: 0,
+				pressedContextParam: 0,
+				caseContextParam: 0,
+				notPressedStaticColors: [
+					2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+					2, 2, 2, 2, 2, 2, 2, 2, 2,
+				],
+				pressedStaticColors: [
+					4, 6, 10, 12, 4, 6, 10, 12, 4, 6, 10, 12, 4, 6, 10, 12, 4, 6, 10, 12,
+					4, 6, 10, 12, 4, 6, 10, 12, 4, 6, 10, 12,
+				],
+				extNotPressedStaticColors: Array(32).fill(2),
+				extPressedStaticColors: Array(32).fill(4),
+			},
+			{
+				bEnabled: 1,
+				baseNonPressedEffect: 0,
+				basePressedEffect: 3,
+				buttonPressHoldTimeInMs: 500,
+				buttonPressFadeOutTimeInMs: 500,
+				nonPressedSpecialColor: 255,
+				bUseCaseLightsInPressedAnimations: 1,
+				baseCaseEffect: 0,
+				baseCycleTime: 0,
+				basePressedCycleTime: 0,
+				baseCaseCycleTime: 0,
+				pressedSpecialColor: 0x80ff00,
+				caseSpecialColor: 0x80ff00,
+				bNonPressedSpecialColorIsRainbow: 0,
+				bPressedSpecialColorIsRainbow: 0,
+				nonButtonStaticColors: [
+					3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+					3,
+				],
+				bCaseSpecialColorIsRainbow: 0,
+				nonPressedContextParam: 0,
+				pressedContextParam: 0,
+				caseContextParam: 0,
+				notPressedStaticColors: [
+					6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+					6, 6, 6, 6, 6, 6, 6, 6, 6,
+				],
+				pressedStaticColors: [
+					2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+					2, 2, 2, 2, 2, 2, 2, 2, 2,
+				],
+				extNotPressedStaticColors: Array(32).fill(2),
+				extPressedStaticColors: Array(32).fill(4),
+			},
+		],
+	},
+};

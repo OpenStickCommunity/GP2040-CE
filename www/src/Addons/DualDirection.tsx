@@ -1,6 +1,11 @@
 import { useTranslation, Trans } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
@@ -9,29 +14,26 @@ import { DUAL_COMBINE_MODES, DUAL_STICK_MODES } from '../Data/Addons';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const dualDirectionScheme = {
-	DualDirectionalInputEnabled: yup
-		.number()
-		.required()
-		.label('Dual Directional Input Enabled'),
-	dualDirDpadMode: yup
-		.number()
-		.label('Dual Stick Mode')
-		.validateSelectionWhenValue(
-			'DualDirectionalInputEnabled',
-			DUAL_STICK_MODES,
-		),
-	dualDirCombineMode: yup
-		.number()
-		.label('Dual Combination Mode')
-		.validateSelectionWhenValue(
-			'DualDirectionalInputEnabled',
-			DUAL_COMBINE_MODES,
-		),
-	dualDirFourWayMode: yup
-		.number()
-		.label('Dual Directional 4-Way Joystick Mode')
-		.validateRangeWhenValue('DualDirectionalInputEnabled', 0, 1),
-};
+	DualDirectionalInputEnabled: formNumber('Dual Directional Input Enabled', {
+		required: true,
+	}),
+	dualDirDpadMode: selectionWhen(
+		'DualDirectionalInputEnabled',
+		'Dual Stick Mode',
+		DUAL_STICK_MODES,
+	),
+	dualDirCombineMode: selectionWhen(
+		'DualDirectionalInputEnabled',
+		'Dual Combination Mode',
+		DUAL_COMBINE_MODES,
+	),
+	dualDirFourWayMode: rangeWhen(
+		'DualDirectionalInputEnabled',
+		'Dual Directional 4-Way Joystick Mode',
+		0,
+		1,
+	),
+} satisfies AddonFields;
 
 export const dualDirectionState = {
 	DualDirectionalInputEnabled: 0,
@@ -53,6 +55,7 @@ const DualDirection = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/dual-direction-input"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:dual-directional-input-header-text')}

@@ -1,0 +1,1006 @@
+// The JSON that web config API endpoints send and accept. Fields are named exactly like the JSON keys.
+//
+// These messages are only converted to and from JSON (see webapi_json.h). They are not part of the
+// saved config, so fields can be renamed, removed and renumbered freely.
+//
+// A flag that is sent as 0 or 1 is a uint32. The web config pages compare those as numbers.
+//
+// These endpoints can't be described here:
+//   get/setPeripheralOptions: the keys i2c0 and spi0 are also Pico SDK macros
+//   get/setWiiControls: the keys have dots
+//   getButtonLayouts, getButtonLayoutDefs, getI2CPeripheralMap: the keys are not fixed
+//   get/setConfig: these use config.proto
+syntax = "proto2";
+
+package webapi;
+
+import "nanopb.proto";
+import "enums.proto";
+
+// getLedOptions, setLedOptions
+message LedOptions
+{
+    optional int32 dataPin = 1;
+    optional LEDFormat_Proto ledFormat = 2;
+    optional bool turnOffWhenSuspended = 3;
+    // Percentage. Stored as 0 to 255 in LEDOptions.
+    optional uint32 brightnessMaximum = 4;
+    optional PLEDType pledType = 5;
+    optional int32 pledPin1 = 6;
+    optional int32 pledPin2 = 7;
+    optional int32 pledPin3 = 8;
+    optional int32 pledPin4 = 9;
+}
+
+message InputModeMapping
+{
+    // Negative if the mapping has no pins
+    optional int64 pinMask = 1;
+    optional InputMode inputMode = 2;
+    // 1-indexed. 0 for the last used profile.
+    optional uint32 profileNumber = 3;
+}
+
+// getBootModeOptions, setBootModeOptions
+message BootModeOptions
+{
+    optional bool enabled = 1;
+    // Sent as 0 for no pins. A negative mask is accepted as 0.
+    optional int64 webConfigPinMask = 2;
+    optional int64 usbModePinMask = 3;
+    repeated InputModeMapping inputModeMappings = 4 [(nanopb).max_count = 8];
+}
+
+// getMemoryReport, in bytes
+message MemoryReport
+{
+    optional uint32 totalFlash = 1;
+    optional uint32 usedFlash = 2;
+    optional uint32 physicalFlash = 3;
+    optional uint32 staticAllocs = 4;
+    optional uint32 totalHeap = 5;
+    optional uint32 usedHeap = 6;
+}
+
+// getKeyMappings, setKeyMappings
+message KeyMappings
+{
+    option (nanopb_msgopt).int_size = IS_8;
+
+    optional uint32 Up = 1;
+    optional uint32 Down = 2;
+    optional uint32 Left = 3;
+    optional uint32 Right = 4;
+    optional uint32 B1 = 5;
+    optional uint32 B2 = 6;
+    optional uint32 B3 = 7;
+    optional uint32 B4 = 8;
+    optional uint32 L1 = 9;
+    optional uint32 R1 = 10;
+    optional uint32 L2 = 11;
+    optional uint32 R2 = 12;
+    optional uint32 S1 = 13;
+    optional uint32 S2 = 14;
+    optional uint32 L3 = 15;
+    optional uint32 R3 = 16;
+    optional uint32 A1 = 17;
+    optional uint32 A2 = 18;
+    optional uint32 A3 = 19;
+    optional uint32 A4 = 20;
+    optional uint32 E1 = 21;
+    optional uint32 E2 = 22;
+    optional uint32 E3 = 23;
+    optional uint32 E4 = 24;
+    optional uint32 E5 = 25;
+    optional uint32 E6 = 26;
+    optional uint32 E7 = 27;
+    optional uint32 E8 = 28;
+    optional uint32 E9 = 29;
+    optional uint32 E10 = 30;
+    optional uint32 E11 = 31;
+    optional uint32 E12 = 32;
+    optional uint32 keyboardButtonMask = 33 [(nanopb).int_size = IS_32];
+}
+
+// getProfileKeyMappings, setProfileKeyMappings
+message ProfileKeyMappings
+{
+    repeated KeyMappings profiles = 1 [(nanopb).max_count = 5];
+}
+
+message ExpansionPin
+{
+    optional GpioAction option = 1;
+    optional GpioDirection direction = 2;
+}
+
+message PCF8575Pins
+{
+    optional ExpansionPin pin00 = 1;
+    optional ExpansionPin pin01 = 2;
+    optional ExpansionPin pin02 = 3;
+    optional ExpansionPin pin03 = 4;
+    optional ExpansionPin pin04 = 5;
+    optional ExpansionPin pin05 = 6;
+    optional ExpansionPin pin06 = 7;
+    optional ExpansionPin pin07 = 8;
+    optional ExpansionPin pin08 = 9;
+    optional ExpansionPin pin09 = 10;
+    optional ExpansionPin pin10 = 11;
+    optional ExpansionPin pin11 = 12;
+    optional ExpansionPin pin12 = 13;
+    optional ExpansionPin pin13 = 14;
+    optional ExpansionPin pin14 = 15;
+    optional ExpansionPin pin15 = 16;
+}
+
+message ExpansionPinBlocks
+{
+    repeated PCF8575Pins pcf8575 = 1 [(nanopb).max_count = 1];
+}
+
+// getExpansionPins, setExpansionPins
+message ExpansionPins
+{
+    optional ExpansionPinBlocks pins = 1;
+}
+
+message ReactiveLED
+{
+    optional int32 pin = 1;
+    optional GpioAction action = 2;
+    optional ReactiveLEDMode modeDown = 3;
+    optional ReactiveLEDMode modeUp = 4;
+}
+
+// getReactiveLEDs, setReactiveLEDs
+message ReactiveLEDs
+{
+    repeated ReactiveLED leds = 1 [(nanopb).max_count = 10];
+}
+
+message HETrigger
+{
+    optional GpioAction action = 1;
+    optional int32 idle = 2;
+    optional int32 active = 3;
+    optional int32 pressed = 4;
+    optional bool is_polarized = 5;
+    optional int32 noise = 6;
+    optional bool rapidTrigger = 7;
+    optional int32 rtPressSensitivity = 8;
+    optional int32 rtReleaseSensitivity = 9;
+    optional bool rtSeparateSensitivity = 10;
+    optional bool rtContinuous = 11;
+}
+
+// getHETriggerCalibrations
+message HETriggerCalibrations
+{
+    repeated HETrigger triggers = 1 [(nanopb).max_count = 32];
+}
+
+// setHETriggerCalibrations
+message HETriggerCalibrationsRequest
+{
+    repeated HETrigger triggers = 1 [(nanopb).max_count = 32];
+    optional float heTriggerSwitchTravel = 2;
+}
+
+// resetSettings, and the setters that do not send the request back
+message Success
+{
+    optional bool success = 1;
+}
+
+// Any endpoint
+message Failure
+{
+    optional string error = 1 [(nanopb).max_length = 63];
+}
+
+// getUsedPins
+message UsedPins
+{
+    repeated int32 usedPins = 1 [(nanopb).max_count = 48];
+}
+
+// pin30 and up are left out on boards without them
+message BoardPins
+{
+    optional GpioAction pin00 = 1;
+    optional GpioAction pin01 = 2;
+    optional GpioAction pin02 = 3;
+    optional GpioAction pin03 = 4;
+    optional GpioAction pin04 = 5;
+    optional GpioAction pin05 = 6;
+    optional GpioAction pin06 = 7;
+    optional GpioAction pin07 = 8;
+    optional GpioAction pin08 = 9;
+    optional GpioAction pin09 = 10;
+    optional GpioAction pin10 = 11;
+    optional GpioAction pin11 = 12;
+    optional GpioAction pin12 = 13;
+    optional GpioAction pin13 = 14;
+    optional GpioAction pin14 = 15;
+    optional GpioAction pin15 = 16;
+    optional GpioAction pin16 = 17;
+    optional GpioAction pin17 = 18;
+    optional GpioAction pin18 = 19;
+    optional GpioAction pin19 = 20;
+    optional GpioAction pin20 = 21;
+    optional GpioAction pin21 = 22;
+    optional GpioAction pin22 = 23;
+    optional GpioAction pin23 = 24;
+    optional GpioAction pin24 = 25;
+    optional GpioAction pin25 = 26;
+    optional GpioAction pin26 = 27;
+    optional GpioAction pin27 = 28;
+    optional GpioAction pin28 = 29;
+    optional GpioAction pin29 = 30;
+    optional GpioAction pin30 = 31;
+    optional GpioAction pin31 = 32;
+    optional GpioAction pin32 = 33;
+    optional GpioAction pin33 = 34;
+    optional GpioAction pin34 = 35;
+    optional GpioAction pin35 = 36;
+    optional GpioAction pin36 = 37;
+    optional GpioAction pin37 = 38;
+    optional GpioAction pin38 = 39;
+    optional GpioAction pin39 = 40;
+    optional GpioAction pin40 = 41;
+    optional GpioAction pin41 = 42;
+    optional GpioAction pin42 = 43;
+    optional GpioAction pin43 = 44;
+    optional GpioAction pin44 = 45;
+    optional GpioAction pin45 = 46;
+    optional GpioAction pin46 = 47;
+    optional GpioAction pin47 = 48;
+}
+
+message BoardPinInfo
+{
+    optional int32 minPin = 1;
+    optional int32 maxPin = 2;
+    repeated int32 analogPins = 3 [(nanopb).max_count = 8];
+    repeated int32 availablePins = 4 [(nanopb).max_count = 48];
+    optional BoardPins usedPins = 5;
+}
+
+// getBoardDefinition
+message BoardDefinition
+{
+    optional BoardPinInfo pico = 1;
+}
+
+// getFirmwareVersion
+message FirmwareVersion
+{
+    optional string version = 1 [(nanopb).max_length = 127];
+    optional string boardArchitecture = 2 [(nanopb).max_length = 127];
+    optional string boardBuild = 3 [(nanopb).max_length = 127];
+    optional string boardBuildType = 4 [(nanopb).max_length = 127];
+    optional string boardConfigLabel = 5 [(nanopb).max_length = 127];
+    optional string boardConfigFileName = 6 [(nanopb).max_length = 127];
+    optional string boardConfig = 7 [(nanopb).max_length = 127];
+}
+
+// getHeldPins
+message HeldPins
+{
+    repeated int32 heldPins = 1 [(nanopb).max_count = 48];
+}
+
+// reboot
+message RebootRequest
+{
+    optional uint32 bootMode = 1;
+}
+
+// getDisplayOptions, setDisplayOptions, setPreviewDisplayOptions. The custom layouts are base64.
+message DisplayOptions
+{
+    optional uint32 enabled = 1;
+    optional int32 flipDisplay = 2;
+    optional uint32 invertDisplay = 3;
+    optional uint32 displayContrast = 4;
+    optional ButtonLayout buttonLayout = 5;
+    optional ButtonLayoutRight buttonLayoutRight = 6;
+    optional ButtonLayoutOrientation buttonLayoutOrientation = 7;
+    optional string customLayoutA = 8 [(nanopb).max_length = 384];
+    optional string customLayoutB = 9 [(nanopb).max_length = 384];
+    optional SplashMode splashMode = 10;
+    optional SplashChoice splashChoice = 11;
+    optional int32 splashDuration = 12;
+    optional uint32 splashTextEnabled = 13;
+    optional int32 splashTextDuration = 14;
+    optional uint32 splashTextFirst = 15;
+    optional uint32 splashTextLineCount = 16;
+    optional string splashTextLine1 = 17 [(nanopb).max_length = 21];
+    optional string splashTextLine2 = 18 [(nanopb).max_length = 21];
+    optional string splashTextLine3 = 19 [(nanopb).max_length = 21];
+    optional int32 displaySaverTimeout = 20;
+    optional DisplaySaverMode displaySaverMode = 21;
+    optional uint32 turnOffWhenSuspended = 22;
+    optional uint32 inputMode = 23;
+    optional uint32 turboMode = 24;
+    optional uint32 dpadMode = 25;
+    optional uint32 socdMode = 26;
+    optional uint32 macroMode = 27;
+    optional uint32 profileMode = 28;
+    optional uint32 inputHistoryEnabled = 29;
+    optional uint32 inputHistoryLength = 30;
+    optional uint32 inputHistoryCol = 31;
+    optional uint32 inputHistoryRow = 32;
+}
+
+// getSplashImage
+message SplashImage
+{
+    repeated uint32 splashImage = 1 [(nanopb).max_count = 1024, (nanopb).int_size = IS_8];
+}
+
+// setSplashImage, as base64
+message SplashImageRequest
+{
+    optional string splashImage = 1 [(nanopb).max_length = 1368];
+}
+
+message Hotkey
+{
+    optional uint32 auxMask = 1;
+    optional uint32 buttonsMask = 2;
+    optional GamepadHotkey action = 3;
+}
+
+// getGamepadOptions, setGamepadOptions. The USB IDs are hex, and fnButtonPin is only read.
+message GamepadOptions
+{
+    optional DpadMode dpadMode = 1;
+    optional InputMode inputMode = 2;
+    optional InputModeDeviceType inputDeviceType = 3;
+    optional SOCDMode socdMode = 4;
+    optional uint32 advancedSOCDEnabled = 5;
+    optional uint32 advancedSOCD1Enabled = 6;
+    optional SOCDAxisMode advancedSOCD1UpDown = 7;
+    optional SOCDAxisMode advancedSOCD1LeftRight = 8;
+    optional string advancedSOCD1Name = 9 [(nanopb).max_length = 6];
+    optional uint32 advancedSOCD2Enabled = 10;
+    optional SOCDAxisMode advancedSOCD2UpDown = 11;
+    optional SOCDAxisMode advancedSOCD2LeftRight = 12;
+    optional string advancedSOCD2Name = 13 [(nanopb).max_length = 6];
+    optional uint32 advancedSOCD3Enabled = 14;
+    optional SOCDAxisMode advancedSOCD3UpDown = 15;
+    optional SOCDAxisMode advancedSOCD3LeftRight = 16;
+    optional string advancedSOCD3Name = 17 [(nanopb).max_length = 6];
+    optional uint32 advancedSOCD4Enabled = 18;
+    optional SOCDAxisMode advancedSOCD4UpDown = 19;
+    optional SOCDAxisMode advancedSOCD4LeftRight = 20;
+    optional string advancedSOCD4Name = 21 [(nanopb).max_length = 6];
+    optional uint32 switchTpShareForDs4 = 22;
+    optional uint32 lockHotkeys = 23;
+    optional uint32 fourWayMode = 24;
+    optional uint32 profileNumber = 25;
+    optional uint32 debounceDelay = 26;
+    optional int32 inputModeB1 = 27;
+    optional int32 inputModeB2 = 28;
+    optional int32 inputModeB3 = 29;
+    optional int32 inputModeB4 = 30;
+    optional int32 inputModeL1 = 31;
+    optional int32 inputModeL2 = 32;
+    optional int32 inputModeR1 = 33;
+    optional int32 inputModeR2 = 34;
+    optional InputModeAuthType ps4AuthType = 35;
+    optional InputModeAuthType ps5AuthType = 36;
+    optional InputModeAuthType xinputAuthType = 37;
+    optional PS4ControllerIDMode ps4ControllerIDMode = 38;
+    optional SwitchProControllerType switchProControllerType = 39;
+    optional SwitchProColorPreset switchProColorPreset = 40;
+    optional uint32 switchProBodyColor = 41;
+    optional uint32 switchProButtonsColor = 42;
+    optional uint32 switchProLeftGripColor = 43;
+    optional uint32 switchProRightGripColor = 44;
+    optional SwitchProJoyConColorPreset switchProJoyConColorPreset = 45;
+    optional uint32 switchProJoyConLeftBodyColor = 46;
+    optional uint32 switchProJoyConLeftButtonsColor = 47;
+    optional uint32 switchProJoyConRightBodyColor = 48;
+    optional uint32 switchProJoyConRightButtonsColor = 49;
+    optional Switch2ProIdentity switch2ProIdentity = 50;
+    optional Switch2ProColorPreset switch2ProColorPreset = 51;
+    optional uint32 switch2ProBodyColor = 52;
+    optional uint32 switch2ProButtonsColor = 53;
+    optional uint32 switch2ProHighlightColor = 54;
+    optional uint32 switch2ProGripColor = 55;
+    optional uint32 switch2ProLeftShoulderColor = 56;
+    optional uint32 switch2ProRightShoulderColor = 57;
+    optional uint32 switch2ProStickColor = 58;
+    optional uint32 switch2ProLeftRingColor = 59;
+    optional uint32 switch2ProRightRingColor = 60;
+    optional Switch2ProJoyCon2ColorPreset switch2ProJoyCon2ColorPreset = 61;
+    optional uint32 switch2ProJoyCon2LeftBodyColor = 62;
+    optional uint32 switch2ProJoyCon2LeftButtonsColor = 63;
+    optional uint32 switch2ProJoyCon2LeftAccentColor = 64;
+    optional uint32 switch2ProJoyCon2LeftStickColor = 65;
+    optional uint32 switch2ProJoyCon2RightBodyColor = 66;
+    optional uint32 switch2ProJoyCon2RightButtonsColor = 67;
+    optional uint32 switch2ProJoyCon2RightAccentColor = 68;
+    optional uint32 switch2ProJoyCon2RightStickColor = 69;
+    optional GenericDpadMode genericDpadMode = 70;
+    optional uint32 keyboardInterfaceEnabled = 71;
+    optional KeyboardInterfaceXInputMode keyboardInterfaceXInputMode = 72;
+    optional uint32 usbDescOverride = 73;
+    optional string usbDescManufacturer = 74 [(nanopb).max_length = 32];
+    optional string usbDescProduct = 75 [(nanopb).max_length = 32];
+    optional string usbDescVersion = 76 [(nanopb).max_length = 8];
+    optional uint32 miniMenuGamepadInput = 77;
+    optional uint32 usbOverrideID = 78;
+    optional string usbVendorID = 79 [(nanopb).max_length = 4];
+    optional string usbProductID = 80 [(nanopb).max_length = 4];
+    optional int32 fnButtonPin = 81;
+    optional Hotkey hotkey01 = 82;
+    optional Hotkey hotkey02 = 83;
+    optional Hotkey hotkey03 = 84;
+    optional Hotkey hotkey04 = 85;
+    optional Hotkey hotkey05 = 86;
+    optional Hotkey hotkey06 = 87;
+    optional Hotkey hotkey07 = 88;
+    optional Hotkey hotkey08 = 89;
+    optional Hotkey hotkey09 = 90;
+    optional Hotkey hotkey10 = 91;
+    optional Hotkey hotkey11 = 92;
+    optional Hotkey hotkey12 = 93;
+    optional Hotkey hotkey13 = 94;
+    optional Hotkey hotkey14 = 95;
+    optional Hotkey hotkey15 = 96;
+    optional Hotkey hotkey16 = 97;
+    optional ForcedSetupMode forcedSetupMode = 98;
+}
+
+// setPS4Options, as base64
+message PS4Options
+{
+    optional string N = 1 [(nanopb).max_length = 344];
+    optional string E = 2 [(nanopb).max_length = 8];
+    optional string P = 3 [(nanopb).max_length = 172];
+    optional string Q = 4 [(nanopb).max_length = 172];
+    optional string serial = 5 [(nanopb).max_length = 24];
+    optional string signature = 6 [(nanopb).max_length = 344];
+}
+
+message PinMapping
+{
+    optional GpioAction action = 1;
+    optional uint32 customButtonMask = 2;
+    optional uint32 customDpadMask = 3;
+}
+
+// getPinMappings, setPinMappings. pin30 and up are left out on boards without them.
+message PinMappings
+{
+    optional PinMapping pin00 = 1;
+    optional PinMapping pin01 = 2;
+    optional PinMapping pin02 = 3;
+    optional PinMapping pin03 = 4;
+    optional PinMapping pin04 = 5;
+    optional PinMapping pin05 = 6;
+    optional PinMapping pin06 = 7;
+    optional PinMapping pin07 = 8;
+    optional PinMapping pin08 = 9;
+    optional PinMapping pin09 = 10;
+    optional PinMapping pin10 = 11;
+    optional PinMapping pin11 = 12;
+    optional PinMapping pin12 = 13;
+    optional PinMapping pin13 = 14;
+    optional PinMapping pin14 = 15;
+    optional PinMapping pin15 = 16;
+    optional PinMapping pin16 = 17;
+    optional PinMapping pin17 = 18;
+    optional PinMapping pin18 = 19;
+    optional PinMapping pin19 = 20;
+    optional PinMapping pin20 = 21;
+    optional PinMapping pin21 = 22;
+    optional PinMapping pin22 = 23;
+    optional PinMapping pin23 = 24;
+    optional PinMapping pin24 = 25;
+    optional PinMapping pin25 = 26;
+    optional PinMapping pin26 = 27;
+    optional PinMapping pin27 = 28;
+    optional PinMapping pin28 = 29;
+    optional PinMapping pin29 = 30;
+    optional PinMapping pin30 = 31;
+    optional PinMapping pin31 = 32;
+    optional PinMapping pin32 = 33;
+    optional PinMapping pin33 = 34;
+    optional PinMapping pin34 = 35;
+    optional PinMapping pin35 = 36;
+    optional PinMapping pin36 = 37;
+    optional PinMapping pin37 = 38;
+    optional PinMapping pin38 = 39;
+    optional PinMapping pin39 = 40;
+    optional PinMapping pin40 = 41;
+    optional PinMapping pin41 = 42;
+    optional PinMapping pin42 = 43;
+    optional PinMapping pin43 = 44;
+    optional PinMapping pin44 = 45;
+    optional PinMapping pin45 = 46;
+    optional PinMapping pin46 = 47;
+    optional PinMapping pin47 = 48;
+    optional string profileLabel = 49 [(nanopb).max_length = 16];
+    optional bool enabled = 50;
+    optional bool pinInversionEnabled = 51;
+    repeated int32 invertedPins = 52 [(nanopb).max_count = 48];
+    optional bool socdModeOverride = 53;
+    optional SOCDMode socdMode = 54;
+}
+
+// getProfileOptions, setProfileOptions
+message ProfileOptions
+{
+    repeated PinMappings alternativePinMappings = 1 [(nanopb).max_count = 5];
+}
+
+message Light
+{
+    option (nanopb_msgopt).int_size = IS_8;
+
+    optional uint32 firstLedIndex = 1;
+    optional uint32 numLedsOnLight = 2;
+    optional uint32 xCoord = 3;
+    optional uint32 yCoord = 4;
+    optional uint32 GPIOPinOrNonButtonIndex = 5;
+    optional uint32 lightType = 6;
+    optional uint32 inputSource = 7;
+}
+
+message LightData
+{
+    repeated Light Lights = 1 [(nanopb).max_count = 100];
+    optional uint32 TurboIsRGB = 2;
+    optional uint32 PLedIsRGB = 3;
+}
+
+// getLightsDataOptions, setLightsDataOptions
+message LightsDataOptions
+{
+    optional LightData LightData = 1;
+}
+
+// getLightsPresets, getLightsDataPresets
+message LightsPreset
+{
+    optional string name = 1 [(nanopb).max_length = 63];
+    optional LightData lightData = 2;
+}
+
+// setLightsToDefault
+message LightsToDefaultRequest
+{
+    optional string ResetName = 1 [(nanopb).max_length = 63];
+}
+
+message AnimationProfile
+{
+    optional uint32 bEnabled = 1;
+    optional AnimationNonPressedEffects baseNonPressedEffect = 2;
+    optional AnimationPressedEffects basePressedEffect = 3;
+    optional AnimationNonPressedEffects baseCaseEffect = 4;
+    optional int32 baseCycleTime = 5;
+    optional int32 basePressedCycleTime = 6;
+    optional int32 baseCaseCycleTime = 7;
+    optional uint32 buttonPressHoldTimeInMs = 8;
+    optional uint32 buttonPressFadeOutTimeInMs = 9;
+    optional uint32 nonPressedSpecialColor = 10;
+    optional uint32 pressedSpecialColor = 11;
+    optional uint32 caseSpecialColor = 12;
+    optional uint32 bNonPressedSpecialColorIsRainbow = 13;
+    optional uint32 bPressedSpecialColorIsRainbow = 14;
+    optional uint32 bCaseSpecialColorIsRainbow = 15;
+    optional uint32 bUseCaseLightsInPressedAnimations = 16;
+    optional uint32 nonPressedContextParam = 17;
+    optional uint32 pressedContextParam = 18;
+    optional uint32 caseContextParam = 19;
+    repeated uint32 notPressedStaticColors = 20 [(nanopb).max_count = 48, (nanopb).int_size = IS_8];
+    repeated uint32 pressedStaticColors = 21 [(nanopb).max_count = 48, (nanopb).int_size = IS_8];
+    repeated uint32 nonButtonStaticColors = 22 [(nanopb).max_count = 32, (nanopb).int_size = IS_8];
+    repeated uint32 extNotPressedStaticColors = 23 [(nanopb).max_count = 32, (nanopb).int_size = IS_8];
+    repeated uint32 extPressedStaticColors = 24 [(nanopb).max_count = 32, (nanopb).int_size = IS_8];
+}
+
+message AnimationSettings
+{
+    optional uint32 brightness = 1;
+    optional int32 baseProfileIndex = 2;
+    optional uint32 idletimeout = 3;
+    repeated uint32 customColors = 4 [(nanopb).max_count = 16];
+    repeated AnimationProfile profiles = 5 [(nanopb).max_count = 4];
+}
+
+// getAnimationProtoOptions, setAnimationProtoOptions. idletimeout is in seconds.
+message AnimationOptions
+{
+    optional AnimationSettings AnimationOptions = 1;
+}
+
+// The mode is an AnimationStationTestMode. Only the profile preview needs the rest.
+message AnimationTestMode
+{
+    optional uint32 testMode = 1;
+    optional AnimationProfile testProfile = 2;
+    optional uint32 overrideBrightness = 3;
+    optional uint32 overrideMaxBrightness = 4;
+    repeated uint32 overrideCustomColors = 5 [(nanopb).max_count = 16];
+}
+
+// setAnimationButtonTestMode
+message AnimationTestModeRequest
+{
+    optional AnimationTestMode TestData = 1;
+}
+
+message AnimationTestLight
+{
+    optional int32 testID = 1;
+    optional bool testIsNonButtonLight = 2;
+    optional uint32 inputSource = 3;
+}
+
+// setAnimationButtonTestState
+message AnimationTestStateRequest
+{
+    optional AnimationTestLight TestLight = 1;
+}
+
+message AnimationTestLights
+{
+    repeated Light Lights = 1 [(nanopb).max_count = 100];
+    optional LEDFormat_Proto ledFormat = 2;
+}
+
+// setAnimationButtonTestLights
+message AnimationTestLightsRequest
+{
+    optional AnimationTestLights TestLights = 1;
+}
+
+message KeyboardHostMap
+{
+    option (nanopb_msgopt).int_size = IS_8;
+
+    optional uint32 Up = 1;
+    optional uint32 Down = 2;
+    optional uint32 Left = 3;
+    optional uint32 Right = 4;
+    optional uint32 B1 = 5;
+    optional uint32 B2 = 6;
+    optional uint32 B3 = 7;
+    optional uint32 B4 = 8;
+    optional uint32 L1 = 9;
+    optional uint32 R1 = 10;
+    optional uint32 L2 = 11;
+    optional uint32 R2 = 12;
+    optional uint32 S1 = 13;
+    optional uint32 S2 = 14;
+    optional uint32 L3 = 15;
+    optional uint32 R3 = 16;
+    optional uint32 A1 = 17;
+    optional uint32 A2 = 18;
+    optional uint32 A3 = 19;
+    optional uint32 A4 = 20;
+}
+
+message HETriggerMux
+{
+    optional int32 selectPin0 = 1;
+    optional int32 selectPin1 = 2;
+    optional int32 selectPin2 = 3;
+    optional int32 selectPin3 = 4;
+}
+
+// getAddonsOptions, setAddonsOptions
+message AddonsOptions
+{
+    optional int32 analogAdc1PinX = 1;
+    optional int32 analogAdc1PinY = 2;
+    optional DpadMode analogAdc1Mode = 3;
+    optional InvertMode analogAdc1Invert = 4;
+    optional int32 analogAdc2PinX = 5;
+    optional int32 analogAdc2PinY = 6;
+    optional DpadMode analogAdc2Mode = 7;
+    optional InvertMode analogAdc2Invert = 8;
+    optional uint32 forced_circularity = 9;
+    optional uint32 forced_circularity2 = 10;
+    optional uint32 inner_deadzone = 11;
+    optional uint32 inner_deadzone2 = 12;
+    optional uint32 outer_deadzone = 13;
+    optional uint32 outer_deadzone2 = 14;
+    optional uint32 auto_calibrate = 15;
+    optional uint32 auto_calibrate2 = 16;
+    optional uint32 joystickCenterX = 17;
+    optional uint32 joystickCenterY = 18;
+    optional uint32 joystickCenterX2 = 19;
+    optional uint32 joystickCenterY2 = 20;
+    optional uint32 joystickMinX = 21;
+    optional uint32 joystickMaxX = 22;
+    optional uint32 joystickMinY = 23;
+    optional uint32 joystickMaxY = 24;
+    optional uint32 joystickMinX2 = 25;
+    optional uint32 joystickMaxX2 = 26;
+    optional uint32 joystickMinY2 = 27;
+    optional uint32 joystickMaxY2 = 28;
+    optional uint32 analog_smoothing = 29;
+    optional uint32 analog_smoothing2 = 30;
+    optional float smoothing_factor = 31;
+    optional float smoothing_factor2 = 32;
+    optional uint32 analog_error = 33;
+    optional uint32 analog_error2 = 34;
+    optional uint32 AnalogInputEnabled = 35;
+    optional uint32 bootselButtonMap = 36;
+    optional uint32 BootselButtonAddonEnabled = 37;
+    optional int32 buzzerPin = 38;
+    optional uint32 buzzerVolume = 39;
+    optional int32 buzzerEnablePin = 40;
+    optional uint32 BuzzerSpeakerAddonEnabled = 41;
+    optional DpadMode dualDirDpadMode = 42;
+    optional DualDirectionalCombinationMode dualDirCombineMode = 43;
+    optional uint32 dualDirFourWayMode = 44;
+    optional uint32 DualDirectionalInputEnabled = 45;
+    optional int32 factorTilt1LeftX = 46;
+    optional int32 factorTilt1LeftY = 47;
+    optional int32 factorTilt1RightX = 48;
+    optional int32 factorTilt1RightY = 49;
+    optional int32 factorTilt2LeftX = 50;
+    optional int32 factorTilt2LeftY = 51;
+    optional int32 factorTilt2RightX = 52;
+    optional int32 factorTilt2RightY = 53;
+    optional SOCDMode tiltSOCDMode = 54;
+    optional uint32 TiltInputEnabled = 55;
+    optional int32 focusModeButtonLockMask = 56;
+    optional uint32 focusModeButtonLockEnabled = 57;
+    optional uint32 focusModeMacroLockEnabled = 58;
+    optional uint32 FocusModeAddonEnabled = 59;
+    optional uint32 I2CAnalog1115InputEnabled = 60;
+    optional uint32 lxChannel = 61;
+    optional uint32 lyChannel = 62;
+    optional uint32 rxChannel = 63;
+    optional uint32 ryChannel = 64;
+    optional uint32 channel0InnerDeadzone = 65;
+    optional uint32 channel1InnerDeadzone = 66;
+    optional uint32 channel2InnerDeadzone = 67;
+    optional uint32 channel3InnerDeadzone = 68;
+    optional uint32 channel0OuterDeadzone = 69;
+    optional uint32 channel1OuterDeadzone = 70;
+    optional uint32 channel2OuterDeadzone = 71;
+    optional uint32 channel3OuterDeadzone = 72;
+    optional uint32 leftStickDeadzoneEnable = 73;
+    optional uint32 rightStickDeadzoneEnable = 74;
+    optional uint32 leftStickDeadzone = 75;
+    optional uint32 rightStickDeadzone = 76;
+    optional uint32 HostLightingAddonEnabled = 77;
+    optional HostLightingXInputMode hostLightingXInputMode = 78;
+    optional uint32 hostLightingAllowKeyboardMappingChanges = 79;
+    optional uint32 LightingReportAddonEnabled = 80;
+    optional LightingReportXInputMode lightingReportXInputMode = 81;
+    optional uint32 I2CAnalog1219InputEnabled = 82;
+    optional uint32 ReverseInputEnabled = 83;
+    optional int32 reversePinLED = 84;
+    optional uint32 reverseActionUp = 85;
+    optional uint32 reverseActionDown = 86;
+    optional uint32 reverseActionLeft = 87;
+    optional uint32 reverseActionRight = 88;
+    optional uint32 SliderProfileInputEnabled = 89;
+    optional uint32 sliderProfileNumPositions = 90;
+    optional uint32 sliderProfileDefaultProfile = 91;
+    optional OnBoardLedMode onBoardLedMode = 92;
+    optional uint32 BoardLedAddonEnabled = 93;
+    optional int32 turboPinLED = 94;
+    optional uint32 turboShotCount = 95;
+    optional uint32 shmupMode = 96;
+    optional ShmupMixMode shmupMixMode = 97;
+    optional uint32 shmupAlwaysOn1 = 98;
+    optional uint32 shmupAlwaysOn2 = 99;
+    optional uint32 shmupAlwaysOn3 = 100;
+    optional uint32 shmupAlwaysOn4 = 101;
+    optional int32 pinShmupBtn1 = 102;
+    optional int32 pinShmupBtn2 = 103;
+    optional int32 pinShmupBtn3 = 104;
+    optional int32 pinShmupBtn4 = 105;
+    optional uint32 shmupBtnMask1 = 106;
+    optional uint32 shmupBtnMask2 = 107;
+    optional uint32 shmupBtnMask3 = 108;
+    optional uint32 shmupBtnMask4 = 109;
+    optional int32 pinShmupDial = 110;
+    optional PLEDType turboLedType = 111;
+    optional uint32 turboHoldToClear = 112;
+    optional uint32 turboHoldToClearTime = 113;
+    optional uint32 TurboInputEnabled = 114;
+    optional uint32 WiiExtensionAddonEnabled = 115;
+    optional uint32 SNESpadAddonEnabled = 116;
+    optional int32 snesPadClockPin = 117;
+    optional int32 snesPadLatchPin = 118;
+    optional int32 snesPadDataPin = 119;
+    optional uint32 KeyboardHostAddonEnabled = 120;
+    optional uint32 keyboardHostMouseLeft = 121;
+    optional uint32 keyboardHostMouseMiddle = 122;
+    optional uint32 keyboardHostMouseRight = 123;
+    optional uint32 keyboardHostMouseSensitivity = 124;
+    optional MouseMovementMode keyboardHostMouseMovement = 125;
+    optional uint32 keyboardHostBootDelayEnabled = 126;
+    optional uint32 keyboardHostBootDelayMs = 127;
+    optional uint32 GamepadUSBHostAddonEnabled = 128;
+    optional uint32 Analog1256Enabled = 129;
+    optional int32 analog1256Block = 130;
+    optional int32 analog1256CsPin = 131;
+    optional int32 analog1256DrdyPin = 132;
+    optional float analog1256AnalogMax = 133;
+    optional uint32 analog1256EnableTriggers = 134;
+    optional uint32 RotaryAddonEnabled = 135;
+    optional uint32 encoderOneEnabled = 136;
+    optional int32 encoderOnePinA = 137;
+    optional int32 encoderOnePinB = 138;
+    optional RotaryEncoderPinMode encoderOneMode = 139;
+    optional uint32 encoderOnePPR = 140;
+    optional uint32 encoderOneResetAfter = 141;
+    optional uint32 encoderOneAllowWrapAround = 142;
+    optional float encoderOneMultiplier = 143;
+    optional uint32 encoderTwoEnabled = 144;
+    optional int32 encoderTwoPinA = 145;
+    optional int32 encoderTwoPinB = 146;
+    optional RotaryEncoderPinMode encoderTwoMode = 147;
+    optional uint32 encoderTwoPPR = 148;
+    optional uint32 encoderTwoResetAfter = 149;
+    optional uint32 encoderTwoAllowWrapAround = 150;
+    optional float encoderTwoMultiplier = 151;
+    optional uint32 PCF8575AddonEnabled = 152;
+    optional uint32 ReactiveLEDAddonEnabled = 153;
+    optional uint32 DRV8833RumbleAddonEnabled = 154;
+    optional int32 drv8833RumbleLeftMotorPin = 155;
+    optional int32 drv8833RumbleRightMotorPin = 156;
+    optional int32 drv8833RumbleMotorSleepPin = 157;
+    optional uint32 drv8833RumblePWMFrequency = 158;
+    optional float drv8833RumbleDutyMin = 159;
+    optional float drv8833RumbleDutyMax = 160;
+    optional uint32 TG16padAddonEnabled = 161;
+    optional int32 tg16PadOePin = 162;
+    optional int32 tg16PadSelectPin = 163;
+    optional int32 tg16PadDataPin0 = 164;
+    optional int32 tg16PadDataPin1 = 165;
+    optional int32 tg16PadDataPin2 = 166;
+    optional int32 tg16PadDataPin3 = 167;
+    optional uint32 HETriggerEnabled = 168;
+    optional int32 muxChannels = 169;
+    optional int32 muxADCPin0 = 170;
+    optional int32 muxADCPin1 = 171;
+    optional int32 muxADCPin2 = 172;
+    optional int32 muxADCPin3 = 173;
+    optional uint32 heTriggerSmoothing = 174;
+    optional int32 heTriggerSmoothingFactor = 175;
+    optional uint32 separateSelectPins = 176;
+    optional float heTriggerSwitchTravel = 177;
+    optional uint32 AbsoluteAnalogAddonEnabled = 178;
+    optional string songPattern = 179 [(nanopb).max_length = 255];
+    repeated uint32 sliderProfileAssignments = 180 [(nanopb).max_count = 8];
+    optional KeyboardHostMap keyboardHostMap = 181;
+    repeated HETriggerMux muxes = 182 [(nanopb).max_count = 4];
+    optional int32 turboToggle1Pin = 183;
+    optional uint32 turboToggle1ButtonMask = 184;
+    optional int32 turboToggle2Pin = 185;
+    optional uint32 turboToggle2ButtonMask = 186;
+    optional int32 turboToggle3Pin = 187;
+    optional uint32 turboToggle3ButtonMask = 188;
+    optional int32 turboToggle4Pin = 189;
+    optional uint32 turboToggle4ButtonMask = 190;
+    optional int32 turboToggle5Pin = 191;
+    optional uint32 turboToggle5ButtonMask = 192;
+    optional int32 turboToggle6Pin = 193;
+    optional uint32 turboToggle6ButtonMask = 194;
+    optional int32 turboToggle7Pin = 195;
+    optional uint32 turboToggle7ButtonMask = 196;
+    optional int32 turboToggle8Pin = 197;
+    optional uint32 turboToggle8ButtonMask = 198;
+    optional uint32 absoluteAnalog1Enabled = 199;
+    optional AbsoluteAnalogStick absoluteAnalog1Stick = 200;
+    optional int32 absoluteAnalog1X = 201;
+    optional int32 absoluteAnalog1Y = 202;
+    optional uint32 absoluteAnalog2Enabled = 203;
+    optional AbsoluteAnalogStick absoluteAnalog2Stick = 204;
+    optional int32 absoluteAnalog2X = 205;
+    optional int32 absoluteAnalog2Y = 206;
+    optional uint32 absoluteAnalog3Enabled = 207;
+    optional AbsoluteAnalogStick absoluteAnalog3Stick = 208;
+    optional int32 absoluteAnalog3X = 209;
+    optional int32 absoluteAnalog3Y = 210;
+    optional uint32 absoluteAnalog4Enabled = 211;
+    optional AbsoluteAnalogStick absoluteAnalog4Stick = 212;
+    optional int32 absoluteAnalog4X = 213;
+    optional int32 absoluteAnalog4Y = 214;
+    optional uint32 absoluteAnalog5Enabled = 215;
+    optional AbsoluteAnalogStick absoluteAnalog5Stick = 216;
+    optional int32 absoluteAnalog5X = 217;
+    optional int32 absoluteAnalog5Y = 218;
+    optional uint32 absoluteAnalog6Enabled = 219;
+    optional AbsoluteAnalogStick absoluteAnalog6Stick = 220;
+    optional int32 absoluteAnalog6X = 221;
+    optional int32 absoluteAnalog6Y = 222;
+    optional uint32 absoluteAnalog7Enabled = 223;
+    optional AbsoluteAnalogStick absoluteAnalog7Stick = 224;
+    optional int32 absoluteAnalog7X = 225;
+    optional int32 absoluteAnalog7Y = 226;
+    optional uint32 absoluteAnalog8Enabled = 227;
+    optional AbsoluteAnalogStick absoluteAnalog8Stick = 228;
+    optional int32 absoluteAnalog8X = 229;
+    optional int32 absoluteAnalog8Y = 230;
+    optional uint32 absoluteAnalog9Enabled = 231;
+    optional AbsoluteAnalogStick absoluteAnalog9Stick = 232;
+    optional int32 absoluteAnalog9X = 233;
+    optional int32 absoluteAnalog9Y = 234;
+}
+
+message MacroInput
+{
+    optional uint32 buttonMask = 1;
+    optional uint32 duration = 2;
+    optional uint32 waitDuration = 3;
+}
+
+message Macro
+{
+    optional MacroType macroType = 1;
+    optional string macroLabel = 2 [(nanopb).max_length = 64];
+    repeated MacroInput macroInputs = 3 [(nanopb).max_count = 30];
+    optional uint32 enabled = 4;
+    optional uint32 useMacroTriggerButton = 5;
+    optional uint32 macroTriggerButton = 6;
+    optional uint32 exclusive = 7;
+    optional uint32 interruptible = 8;
+    optional uint32 showFrames = 9;
+}
+
+// getMacroAddonOptions, setMacroAddonOptions
+message MacroAddonOptions
+{
+    repeated Macro macroList = 1 [(nanopb).max_count = 6];
+    optional uint32 macroBoardLedEnabled = 2;
+}
+
+// setHETriggerOptions
+message HETriggerOptions
+{
+    optional uint32 muxChannels = 1;
+    optional bool separateSelectPins = 2;
+    repeated HETriggerMux muxes = 3 [(nanopb).max_count = 4];
+    optional int32 muxADCPin0 = 4;
+    optional int32 muxADCPin1 = 5;
+    optional int32 muxADCPin2 = 6;
+    optional int32 muxADCPin3 = 7;
+    optional bool heTriggerSmoothing = 8;
+    optional uint32 heTriggerSmoothingFactor = 9;
+}
+
+// getHETriggerVoltage
+message HETriggerVoltageRequest
+{
+    optional uint32 targetId = 1;
+}
+
+// getHETriggerVoltage
+message HETriggerVoltage
+{
+    optional int32 voltage = 1;
+}
+
+// getHETriggerVoltages. -1 for a trigger that is not scanned.
+message HETriggerVoltages
+{
+    repeated int32 voltages = 1 [(nanopb).max_count = 32];
+}
+
+// getJoystickCenter, getJoystickCenter2. Has either an error or the rest.
+message JoystickCenter
+{
+    optional bool success = 1;
+    optional string error = 2 [(nanopb).max_length = 63];
+    optional int32 pinX = 3;
+    optional int32 pinY = 4;
+    optional int32 x = 5;
+    optional int32 y = 6;
+}

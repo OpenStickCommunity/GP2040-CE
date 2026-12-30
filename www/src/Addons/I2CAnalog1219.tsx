@@ -3,14 +3,14 @@ import { useContext } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { FormCheck, FormLabel } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
-import * as yup from 'yup';
+import { type AddonFields, formNumber } from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const i2cAnalogScheme = {
-	I2CAnalog1219InputEnabled: yup.number().label('I2C Analog1219 Input Enabled'),
-};
+	I2CAnalog1219InputEnabled: formNumber('I2C Analog1219 Input Enabled'),
+} satisfies AddonFields;
 
 export const i2cAnalogState = {
 	I2CAnalog1219InputEnabled: 0,
@@ -37,6 +37,7 @@ const I2CAnalog1219 = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/i2c-analog-ads1219"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:i2c-analog-ads1219-header-text')}

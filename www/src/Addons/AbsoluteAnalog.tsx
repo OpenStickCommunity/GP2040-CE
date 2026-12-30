@@ -1,7 +1,11 @@
 import { useCallback, useRef } from 'react';
 import { Col, FormCheck, Row } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormControl from '../Components/FormControl';
@@ -222,227 +226,226 @@ const AnalogPad = ({ x, y, disabled, labels, onChange }: AnalogPadProps) => {
 };
 
 export const absoluteAnalogScheme = {
-	AbsoluteAnalogAddonEnabled: yup
-		.number()
-		.required()
-		.label('Absolute Analog Add-On Enabled'),
-	absoluteAnalog1Enabled: yup
-		.number()
-		.label('Absolute Analog 1 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog1Stick: yup
-		.number()
-		.label('Absolute Analog 1 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog1X: yup
-		.number()
-		.label('Absolute Analog 1 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog1Y: yup
-		.number()
-		.label('Absolute Analog 1 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog2Enabled: yup
-		.number()
-		.label('Absolute Analog 2 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog2Stick: yup
-		.number()
-		.label('Absolute Analog 2 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog2X: yup
-		.number()
-		.label('Absolute Analog 2 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog2Y: yup
-		.number()
-		.label('Absolute Analog 2 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog3Enabled: yup
-		.number()
-		.label('Absolute Analog 3 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog3Stick: yup
-		.number()
-		.label('Absolute Analog 3 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog3X: yup
-		.number()
-		.label('Absolute Analog 3 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog3Y: yup
-		.number()
-		.label('Absolute Analog 3 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog4Enabled: yup
-		.number()
-		.label('Absolute Analog 4 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog4Stick: yup
-		.number()
-		.label('Absolute Analog 4 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog4X: yup
-		.number()
-		.label('Absolute Analog 4 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog4Y: yup
-		.number()
-		.label('Absolute Analog 4 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog5Enabled: yup
-		.number()
-		.label('Absolute Analog 5 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog5Stick: yup
-		.number()
-		.label('Absolute Analog 5 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog5X: yup
-		.number()
-		.label('Absolute Analog 5 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog5Y: yup
-		.number()
-		.label('Absolute Analog 5 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog6Enabled: yup
-		.number()
-		.label('Absolute Analog 6 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog6Stick: yup
-		.number()
-		.label('Absolute Analog 6 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog6X: yup
-		.number()
-		.label('Absolute Analog 6 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog6Y: yup
-		.number()
-		.label('Absolute Analog 6 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog7Enabled: yup
-		.number()
-		.label('Absolute Analog 7 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog7Stick: yup
-		.number()
-		.label('Absolute Analog 7 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog7X: yup
-		.number()
-		.label('Absolute Analog 7 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog7Y: yup
-		.number()
-		.label('Absolute Analog 7 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog8Enabled: yup
-		.number()
-		.label('Absolute Analog 8 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog8Stick: yup
-		.number()
-		.label('Absolute Analog 8 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog8X: yup
-		.number()
-		.label('Absolute Analog 8 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog8Y: yup
-		.number()
-		.label('Absolute Analog 8 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog9Enabled: yup
-		.number()
-		.label('Absolute Analog 9 Enabled')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog9Stick: yup
-		.number()
-		.label('Absolute Analog 9 Stick')
-		.validateRangeWhenValue('AbsoluteAnalogAddonEnabled', 0, 1),
-	absoluteAnalog9X: yup
-		.number()
-		.label('Absolute Analog 9 X')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-	absoluteAnalog9Y: yup
-		.number()
-		.label('Absolute Analog 9 Y')
-		.validateRangeWhenValue(
-			'AbsoluteAnalogAddonEnabled',
-			-ABSOLUTE_ANALOG_AXIS_MAX,
-			ABSOLUTE_ANALOG_AXIS_MAX,
-		),
-};
+	AbsoluteAnalogAddonEnabled: formNumber('Absolute Analog Add-On Enabled', {
+		required: true,
+	}),
+	absoluteAnalog1Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 1 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog1Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 1 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog1X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 1 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog1Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 1 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog2Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 2 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog2Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 2 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog2X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 2 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog2Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 2 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog3Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 3 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog3Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 3 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog3X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 3 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog3Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 3 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog4Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 4 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog4Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 4 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog4X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 4 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog4Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 4 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog5Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 5 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog5Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 5 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog5X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 5 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog5Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 5 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog6Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 6 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog6Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 6 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog6X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 6 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog6Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 6 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog7Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 7 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog7Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 7 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog7X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 7 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog7Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 7 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog8Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 8 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog8Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 8 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog8X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 8 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog8Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 8 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog9Enabled: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 9 Enabled',
+		0,
+		1,
+	),
+	absoluteAnalog9Stick: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 9 Stick',
+		0,
+		1,
+	),
+	absoluteAnalog9X: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 9 X',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+	absoluteAnalog9Y: rangeWhen(
+		'AbsoluteAnalogAddonEnabled',
+		'Absolute Analog 9 Y',
+		-ABSOLUTE_ANALOG_AXIS_MAX,
+		ABSOLUTE_ANALOG_AXIS_MAX,
+	),
+} satisfies AddonFields;
 
 export const absoluteAnalogState = {
 	AbsoluteAnalogAddonEnabled: 0,

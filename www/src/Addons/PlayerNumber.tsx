@@ -1,20 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { Alert, FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import { formNumber, rangeWhen } from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
 import FormControl from '../Components/FormControl';
 
 export const playerNumberScheme = {
-	PlayerNumAddonEnabled: yup
-		.number()
-		.required()
-		.label('Player Number Add-On Enabled'),
-	playerNumber: yup
-		.number()
-		.label('Player Number')
-		.validateRangeWhenValue('PlayerNumAddonEnabled', 1, 4),
+	PlayerNumAddonEnabled: formNumber('Player Number Add-On Enabled', {
+		required: true,
+	}),
+	playerNumber: rangeWhen('PlayerNumAddonEnabled', 'Player Number', 1, 4),
 };
 
 export const playerNumberState = {

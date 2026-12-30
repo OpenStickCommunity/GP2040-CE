@@ -1,7 +1,13 @@
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	pinWhen,
+	rangeWhen,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import { AppContext } from '../Contexts/AppContext';
 import Section from '../Components/Section';
@@ -51,149 +57,117 @@ const SHMUP_SLOTS = [
 ] as const;
 
 export const turboScheme = {
-	TurboInputEnabled: yup.number().required().label('Turbo Input Enabled'),
-	turboPinLED: yup
-		.number()
-		.label('Turbo Pin LED')
-		.validatePinWhenValue('TurboInputEnabled'),
-	pinShmupBtn1: yup
-		.number()
-		.label('Charge Shot 1 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	pinShmupBtn2: yup
-		.number()
-		.label('Charge Shot 2 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	pinShmupBtn3: yup
-		.number()
-		.label('Charge Shot 3 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	pinShmupBtn4: yup
-		.number()
-		.label('Charge Shot 4 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	pinShmupDial: yup
-		.number()
-		.label('Shmup Dial Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboShotCount: yup
-		.number()
-		.label('Turbo Shot Count')
-		.validateRangeWhenValue('TurboInputEnabled', 2, 30),
-	shmupMode: yup
-		.number()
-		.label('Shmup Mode Enabled')
-		.validateRangeWhenValue('TurboInputEnabled', 0, 1),
-	shmupMixMode: yup
-		.number()
-		.label('Shmup Mix Priority')
-		.validateSelectionWhenValue('TurboInputEnabled', SHMUP_MIXED_MODES),
-	shmupAlwaysOn1: yup
-		.number()
-		.label('Turbo-Button 1 (Always On)')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupAlwaysOn2: yup
-		.number()
-		.label('Turbo-Button 2 (Always On)')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupAlwaysOn3: yup
-		.number()
-		.label('Turbo-Button 3 (Always On)')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupAlwaysOn4: yup
-		.number()
-		.label('Turbo-Button 4 (Always On)')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupBtnMask1: yup
-		.number()
-		.label('Charge Shot Button 1 Map')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupBtnMask2: yup
-		.number()
-		.label('Charge Shot Button 2 Map')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupBtnMask3: yup
-		.number()
-		.label('Charge Shot Button 3 Map')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	shmupBtnMask4: yup
-		.number()
-		.label('Charge Shot Button 4 Map')
-		.validateSelectionWhenValue('TurboInputEnabled', BUTTON_MASKS_OPTIONS),
-	turboLedType: yup.number().required().label('Turbo LED Type'),
-	turboHoldToClear: yup
-		.number()
-		.label('Hold to Clear')
-		.validateRangeWhenValue('TurboInputEnabled', 0, 1),
-	turboHoldToClearTime: yup
-		.number()
-		.label('Hold Time (seconds)')
-		.validateRangeWhenValue('TurboInputEnabled', 1, 10),
-	turboToggle1Pin: yup
-		.number()
-		.label('Turbo Toggle 1 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle1ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 1 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle2Pin: yup
-		.number()
-		.label('Turbo Toggle 2 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle2ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 2 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle3Pin: yup
-		.number()
-		.label('Turbo Toggle 3 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle3ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 3 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle4Pin: yup
-		.number()
-		.label('Turbo Toggle 4 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle4ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 4 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle5Pin: yup
-		.number()
-		.label('Turbo Toggle 5 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle5ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 5 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle6Pin: yup
-		.number()
-		.label('Turbo Toggle 6 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle6ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 6 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle7Pin: yup
-		.number()
-		.label('Turbo Toggle 7 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle7ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 7 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-	turboToggle8Pin: yup
-		.number()
-		.label('Turbo Toggle 8 Pin')
-		.validatePinWhenValue('TurboInputEnabled'),
-	turboToggle8ButtonMask: yup
-		.number()
-		.label('Turbo Toggle 8 Button')
-		.validateSelectionWhenValue('TurboInputEnabled', TURBO_MASKS),
-};
+	TurboInputEnabled: formNumber('Turbo Input Enabled', { required: true }),
+	turboPinLED: pinWhen('TurboInputEnabled', 'Turbo Pin LED'),
+	pinShmupBtn1: pinWhen('TurboInputEnabled', 'Charge Shot 1 Pin'),
+	pinShmupBtn2: pinWhen('TurboInputEnabled', 'Charge Shot 2 Pin'),
+	pinShmupBtn3: pinWhen('TurboInputEnabled', 'Charge Shot 3 Pin'),
+	pinShmupBtn4: pinWhen('TurboInputEnabled', 'Charge Shot 4 Pin'),
+	pinShmupDial: pinWhen('TurboInputEnabled', 'Shmup Dial Pin'),
+	turboShotCount: rangeWhen('TurboInputEnabled', 'Turbo Shot Count', 2, 30),
+	shmupMode: rangeWhen('TurboInputEnabled', 'Shmup Mode Enabled', 0, 1),
+	shmupMixMode: selectionWhen(
+		'TurboInputEnabled',
+		'Shmup Mix Priority',
+		SHMUP_MIXED_MODES,
+	),
+	shmupAlwaysOn1: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo-Button 1 (Always On)',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupAlwaysOn2: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo-Button 2 (Always On)',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupAlwaysOn3: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo-Button 3 (Always On)',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupAlwaysOn4: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo-Button 4 (Always On)',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupBtnMask1: selectionWhen(
+		'TurboInputEnabled',
+		'Charge Shot Button 1 Map',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupBtnMask2: selectionWhen(
+		'TurboInputEnabled',
+		'Charge Shot Button 2 Map',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupBtnMask3: selectionWhen(
+		'TurboInputEnabled',
+		'Charge Shot Button 3 Map',
+		BUTTON_MASKS_OPTIONS,
+	),
+	shmupBtnMask4: selectionWhen(
+		'TurboInputEnabled',
+		'Charge Shot Button 4 Map',
+		BUTTON_MASKS_OPTIONS,
+	),
+	turboLedType: formNumber('Turbo LED Type', { required: true }),
+	turboHoldToClear: rangeWhen('TurboInputEnabled', 'Hold to Clear', 0, 1),
+	turboHoldToClearTime: rangeWhen(
+		'TurboInputEnabled',
+		'Hold Time (seconds)',
+		1,
+		10,
+	),
+	turboToggle1Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 1 Pin'),
+	turboToggle1ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 1 Button',
+		TURBO_MASKS,
+	),
+	turboToggle2Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 2 Pin'),
+	turboToggle2ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 2 Button',
+		TURBO_MASKS,
+	),
+	turboToggle3Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 3 Pin'),
+	turboToggle3ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 3 Button',
+		TURBO_MASKS,
+	),
+	turboToggle4Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 4 Pin'),
+	turboToggle4ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 4 Button',
+		TURBO_MASKS,
+	),
+	turboToggle5Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 5 Pin'),
+	turboToggle5ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 5 Button',
+		TURBO_MASKS,
+	),
+	turboToggle6Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 6 Pin'),
+	turboToggle6ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 6 Button',
+		TURBO_MASKS,
+	),
+	turboToggle7Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 7 Pin'),
+	turboToggle7ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 7 Button',
+		TURBO_MASKS,
+	),
+	turboToggle8Pin: pinWhen('TurboInputEnabled', 'Turbo Toggle 8 Pin'),
+	turboToggle8ButtonMask: selectionWhen(
+		'TurboInputEnabled',
+		'Turbo Toggle 8 Button',
+		TURBO_MASKS,
+	),
+} satisfies AddonFields;
 
 export const turboState = {
 	pinShmupBtn1: -1,
@@ -288,6 +262,7 @@ const Turbo = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/turbo"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:turbo-header-text')}

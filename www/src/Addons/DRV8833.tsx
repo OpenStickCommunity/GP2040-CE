@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	pinWhen,
+	rangeWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -10,39 +15,41 @@ import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
 
 export const drv8833RumbleScheme = {
-	DRV8833RumbleAddonEnabled: yup
-		.number()
-		.required()
-		.label('DRV8833 Rumble Add-On Enabled'),
-	drv8833RumbleLeftMotorPin: yup
-		.number()
-		.label('Left Motor Pin')
-		.validatePinWhenValue('DRV8833RumbleAddonEnabled'),
-	drv8833RumbleRightMotorPin: yup
-		.number()
-		.label('Right Motor Pin')
-		.validatePinWhenValue('DRV8833RumbleAddonEnabled'),
-	drv8833RumbleMotorSleepPin: yup
-		.number()
-		.label('Motor Sleep Pin')
-		.validatePinWhenValue('DRV8833RumbleAddonEnabled'),
-	drv8833RumblePWMFrequency: yup
-		.number()
-		.label('PWM Frequency')
-		.validateRangeWhenValue('DRV8833RumbleAddonEnabled', 0, 50000),
-	drv8833RumbleDutyMin: yup
-		.number()
-		.label('Minimum PWM Duty')
-		.validateRangeWhenValue('DRV8833RumbleAddonEnabled', 0, 100),
-	drv8833RumbleDutyMax: yup
-		.number()
-		.label('Maximum PWM Duty')
-		.validateRangeWhenValue(
+	DRV8833RumbleAddonEnabled: formNumber('DRV8833 Rumble Add-On Enabled', {
+		required: true,
+	}),
+	drv8833RumbleLeftMotorPin: pinWhen(
+		'DRV8833RumbleAddonEnabled',
+		'Left Motor Pin',
+	),
+	drv8833RumbleRightMotorPin: pinWhen(
+		'DRV8833RumbleAddonEnabled',
+		'Right Motor Pin',
+	),
+	drv8833RumbleMotorSleepPin: pinWhen(
+		'DRV8833RumbleAddonEnabled',
+		'Motor Sleep Pin',
+	),
+	drv8833RumblePWMFrequency: rangeWhen(
+		'DRV8833RumbleAddonEnabled',
+		'PWM Frequency',
+		0,
+		50000,
+	),
+	drv8833RumbleDutyMin: rangeWhen(
+		'DRV8833RumbleAddonEnabled',
+		'Minimum PWM Duty',
+		0,
+		100,
+	),
+	drv8833RumbleDutyMax: (values) =>
+		rangeWhen(
 			'DRV8833RumbleAddonEnabled',
-			yup.ref('drv8833RumbleDutyMin'),
+			'Maximum PWM Duty',
+			Number(values.drv8833RumbleDutyMin),
 			100,
-		),
-};
+		)(values),
+} satisfies AddonFields;
 
 export const drv8833RumbleState = {
 	DRV8833RumbleAddonEnabled: 0,
@@ -68,6 +75,7 @@ const DRV8833Rumble = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/drv8833-rumble"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:drv8833-rumble-header-text')}

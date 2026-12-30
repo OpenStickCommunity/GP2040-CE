@@ -2,6 +2,7 @@
 
 #include "config.pb.h"
 #include "enums.pb.h"
+#include "webapi_json.h"
 #include "layoutmanager.h"
 #include "pb_encode.h"
 #include "pb_decode.h"
@@ -16,6 +17,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <type_traits>
 #include "advanced_socd.h"
 #include "addons/absolute_analog.h"
 #include "addons/analog.h"
@@ -2724,9 +2728,47 @@ bool ConfigUtils::save(Config& config)
 // To JSON
 // -----------------------------------------------------
 
-static void writeIndentation(std::string& str, int level)
+// Low enough to stay negative at every level
+static constexpr int COMPACT_JSON = -100;
+
+// A negative level is for compact JSON, without any whitespace
+static void __attribute__((noinline)) startLine(std::string& str, int level)
 {
+    if (level < 0) return;
+    str.push_back('\n');
     str.append(static_cast<std::string::size_type>(level), '\t');
+}
+
+// Don't inline this function, we do not want to consume stack space in the calling function
+static void __attribute__((noinline)) appendQuoted(std::string& str, const char* value)
+{
+    str.push_back('"');
+    for (; *value != '\0'; ++value)
+    {
+        const unsigned char c = *value;
+        if (c == '"' || c == '\\')
+        {
+            str.push_back('\\');
+            str.push_back(c);
+        }
+        else if (c < 0x20)
+        {
+            char escaped[7];
+            snprintf(escaped, sizeof(escaped), "\\u%04x", c);
+            str.append(escaped);
+        }
+        else
+        {
+            str.push_back(c);
+        }
+    }
+    str.push_back('"');
+}
+
+// Don't inline this function, we do not want to consume stack space in the calling function
+static void __attribute__((noinline)) appendAsString(std::string& str, bool value)
+{
+    str.append(value ? "true" : "false");
 }
 
 // Don't inline this function, we do not want to consume stack space in the calling function
@@ -2765,6 +2807,25 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t 
     str.append(std::to_string(value));
 }
 
+// Set while measuring: the text of the previous field is then counted and dropped
+static size_t* measuredSize = nullptr;
+
+// Don't inline this function, it is called for every field
+static void __attribute__((noinline)) startField(std::string& str, const char* fieldname, bool& firstField, int level)
+{
+    if (measuredSize)
+    {
+        *measuredSize += str.size();
+        str.clear();
+    }
+    if (!firstField) str.push_back(',');
+    firstField = false;
+    startLine(str, level);
+    str.push_back('"');
+    str.append(fieldname);
+    str.append("\": ");
+}
+
 #define TO_JSON_ENUM(fieldname, submessageType) appendAsString(str, static_cast<int32_t>(s.fieldname));
 #define TO_JSON_UENUM(fieldname, submessageType) appendAsString(str, static_cast<uint32_t>(s.fieldname));
 #define TO_JSON_DOUBLE(fieldname, submessageType) appendAsString(str, static_cast<double>(s.fieldname));
@@ -2773,8 +2834,8 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t 
 #define TO_JSON_UINT32(fieldname, submessageType) appendAsString(str, static_cast<uint32_t>(s.fieldname));
 #define TO_JSON_INT64(fieldname, submessageType) appendAsString(str, static_cast<int64_t>(s.fieldname));
 #define TO_JSON_UINT64(fieldname, submessageType) appendAsString(str, static_cast<uint64_t>(s.fieldname));
-#define TO_JSON_BOOL(fieldname, submessageType) str.append((s.fieldname) ? "true" : "false");
-#define TO_JSON_STRING(fieldname, submessageType) str.push_back('"'); str.append(s.fieldname); str.push_back('"');
+#define TO_JSON_BOOL(fieldname, submessageType) appendAsString(str, static_cast<bool>(s.fieldname));
+#define TO_JSON_STRING(fieldname, submessageType) appendQuoted(str, s.fieldname);
 #define TO_JSON_BYTES(fieldname, submessageType) str.push_back('"'); str.append(Base64::Encode(reinterpret_cast<const char*>(s.fieldname.bytes), s.fieldname.size)); str.push_back('"');
 #define TO_JSON_MESSAGE(fieldname, submessageType) PREPROCESSOR_JOIN(toJSON, submessageType)(str, s.fieldname, indentLevel + 1);
 
@@ -2783,9 +2844,9 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t 
 #define TO_JSON_REPEATED_DOUBLE(fieldname, submessageType) appendAsString(str, static_cast<double>(s.fieldname[i]));
 #define TO_JSON_REPEATED_FLOAT(fieldname, submessageType) appendAsString(str, static_cast<float>(s.fieldname[i]));
 #define TO_JSON_REPEATED_INT32(fieldname, submessageType) appendAsString(str, s.fieldname[i]);
-#define TO_JSON_REPEATED_UINT32(fieldname, submessageType) appendAsString(str, s.fieldname[i]);
+#define TO_JSON_REPEATED_UINT32(fieldname, submessageType) appendAsString(str, static_cast<uint32_t>(s.fieldname[i]));
 #define TO_JSON_REPEATED_BOOL(fieldname, submessageType) str.append((s.fieldname[i]) ? "true" : "false");
-#define TO_JSON_REPEATED_STRING(fieldname, submessageType) str.push_back('"'); str.append(s.fieldname[i]); str.push_back('"');
+#define TO_JSON_REPEATED_STRING(fieldname, submessageType) appendQuoted(str, s.fieldname[i]);
 #define TO_JSON_REPEATED_BYTES(fieldname, submessageType) static_assert(false, "not supported");
 #define TO_JSON_REPEATED_MESSAGE(fieldname, submessageType) PREPROCESSOR_JOIN(toJSON, submessageType)(str, s.fieldname[i], indentLevel + 1);
 
@@ -2793,13 +2854,11 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t 
     str.append("["); \
     for (int i = 0; i < s.PREPROCESSOR_JOIN(fieldname, _count); ++i) \
     { \
-        if (i != 0) str.append(",");\
-        str.append("\n"); \
-        writeIndentation(str, indentLevel + 1); \
+        if (i != 0) str.push_back(','); \
+        startLine(str, indentLevel + 1); \
         PREPROCESSOR_JOIN(TO_JSON_REPEATED_, ltype)(fieldname, submessageType) \
     } \
-    str.append("\n"); \
-    writeIndentation(str, indentLevel); \
+    startLine(str, indentLevel); \
     str.append("]"); \
 
 #define TO_JSON_REQUIRED(ltype, fieldname, submessageType) PREPROCESSOR_JOIN(TO_JSON_, ltype)(fieldname, submessageType)
@@ -2815,25 +2874,32 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t 
 #define TO_JSON_FIELD(parenttype, atype, htype, ltype, fieldname, tag, disallow_export) \
     if (!disallow_export) \
     { \
-        if (!firstField) str.append(",\n"); \
-        firstField = false; \
-        writeIndentation(str, indentLevel); \
-        str.append("\"" #fieldname "\": "); \
+        startField(str, #fieldname, firstField, indentLevel); \
         PREPROCESSOR_JOIN(TO_JSON_, atype)(htype, ltype, fieldname, parenttype ## _ ## fieldname ## _MSGTYPE) \
     }
 
 #define GEN_TO_JSON_FUNCTION_DECL(structtype) static void toJSON ## structtype(std::string& str, const structtype& s, int indentLevel);
 
-#define GEN_TO_JSON_FUNCTION(structtype) \
+// A webapi.proto field is left out if its has_XXX flag is not set
+#define WEBAPI_HAS_FIELD_OPTIONAL(fieldname) s.has_ ## fieldname
+#define WEBAPI_HAS_FIELD_REPEATED(fieldname) true
+
+#define TO_WEBAPI_JSON_FIELD(parenttype, atype, htype, ltype, fieldname, tag, disallow_export) \
+    if (PREPROCESSOR_JOIN(WEBAPI_HAS_FIELD_, htype)(fieldname)) \
+        TO_JSON_FIELD(parenttype, atype, htype, ltype, fieldname, tag, disallow_export)
+
+#define GEN_TO_JSON_FUNCTION_WITH(structtype, toJsonField) \
     static void toJSON ## structtype(std::string& str, const structtype& s, int indentLevel) \
     { \
         bool firstField = true; \
-        str.append("{\n"); \
-        structtype ## _FIELDLIST(TO_JSON_FIELD, structtype) \
-        str.push_back('\n'); \
-        writeIndentation(str, indentLevel - 1); \
+        str.push_back('{'); \
+        structtype ## _FIELDLIST(toJsonField, structtype) \
+        startLine(str, indentLevel - 1); \
         str.push_back('}'); \
-    } \
+    }
+
+#define GEN_TO_JSON_FUNCTION(structtype) GEN_TO_JSON_FUNCTION_WITH(structtype, TO_JSON_FIELD)
+#define GEN_TO_WEBAPI_JSON_FUNCTION(structtype) GEN_TO_JSON_FUNCTION_WITH(structtype, TO_WEBAPI_JSON_FIELD)
 
 #if defined(CONFIG_MESSAGES_GP2040)
     CONFIG_MESSAGES_GP2040(GEN_TO_JSON_FUNCTION_DECL)
@@ -2843,13 +2909,25 @@ static void __attribute__((noinline)) appendAsString(std::string& str, uint64_t 
     ENUM_MESSAGES_GP2040(GEN_TO_JSON_FUNCTION_DECL)
     ENUM_MESSAGES_GP2040(GEN_TO_JSON_FUNCTION)
 #endif
+WEBAPI_MESSAGES_GP2040(GEN_TO_JSON_FUNCTION_DECL)
+WEBAPI_MESSAGES_GP2040(GEN_TO_WEBAPI_JSON_FUNCTION)
 
-std::string ConfigUtils::toJSON(const Config& config)
+size_t ConfigUtils::measureJSON(const Config& config)
+{
+    size_t size = 0;
+    std::string str;
+    measuredSize = &size;
+    toJSONConfig(str, config, COMPACT_JSON);
+    measuredSize = nullptr;
+
+    return size + str.size();
+}
+
+std::string ConfigUtils::toJSON(const Config& config, size_t reservedSize)
 {
     std::string str;
-    str.reserve(1024 * 4);
-    toJSONConfig(str, config, 1);
-    str.push_back('\n');
+    str.reserve(reservedSize);
+    toJSONConfig(str, config, COMPACT_JSON);
 
     return str;
 }
@@ -2874,184 +2952,127 @@ std::string ConfigUtils::toJSON(const Config& config)
     ENUMS_ENUMS_GP2040(GEN_IS_VALID_ENUM_VALUE_FUNCTION)
 #endif
 
-#define FROM_JSON_ENUM(fieldname, enumType) \
-    if (jsonObject.containsKey(#fieldname)) \
-    { \
-        JsonVariantConst value = jsonObject[#fieldname]; \
-        if (value.is<int>()) \
-        { \
-            const int v = value.as<int>(); \
-            if (PREPROCESSOR_JOIN(isValid, PREPROCESSOR_JOIN(enumType, _ENUMTYPE))(v)) \
-            { \
-                configStruct.fieldname = static_cast<decltype(configStruct.fieldname)>(v); \
-                configStruct.PREPROCESSOR_JOIN(has_, fieldname) = true; \
-            } \
-            else \
-            { \
-                return false; \
-            } \
-        } \
-        else \
-        { \
-            return false; \
-        } \
-    }
-
-#define FROM_JSON_UENUM(fieldname, enumType) \
-    if (jsonObject.containsKey(#fieldname)) \
-    { \
-        JsonVariantConst value = jsonObject[#fieldname]; \
-        if (value.is<unsigned int>()) \
-        { \
-            const unsigned int v = value.as<unsigned int>(); \
-            if (PREPROCESSOR_JOIN(isValid, PREPROCESSOR_JOIN(enumType, _ENUMTYPE))(v)) \
-            { \
-                configStruct.fieldname = static_cast<decltype(configStruct.fieldname)>(v); \
-                configStruct.PREPROCESSOR_JOIN(has_, fieldname) = true; \
-            } \
-            else \
-            { \
-                return false; \
-            } \
-        } \
-        else \
-        { \
-            return false; \
-        } \
-    }
-
-static bool fromJsonDouble(JsonObjectConst jsonObject, const char* fieldname, double& value, bool& flag)
+// Don't inline this function, it is called for every field
+static JsonVariantConst __attribute__((noinline)) getField(JsonObjectConst jsonObject, const char* fieldname)
 {
-    if (jsonObject.containsKey(fieldname))
-    {
-        JsonVariantConst jsonVariant = jsonObject[fieldname];
-        if (jsonVariant.is<double>())
-        {
-            value = jsonVariant.as<double>();
-            flag = true;
-            return true;
-        }
-        else
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return jsonObject[fieldname];
 }
 
-#define FROM_JSON_DOUBLE(fieldname, submessageType) if (!fromJsonDouble(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
-
-static bool fromJsonFloat(JsonObjectConst jsonObject, const char* fieldname, float& value, bool& flag)
-{
-    if (jsonObject.containsKey(fieldname))
-    {
-        JsonVariantConst jsonVariant = jsonObject[fieldname];
-        if (jsonVariant.is<float>())
-        {
-            value = jsonVariant.as<float>();
-            flag = true;
-            return true;
-        }
-        else
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-#define FROM_JSON_FLOAT(fieldname, submessageType) if (!fromJsonFloat(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
-
-static bool fromJsonInt32(JsonObjectConst jsonObject, const char* fieldname, int32_t& value, bool& flag)
-{
-    if (jsonObject.containsKey(fieldname))
-    {
-        JsonVariantConst jsonVariant = jsonObject[fieldname];
-        if (jsonVariant.is<int>())
-        {
-            value = jsonVariant.as<int>();
-            flag = true;
-            return true;
-        }
-        else
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-#define FROM_JSON_INT32(fieldname, submessageType) if (!fromJsonInt32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
-
+// Accepts what the web config pages and old backups contain: a number can also be a string or a boolean,
+// and loses its decimals if the field is an integer
 template <typename T>
-static bool fromJsonUint32(JsonObjectConst jsonObject, const char* fieldname, T& value, bool& flag)
+static bool __attribute__((noinline)) readNumber(JsonVariantConst json, T& value)
 {
-    if (jsonObject.containsKey(fieldname))
+    if (json.is<T>())
     {
-        JsonVariantConst jsonVariant = jsonObject[fieldname];
-        if (jsonVariant.is<T>())
-        {
-            value = jsonVariant.as<T>();
-            flag = true;
-            return true;
-        }
-        else
-        {
-            return false;
-        }
+        value = json.as<T>();
+        return true;
     }
 
+    double number;
+    if (json.is<bool>())
+    {
+        number = json.as<bool>() ? 1 : 0;
+    }
+    else if (json.is<const char*>())
+    {
+        const char* str = json.as<const char*>();
+        char* end;
+        number = strtod(str, &end);
+        if (end == str || *end != '\0') return false;
+    }
+    else if (json.is<double>())
+    {
+        number = json.as<double>();
+    }
+    else
+    {
+        return false;
+    }
+
+    // JavaScript makes a button mask with the highest bit (E12) negative
+    if (std::is_same_v<T, uint32_t> && number < 0 && number >= std::numeric_limits<int32_t>::min())
+    {
+        number += 4294967296.0;
+    }
+
+    // Also refuses NaN
+    if (!(number >= static_cast<double>(std::numeric_limits<T>::lowest()) &&
+            number <= static_cast<double>(std::numeric_limits<T>::max())))
+    {
+        return false;
+    }
+    value = static_cast<T>(number);
     return true;
 }
 
-#define FROM_JSON_UINT32(fieldname, submessageType) if (!fromJsonUint32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
-#define FROM_JSON_INT64(fieldname, submessageType) if (!fromJsonUint32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
-#define FROM_JSON_UINT64(fieldname, submessageType) if (!fromJsonUint32(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
-
-static bool fromJsonBool(JsonObjectConst jsonObject, const char* fieldname, bool& value, bool& flag)
+// Don't inline this function, it is called for every field
+static bool __attribute__((noinline)) fromJsonEnum(JsonObjectConst jsonObject, const char* fieldname, bool (*isValid)(int), int& value, bool& flag)
 {
-    if (jsonObject.containsKey(fieldname))
-    {
-        JsonVariantConst jsonVariant = jsonObject[fieldname];
-        if (jsonVariant.is<bool>())
-        {
-            value = jsonVariant.as<bool>();
-            flag = true;
-            return true;
-        }
-        else
-        {
-            return false;
-        }
-    }
-
+    JsonVariantConst json = getField(jsonObject, fieldname);
+    if (json.isNull()) return true;
+    int number;
+    if (!readNumber(json, number) || !isValid(number)) return false;
+    value = number;
+    flag = true;
     return true;
 }
 
+#define FROM_JSON_ENUM(fieldname, enumType) \
+    { \
+        int value = configStruct.fieldname; \
+        if (!fromJsonEnum(jsonObject, #fieldname, PREPROCESSOR_JOIN(isValid, PREPROCESSOR_JOIN(enumType, _ENUMTYPE)), value, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) \
+        { \
+            return false; \
+        } \
+        configStruct.fieldname = static_cast<decltype(configStruct.fieldname)>(value); \
+    }
+#define FROM_JSON_UENUM(fieldname, enumType) FROM_JSON_ENUM(fieldname, enumType)
+
+// Don't inline this function, it is called for every field
+template <typename T>
+static bool __attribute__((noinline)) fromJsonNumber(JsonObjectConst jsonObject, const char* fieldname, T& value, bool& flag)
+{
+    JsonVariantConst json = getField(jsonObject, fieldname);
+    if (json.isNull()) return true;
+    if (!readNumber(json, value)) return false;
+    flag = true;
+    return true;
+}
+
+// Don't inline this function, it is called for every field
+static bool __attribute__((noinline)) fromJsonBool(JsonObjectConst jsonObject, const char* fieldname, bool& value, bool& flag)
+{
+    int number = value;
+    if (!fromJsonNumber(jsonObject, fieldname, number, flag)) return false;
+    value = number != 0;
+    return true;
+}
+
+#define FROM_JSON_DOUBLE(fieldname, submessageType) if (!fromJsonNumber(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_FLOAT(fieldname, submessageType) if (!fromJsonNumber(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_INT32(fieldname, submessageType) if (!fromJsonNumber(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_UINT32(fieldname, submessageType) if (!fromJsonNumber(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_INT64(fieldname, submessageType) if (!fromJsonNumber(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
+#define FROM_JSON_UINT64(fieldname, submessageType) if (!fromJsonNumber(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
 #define FROM_JSON_BOOL(fieldname, submessageType) if (!fromJsonBool(jsonObject, #fieldname, configStruct.fieldname, configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
 
-#define FROM_JSON_STRING(fieldname, submessageType) \
-    if (jsonObject.containsKey(#fieldname)) \
-    { \
-        JsonVariantConst value = jsonObject[#fieldname]; \
-        if (value.is<const char*>() && strlen(value.as<const char*>()) < sizeof(configStruct.fieldname)) \
-        { \
-            strncpy(configStruct.fieldname, value.as<const char*>(), sizeof(configStruct.fieldname)); \
-            configStruct.fieldname[sizeof(configStruct.fieldname) - 1] = '\0'; \
-            configStruct.PREPROCESSOR_JOIN(has_, fieldname) = true; \
-        } \
-        else \
-        { \
-            return false; \
-        } \
-    }
+// Don't inline this function, it is called for every field
+static bool __attribute__((noinline)) fromJsonString(JsonObjectConst jsonObject, const char* fieldname, char* value, size_t size, bool& flag)
+{
+    JsonVariantConst json = getField(jsonObject, fieldname);
+    if (json.isNull()) return true;
+    if (!json.is<const char*>() || strlen(json.as<const char*>()) >= size) return false;
+    strcpy(value, json.as<const char*>());
+    flag = true;
+    return true;
+}
+
+#define FROM_JSON_STRING(fieldname, submessageType) if (!fromJsonString(jsonObject, #fieldname, configStruct.fieldname, sizeof(configStruct.fieldname), configStruct.PREPROCESSOR_JOIN(has_, fieldname))) { return false; }
 
 static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uint8_t* bytes, uint16_t& size, size_t maxSize, bool& flag)
 {
-    if (jsonObject.containsKey(fieldname))
+    if (!jsonObject[fieldname].isNull())
     {
         JsonVariantConst value = jsonObject[fieldname];
         if (!value.is<const char*>())
@@ -3091,9 +3112,8 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
 #define FROM_JSON_BYTES(fieldname, submessageType) if (!fromJsonBytes(jsonObject, #fieldname, configStruct.fieldname.bytes, configStruct.fieldname.size, sizeof(configStruct.fieldname.bytes), configStruct.PREPROCESSOR_JOIN(has_, fieldname))) return false;
 
 #define FROM_JSON_MESSAGE(fieldname, submessageType) \
-    if (jsonObject.containsKey(#fieldname)) \
+    if (JsonVariantConst value = getField(jsonObject, #fieldname); !value.isNull()) \
     { \
-        JsonVariantConst value = jsonObject[#fieldname]; \
         if (!value.is<JsonObjectConst>() || !PREPROCESSOR_JOIN(fromJSON, PREPROCESSOR_JOIN(submessageType, _MSGTYPE))(value.as<JsonObjectConst>(), configStruct.fieldname)) \
         { \
             return false; \
@@ -3128,11 +3148,10 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
     configStruct.fieldname ## _count = 0; \
     for (size_t index = 0; index < array.size(); ++index) \
     { \
-        if (!array[index].is<int>()) \
+        if (!readNumber(array[index], configStruct.fieldname[index])) \
         { \
             return false; \
         } \
-        configStruct.fieldname[index] = array[index].as<int>(); \
         ++configStruct.fieldname ## _count; \
     }
 
@@ -3140,11 +3159,10 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
     configStruct.fieldname ## _count = 0; \
     for (size_t index = 0; index < array.size(); ++index) \
     { \
-        if (!array[index].is<unsigned int>()) \
+        if (!readNumber(array[index], configStruct.fieldname[index])) \
         { \
             return false; \
         } \
-        configStruct.fieldname[index] = array[index].as<unsigned int>(); \
         ++configStruct.fieldname ## _count; \
     }
 
@@ -3179,7 +3197,11 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
     configStruct.fieldname ## _count = 0; \
     for (size_t index = 0; index < array.size(); ++index) \
     { \
-        if (!array[index].is<JsonObjectConst>() || !PREPROCESSOR_JOIN(fromJSON, PREPROCESSOR_JOIN(submessageType, _MSGTYPE))(array[index].as<JsonObjectConst>(), configStruct.fieldname[index])) \
+        if (array[index].isNull()) \
+        { \
+            /* Keep the element as it is, like a missing field */ \
+        } \
+        else if (!array[index].is<JsonObjectConst>() || !PREPROCESSOR_JOIN(fromJSON, PREPROCESSOR_JOIN(submessageType, _MSGTYPE))(array[index].as<JsonObjectConst>(), configStruct.fieldname[index])) \
         { \
             return false; \
         } \
@@ -3187,9 +3209,8 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
     }
 
 #define FROM_JSON_REPEATED(ltype, fieldname, submessageType) \
-    if (jsonObject.containsKey(#fieldname)) \
+    if (JsonVariantConst value = getField(jsonObject, #fieldname); !value.isNull()) \
     { \
-        JsonVariantConst value = jsonObject[#fieldname]; \
         if (!value.is<JsonArrayConst>()) \
         { \
             return false; \
@@ -3232,6 +3253,22 @@ static bool fromJsonBytes(JsonObjectConst jsonObject, const char* fieldname, uin
     ENUM_MESSAGES_GP2040(GEN_FROM_JSON_FUNCTION_DECL)
     ENUM_MESSAGES_GP2040(GEN_FROM_JSON_FUNCTION)
 #endif
+WEBAPI_MESSAGES_GP2040(GEN_FROM_JSON_FUNCTION_DECL)
+WEBAPI_MESSAGES_GP2040(GEN_FROM_JSON_FUNCTION)
+
+#define GEN_WEBAPI_JSON_FUNCTIONS(structtype) \
+    std::string WebApi::toJSON(const structtype& message) \
+    { \
+        std::string str; \
+        toJSON ## structtype(str, message, COMPACT_JSON); \
+        return str; \
+    } \
+    bool WebApi::fromJSON(structtype& message, JsonObjectConst jsonObject) \
+    { \
+        return !jsonObject.isNull() && fromJSON ## structtype(jsonObject, message); \
+    }
+
+WEBAPI_MESSAGES_GP2040(GEN_WEBAPI_JSON_FUNCTIONS)
 
 // Missing properties are ignored and initialized with default values
 // Type mismatches, buffer overruns or illegal enum values cause an error

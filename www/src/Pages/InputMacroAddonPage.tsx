@@ -14,7 +14,6 @@ import {
 } from 'react-bootstrap';
 
 import { Formik, useFormikContext } from 'formik';
-import * as yup from 'yup';
 import { Trans, useTranslation } from 'react-i18next';
 import omit from 'lodash/omit';
 
@@ -26,6 +25,12 @@ import {
 	BUTTONS,
 	BUTTON_MASKS_OPTIONS,
 } from '../Data/Buttons';
+import {
+	MACRO_INPUTS_MAX,
+	MACRO_LABEL_MAX_BYTES,
+	macroAddonOptionsSchema,
+} from '../Schemas/MacroAddonOptions';
+import { formikValidate } from '../Services/FormSchema';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
 
 const MACRO_TYPES = [
@@ -33,34 +38,9 @@ const MACRO_TYPES = [
 	{ label: 'InputMacroAddon:input-macro-type.hold-repeat', value: 2 },
 	{ label: 'InputMacroAddon:input-macro-type.toggle', value: 3 },
 ];
-const MACRO_INPUTS_MAX = 30;
 const MACRO_LIMIT = 6;
 
-const schema = yup.object().shape({
-	macroList: yup.array().of(
-		yup.object().shape({
-			macroType: yup.number(),
-			macroLabel: yup.string(),
-			enabled: yup.number(),
-			exclusive: yup.number(),
-			interruptible: yup.number(),
-			showFrames: yup.number(),
-			useMacroTriggerButton: yup.number(),
-			macroTriggerButton: yup.number(),
-			macroInputs: yup
-				.array()
-				.max(MACRO_INPUTS_MAX, 'Exceeded maximum inputs')
-				.of(
-					yup.object().shape({
-						buttonMask: yup.number().required(),
-						duration: yup.number().required(),
-						waitDuration: yup.number().required(),
-					}),
-				),
-		}),
-	),
-	macroBoardLedEnabled: yup.number(),
-});
+const validate = formikValidate(macroAddonOptionsSchema);
 
 const defaultMacroInput = {
 	buttonMask: 0,
@@ -296,7 +276,7 @@ const MacroComponent = (props) => {
 						value={macroLabel}
 						isInvalid={errors?.macroLabel}
 						onChange={handleChange}
-						maxLength={256}
+						maxLength={MACRO_LABEL_MAX_BYTES}
 					/>
 				</Col>
 			</Row>
@@ -530,7 +510,7 @@ export default function MacrosPage() {
 
 	return (
 		<Formik
-			validationSchema={schema}
+			validate={validate}
 			onSubmit={onSuccess}
 			initialValues={defaultValues}
 		>

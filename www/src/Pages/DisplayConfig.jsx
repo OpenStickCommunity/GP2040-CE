@@ -1,8 +1,7 @@
-import { useContext, useEffect, useState, useRef } from 'react';
+import { useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { Button, Form, Row, Col, FormLabel, Tab, Tabs } from 'react-bootstrap';
 import { Formik, useFormikContext, Field } from 'formik';
 import chunk from 'lodash/chunk';
-import * as yup from 'yup';
 import { Trans, useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 
@@ -13,6 +12,12 @@ import Section from '../Components/Section';
 import JsonEditor from '../Components/JsonEditor';
 import WebApi from '../Services/WebApi';
 import { getButtonLabels } from '../Data/Buttons';
+import {
+	SPLASH_TEXT_LINE_COUNTS,
+	SPLASH_TEXT_MAX_LENGTH,
+	displayOptionsSchema,
+} from '../Schemas/DisplayOptions';
+import { formikValidate } from '../Services/FormSchema';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
 import { ButtonLayout, ButtonLayoutRight } from '@proto/enums';
 import {
@@ -24,11 +29,6 @@ import {
 const ON_OFF_OPTIONS = [
 	{ label: 'form.display-state.disabled', value: 0 },
 	{ label: 'form.display-state.enabled', value: 1 },
-];
-
-const SPLASH_MODES = [
-	{ label: 'form.splash-modes.enabled', value: 0 }, // STATICSPLASH
-	{ label: 'form.splash-modes.disabled', value: 3 }, // NOSPLASH
 ];
 
 const SPLASH_MODE_CHOICES = [
@@ -95,8 +95,6 @@ const DISPLAY_SAVER_MODES = [
 	{ label: 'form.saver-modes.toast', value: 4 },
 ];
 
-const SPLASH_TEXT_LINE_COUNTS = [1, 2, 3];
-const SPLASH_TEXT_MAX_LENGTH = 21;
 const SPLASH_FIELD_WIDTHS = {
 	short: { maxWidth: '8rem' },
 	text: { maxWidth: '14rem' },
@@ -146,23 +144,6 @@ const defaultValues = {
 let buttonLayoutDefinitions = { buttonLayout: {}, buttonLayoutRight: {} };
 let customLayoutMaxPin;
 
-const buttonLayoutSchemaBase = yup.number().required();
-
-let buttonLayoutSchema = buttonLayoutSchemaBase.label('Button Layout Left');
-let buttonLayoutRightSchema = buttonLayoutSchemaBase.label(
-	'Button Layout Right',
-);
-
-const customLayoutSchema = (layoutField, layout) =>
-	yup.string().when(layoutField, {
-		is: (value) => Number(value) === layout,
-		then: (schema) =>
-			schema.test('layout-code', (code, context) => {
-				const { error } = parseLayoutCode(code, customLayoutMaxPin);
-				return error === null || context.createError({ message: error });
-			}),
-	});
-
 const toDisplayOptionsRequest = (values) => {
 	const request = { ...values };
 	['customLayoutA', 'customLayoutB'].forEach((field) => {
@@ -172,78 +153,6 @@ const toDisplayOptionsRequest = (values) => {
 	});
 	return request;
 };
-
-const schema = yup.object().shape({
-	enabled: yup
-		.number()
-		.oneOf(ON_OFF_OPTIONS.map((o) => o.value))
-		.label('Enabled?'),
-	flipDisplay: yup
-		.number()
-		.oneOf(DISPLAY_FLIP_MODES.map((o) => o.value))
-		.label('Flip Display'),
-	invertDisplay: yup
-		.number()
-		.oneOf(ON_OFF_OPTIONS.map((o) => o.value))
-		.label('Invert Display'),
-	displayContrast: yup.number().min(38).max(255).label('Display Contrast'),
-	turnOffWhenSuspended: yup.number().label('Turn Off When Suspended'),
-	buttonLayout: buttonLayoutSchema,
-	buttonLayoutRight: buttonLayoutRightSchema,
-	buttonLayoutOrientation: yup.number().label('Layout Reversed'),
-	splashMode: yup
-		.number()
-		.required()
-		.oneOf(SPLASH_MODES.map((o) => o.value))
-		.label('Splash Screen'),
-	splashDuration: yup.number().required().min(0).label('Splash Duration'),
-	splashTextEnabled: yup.number().label('Splash Text Enabled?'),
-	splashTextFirst: yup.number().label('Splash Text First?'),
-	splashTextDuration: yup
-		.number()
-		.required()
-		.min(0)
-		.label('Splash Text Duration'),
-	splashTextLineCount: yup
-		.number()
-		.required()
-		.oneOf(SPLASH_TEXT_LINE_COUNTS)
-		.label('Splash Text Lines'),
-	...Object.fromEntries(
-		SPLASH_TEXT_LINE_COUNTS.map((line) => [
-			`splashTextLine${line}`,
-			yup
-				.string()
-				.max(SPLASH_TEXT_MAX_LENGTH)
-				.matches(/^[ -~]*$/, 'Only standard keyboard characters are supported')
-				.label(`Splash Text Line ${line}`),
-		]),
-	),
-	displaySaverTimeout: yup
-		.number()
-		.required()
-		.min(0)
-		.label('Display Saver Timeout'),
-	displaySaverMode: yup.number().required().min(0).label('Screen Saver'),
-	inputMode: yup.number().label('Display Input Mode'),
-	turboMode: yup.number().label('Display Turbo Mode'),
-	dpadMode: yup.number().label('Display D-Pad Mode'),
-	socdMode: yup.number().label('Display SOCD Mode'),
-	macroMode: yup.number().label('Display Macro Mode'),
-	profileMode: yup.number().label('Display Profile Mode'),
-	inputHistoryEnabled: yup.number().label('Input History Enabled?'),
-	inputHistoryLength: yup.number().label('Input History Length'),
-	inputHistoryCol: yup.number().label('Input History Column Position'),
-	inputHistoryRow: yup.number().label('Input History Row Position'),
-	customLayoutA: customLayoutSchema(
-		'buttonLayout',
-		ButtonLayout.BUTTON_LAYOUT_CUSTOM_DEFINED_A,
-	),
-	customLayoutB: customLayoutSchema(
-		'buttonLayoutRight',
-		ButtonLayoutRight.BUTTON_LAYOUT_CUSTOM_DEFINED_B,
-	),
-});
 
 const FormContext = () => {
 	const { values, setValues } = useFormikContext();
@@ -335,6 +244,10 @@ export default function DisplayConfigPage() {
 		boardDefinition,
 	} = useContext(AppContext);
 	customLayoutMaxPin = boardDefinition.maxPin;
+	const validate = useMemo(
+		() => formikValidate(displayOptionsSchema(boardDefinition.maxPin)),
+		[boardDefinition.maxPin],
+	);
 	const { buttonLabelType, swapTpShareLabels } = buttonLabels;
 	const currentButtonLabels = getButtonLabels(
 		buttonLabelType,
@@ -355,12 +268,6 @@ export default function DisplayConfigPage() {
 			buttonLayoutDefinitions = await WebApi.getButtonLayoutDefs();
 
 			data.splashImage = splashImageResponse.splashImage;
-			buttonLayoutSchema = buttonLayoutSchema.oneOf(
-				Object.values(buttonLayoutDefinitions.buttonLayout),
-			);
-			buttonLayoutRightSchema = buttonLayoutRightSchema.oneOf(
-				Object.values(buttonLayoutDefinitions.buttonLayoutRight),
-			);
 			data.customLayoutA = base64ToLayoutCode(data.customLayoutA);
 			data.customLayoutB = base64ToLayoutCode(data.customLayoutB);
 			setValues(data);
@@ -400,11 +307,7 @@ export default function DisplayConfigPage() {
 	}
 
 	return (
-		<Formik
-			validationSchema={schema}
-			onSubmit={onSuccess}
-			initialValues={values}
-		>
+		<Formik validate={validate} onSubmit={onSuccess} initialValues={values}>
 			{({ handleSubmit, handleChange, values, errors, setFieldValue }) => (
 				<Section title={t('DisplayConfig:header-text')}>
 					{getAvailablePeripherals('i2c') ? (

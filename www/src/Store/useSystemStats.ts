@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { baseUrl } from '../Services/WebApi';
+import Api from '../Services/Api';
 
 const percentage = (x: number, y: number): number =>
 	parseFloat(((x / y) * 100).toFixed(2));
@@ -70,8 +70,8 @@ const useSystemStats = create<State & Actions>()((set) => ({
 
 		try {
 			const [firmwareVersion, memoryReport, latestRelease] = await Promise.all([
-				fetch(`${baseUrl}/api/getFirmwareVersion`).then((res) => res.json()),
-				fetch(`${baseUrl}/api/getMemoryReport`).then((res) => res.json()),
+				Api.get('getFirmwareVersion').then(({ data }) => data),
+				Api.get('getMemoryReport').then(({ data }) => data),
 				fetch(
 					'https://api.github.com/repos/OpenStickCommunity/GP2040-CE/releases/latest',
 				).then((res) => res.json()),

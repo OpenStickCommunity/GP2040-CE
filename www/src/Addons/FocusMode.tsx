@@ -1,6 +1,10 @@
 import { useTranslation, Trans } from 'react-i18next';
 import { FormCheck, Row } from 'react-bootstrap';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	rangeWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 
@@ -9,23 +13,28 @@ import { BUTTON_MASKS_OPTIONS } from '../Data/Buttons';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
 
 export const focusModeScheme = {
-	FocusModeAddonEnabled: yup
-		.number()
-		.required()
-		.label('Focus Mode Add-On Enabled'),
-	focusModeButtonLockEnabled: yup
-		.number()
-		.label('Focus Mode Button Lock Enabled')
-		.validateRangeWhenValue('FocusModeAddonEnabled', 0, 1),
-	focusModeMacroLockEnabled: yup
-		.number()
-		.label('Focus Mode Macro Lock Enabled')
-		.validateRangeWhenValue('FocusModeAddonEnabled', 0, 1),
-	focusModeButtonLockMask: yup
-		.number()
-		.label('Focus Mode Button Lock Map')
-		.validateRangeWhenValue('FocusModeAddonEnabled', 0, (1 << 20) - 1),
-};
+	FocusModeAddonEnabled: formNumber('Focus Mode Add-On Enabled', {
+		required: true,
+	}),
+	focusModeButtonLockEnabled: rangeWhen(
+		'FocusModeAddonEnabled',
+		'Focus Mode Button Lock Enabled',
+		0,
+		1,
+	),
+	focusModeMacroLockEnabled: rangeWhen(
+		'FocusModeAddonEnabled',
+		'Focus Mode Macro Lock Enabled',
+		0,
+		1,
+	),
+	focusModeButtonLockMask: rangeWhen(
+		'FocusModeAddonEnabled',
+		'Focus Mode Button Lock Map',
+		0,
+		(1 << 20) - 1,
+	),
+} satisfies AddonFields;
 
 export const focusModeState = {
 	FocusModeAddonEnabled: 0,
@@ -48,6 +57,7 @@ const FocusMode = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/focus-mode"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:focus-mode-header-text')}

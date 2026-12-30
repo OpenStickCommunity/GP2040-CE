@@ -64,7 +64,7 @@ const HECalibration = ({
 	const { t } = useTranslation('');
 	const setHETrigger = useHETriggerStore((state) => state.setHETrigger);
 	const setAllHETriggers = useHETriggerStore((state) => state.setAllHETriggers);
-	const timerId = useRef<number>();
+	const timerId = useRef<ReturnType<typeof setInterval>>();
 	const [title, setTitle] = useState('');
 	const target = useRef(-1);
 	const [nextTarget, setNextTarget] = useState(-1);
@@ -243,17 +243,22 @@ const HECalibration = ({
 	const startReadingCalibrationLoop = async () => {
 		if (showModal) {
 			// Set the Hall Effect configuration pins
-			await WebApi.setHETriggerOptions({
-				muxChannels: values['muxChannels'],
-				separateSelectPins: values['separateSelectPins'],
-				muxes: values['muxes'],
-				muxADCPin0: values['muxADCPin0'],
-				muxADCPin1: values['muxADCPin1'],
-				muxADCPin2: values['muxADCPin2'],
-				muxADCPin3: values['muxADCPin3'],
-				heTriggerSmoothing: values['heTriggerSmoothing'],
-				heTriggerSmoothingFactor: values['heTriggerSmoothingFactor'],
-			});
+			try {
+				await WebApi.setHETriggerOptions({
+					muxChannels: values['muxChannels'],
+					separateSelectPins: values['separateSelectPins'],
+					muxes: values['muxes'],
+					muxADCPin0: values['muxADCPin0'],
+					muxADCPin1: values['muxADCPin1'],
+					muxADCPin2: values['muxADCPin2'],
+					muxADCPin3: values['muxADCPin3'],
+					heTriggerSmoothing: values['heTriggerSmoothing'],
+					heTriggerSmoothingFactor: values['heTriggerSmoothingFactor'],
+				});
+			} catch (error) {
+				alert(String(error));
+				return;
+			}
 			updateCalibrationRead(0);
 		}
 	};

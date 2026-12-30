@@ -1,5 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import * as yup from 'yup';
+import {
+	type AddonFields,
+	formNumber,
+	selectionWhen,
+} from '../Services/FormSchema';
 
 import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
@@ -14,15 +18,15 @@ const ON_BOARD_LED_MODES = [
 ];
 
 export const onBoardLedScheme = {
-	BoardLedAddonEnabled: yup
-		.number()
-		.required()
-		.label('Board LED Add-On Enabled'),
-	onBoardLedMode: yup
-		.number()
-		.label('On-Board LED Mode')
-		.validateSelectionWhenValue('BoardLedAddonEnabled', ON_BOARD_LED_MODES),
-};
+	BoardLedAddonEnabled: formNumber('Board LED Add-On Enabled', {
+		required: true,
+	}),
+	onBoardLedMode: selectionWhen(
+		'BoardLedAddonEnabled',
+		'On-Board LED Mode',
+		ON_BOARD_LED_MODES,
+	),
+} satisfies AddonFields;
 
 export const onBoardLedState = {
 	onBoardLedMode: 0,
@@ -43,6 +47,7 @@ const OnBoardLed = ({
 				<a
 					href="https://gp2040-ce.info/add-ons/on-board-led"
 					target="_blank"
+					rel="noreferrer"
 					className="text-reset text-decoration-none"
 				>
 					{t('AddonsConfig:on-board-led-configuration-label')}
