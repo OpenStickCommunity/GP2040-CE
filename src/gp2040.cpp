@@ -110,9 +110,7 @@ void GP2040::setup() {
 	addons.LoadUSBAddon(new KeyboardHostAddon());
 	addons.LoadUSBAddon(new GamepadUSBHostAddon());
 	addons.LoadAddon(new AnalogInput());
-	HETriggerAddon* heTrigger = new HETriggerAddon();
-	if (addons.LoadAddon(heTrigger))
-		heTriggerAddon = heTrigger;
+	addons.LoadAddon(new HETriggerAddon());
 	addons.LoadAddon(new BootselButtonAddon());
 	addons.LoadAddon(new DualDirectionalInput());
 	addons.LoadAddon(new FocusModeAddon());
@@ -283,6 +281,8 @@ void __not_in_flash_func(GP2040::run)() {
 	// Initialize our USB manager
 	USBHostManager::getInstance().start();
 
+	// Hall-Effect will need promotion to gamepad instead of add-on
+	HETriggerAddon * heTrigger = (HETriggerAddon*)addons.GetAddon("HETrigger");
 	if (configMode == true ) {
 		rndis_init(WEB_CONFIG_HOSTNAME);
 	}
@@ -304,9 +304,8 @@ void __not_in_flash_func(GP2040::run)() {
 
 		// Config Loop (Web-Config skips Core0 add-ons)
 		if (configMode == true) {
-			if (heTriggerAddon) {
-				heTriggerAddon->configModeProcess();
-				processedGamepad->state.heTriggers = gamepad->state.heTriggers;
+			if ( heTrigger->available() ) {
+				heTrigger->scan(false);
 			}
 			inputDriver->process(gamepad);
 			rebootHotkeys.process(gamepad, configMode);

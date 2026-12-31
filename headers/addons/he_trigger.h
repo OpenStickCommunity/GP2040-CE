@@ -912,7 +912,7 @@
 #define HE_RAPID_TRIGGER_RELEASED_ZONE_DIVISOR 20
 
 // HETrigger Module Name
-#define HETriggerAddonName "Hall Effect Trigger"
+#define HETriggerAddonName "HETrigger"
 
 class HETriggerAddon : public GPAddon {
 public:
@@ -923,7 +923,7 @@ public:
     virtual void postprocess(bool sent) {}
     virtual void reinit() {}
     virtual std::string name() { return HETriggerAddonName; }
-    void configModeProcess();
+    void scan(bool applyActions);
 private:
     struct HERapidTriggerState {
         bool active;
@@ -942,8 +942,7 @@ private:
         bool rapidTrigger;
         bool continuous;            // stay in the Rapid Trigger zone until fully released
     };
-
-    void scan(bool applyActions);
+    
     void selectChannel(uint8_t mux, uint8_t channel);
     uint16_t emaSmoothing(uint16_t value, uint16_t previous);
     void heRapidTriggerReset(HERapidTriggerState& state);

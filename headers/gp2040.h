@@ -31,7 +31,6 @@ public:
 private:
     Gamepad snapshot;
     AddonManager addons;
-    HETriggerAddon* heTriggerAddon = nullptr;
     // GPIO debouncer
     void debounceGpioGetAll();
     Mask_t buttonGpios;

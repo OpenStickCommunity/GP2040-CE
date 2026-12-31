@@ -12,6 +12,11 @@
 #include "enums.pb.h"
 #include "config.pb.h"
 #include "gpusbfunction.h"
+#include "BoardConfig.h"
+#include "version.h"
+#include "pixel.h"
+#include "animationstation.h"
+#include "inputmodes.h"
 
 // Host Lighting Protocol (HLP) 1.0, a vendor HID interface through which a
 // host drives the board's RGB LEDs and reactive LEDs and reads its layout and
@@ -38,29 +43,6 @@
 #ifndef HOST_LIGHTING_ALLOW_KEYBOARD_MAPPING_CHANGES
 #define HOST_LIGHTING_ALLOW_KEYBOARD_MAPPING_CHANGES 0
 #endif
-
-// Report descriptor with one 64-byte input and one 64-byte output report and
-// no report IDs. Hosts find the interface by usage page 0xFF47; the usage is
-// the protocol major version.
-static const uint8_t hostlighting_report_descriptor[] __attribute__((unused)) =
-{
-	0x06, 0x47, 0xFF,  // USAGE_PAGE (Vendor Defined 0xFF47)
-	0x09, 0x01,        // USAGE (0x01, protocol major 1)
-	0xA1, 0x01,        // COLLECTION (Application)
-	0x15, 0x00,        //   LOGICAL_MINIMUM (0)
-	0x26, 0xFF, 0x00,  //   LOGICAL_MAXIMUM (255)
-	0x75, 0x08,        //   REPORT_SIZE (8)
-	0x95, 0x40,        //   REPORT_COUNT (64)
-	0x09, 0x01,        //   USAGE (0x01)
-	0x81, 0x02,        //   INPUT (Data,Var,Abs)
-	0x09, 0x02,        //   USAGE (0x02)
-	0x91, 0x02,        //   OUTPUT (Data,Var,Abs)
-	0xC0               // END_COLLECTION
-};
-
-class AnimationStation;
-struct Light;
-struct Lights;
 
 class HostLighting : public GPUSBFunction {
 public:
@@ -196,7 +178,8 @@ private:
 		TotalFn total;
 		RecordFn record;
 	};
-	static const PageDef pages[];
+	std::vector<PageDef> pages;
+	void setupPages();
 	const PageDef* findPage(uint8_t number);
 	bool isScannedTriggerKey(uint16_t key);
 	int ownerKey(const Light& light);
@@ -205,6 +188,7 @@ private:
 	bool controlKey(uint16_t index, uint16_t& key);
 	ControlCounts controlCounts();
 	uint16_t oneRecord();
+	uint8_t identityWidth(uint8_t group);
 	void stateRecord(uint16_t index, uint16_t groups, Writer& w);
 	uint16_t inputModeTotal();
 	void inputModeRecord(uint16_t index, uint16_t groups, Writer& w);
@@ -226,6 +210,7 @@ private:
 	bool speedsChanged();
 	uint32_t currentToken();
 	void buildPage(uint8_t* reply, uint8_t number, uint16_t start, uint16_t mask);
+	uint8_t selectedAuthType(const InputModeAttributes& m);
 
 	// Replies and events
 	void clearQueue();
@@ -239,7 +224,16 @@ private:
 		uint8_t id;
 		CommandFn run;
 	};
-	static const Command commands[];
+
+	struct ControlCounts {
+		uint16_t total = 0;
+		uint16_t lit = 0;
+		
+
+	};
+
+	std::vector<Command> commands;
+	void setupCommands();
 	const Command* findCommand(uint8_t id);
 	bool commandImplemented(uint8_t command);
 	uint8_t cmdHello(const uint8_t* req, uint8_t* reply);
@@ -388,6 +382,27 @@ private:
 
 	// USB bus events, recorded in interrupt context
 	volatile bool busResetPending = false;
+
+	// Local helper functions
+	uint8_t gridCoord(int v);
+	bool whiteChain();
+	uint32_t decodePixel(const uint8_t* p, uint8_t format, bool white);\
+	uint32_t packPixel(uint32_t r, uint32_t g, uint32_t b, uint32_t w, int format);
+	uint8_t speedByte(int32_t speed);
+	uint8_t activeProfile(uint32_t number);
+	uint8_t playerNumber();
+	bool listedInputMode(const InputModeAttributes& mode);
+	bool acceptedInputMode(const InputModeAttributes& mode);
+	uint32_t triggersScanned();
+	uint8_t expanderTotal(bool loaded);
+	GpioAction keyAction(uint16_t key);
+	bool isControl(GpioAction action);
+	const char* buttonLabel(GpioAction action);
+	void writeName(char* name, size_t size, const char* text, uint16_t number);
+
+	// Command helpers
+	uint8_t invalid(uint8_t* reply, uint8_t offset);
+	uint8_t magicMismatch(const uint8_t* req, const char* magic);
 };
 
 #endif
