@@ -104,44 +104,8 @@
 
 #define ADC_COUNT 2
 
-typedef struct
-{
-    Pin_t x_pin;
-    Pin_t y_pin;
-    Pin_t x_pin_adc;
-    Pin_t y_pin_adc;
-    float x_value;
-    float y_value;
-    uint32_t x_center;
-    uint32_t y_center;
-    uint32_t x_min;
-    uint32_t x_max;
-    uint32_t y_min;
-    uint32_t y_max;
-    float xy_magnitude;
-    float x_magnitude;
-    float y_magnitude;
-    InvertMode analog_invert;
-    DpadMode analog_dpad;
-    float x_ema;
-    float y_ema;
-    bool x_ema_initialized;
-    bool y_ema_initialized;
-    bool ema_option;
-    float ema_smoothing;
-    float error_rate;
-    float in_deadzone;
-    float out_deadzone;
-    bool auto_calibration;
-    bool forced_circularity;
-    uint32_t joystick_center_x;
-    uint32_t joystick_center_y;
-} adc_instance;
-
 class AnalogInput : public GPAddon {
 public:
-    static bool isAdcPin(Pin_t pin);
-    static uint16_t readCalibrationSample(Pin_t pin);
     virtual bool available();
     virtual void setup();       // Analog Setup
     virtual void process();     // Analog Process
@@ -150,6 +114,40 @@ public:
     virtual void reinit() {}
     virtual std::string name() { return AnalogName; }
 private:
+    struct adc_instance
+    {
+        Pin_t x_pin;
+        Pin_t y_pin;
+        Pin_t x_pin_adc;
+        Pin_t y_pin_adc;
+        float x_value;
+        float y_value;
+        uint32_t x_center;
+        uint32_t y_center;
+        uint32_t x_min;
+        uint32_t x_max;
+        uint32_t y_min;
+        uint32_t y_max;
+        float xy_magnitude;
+        float x_magnitude;
+        float y_magnitude;
+        InvertMode analog_invert;
+        DpadMode analog_dpad;
+        float x_ema;
+        float y_ema;
+        bool x_ema_initialized;
+        bool y_ema_initialized;
+        bool ema_option;
+        float ema_smoothing;
+        float error_rate;
+        float in_deadzone;
+        float out_deadzone;
+        bool auto_calibration;
+        bool forced_circularity;
+        uint32_t joystick_center_x;
+        uint32_t joystick_center_y;
+    };
+
     struct AxisSample {
         uint8_t stick;
         bool xAxis;

@@ -1,36 +1,7 @@
 #include "addons/he_trigger.h"
-#include "addons/analog.h"
+#include "helper.h"
 #include "storagemanager.h"
-
-#include "hardware/adc.h"
-
-#define ADC_MAX ((1 << 12) - 1) // 4095
-
-static Pin_t getMuxADCPin(const HETriggerOptions & options, uint32_t mux) {
-    switch (mux) {
-        case 0: return options.muxADCPin0;
-        case 1: return options.muxADCPin1;
-        case 2: return options.muxADCPin2;
-        case 3: return options.muxADCPin3;
-        default: return -1;
-    }
-}
-
-bool HETriggerAddon::isValidMuxChannels(int32_t muxChannels) {
-    return muxChannels == 1 || muxChannels == 4 || muxChannels == 8 || muxChannels == 16;
-}
-
-int HETriggerAddon::getMuxCount(int32_t muxChannels) {
-    if (!isValidMuxChannels(muxChannels))
-        return 0;
-    int count = HETRIGGER_COUNT / muxChannels;
-    return count > HETRIGGER_MUX_COUNT ? HETRIGGER_MUX_COUNT : count;
-}
-
-bool HETriggerAddon::isTriggerScanned(const HETriggerOptions & options, uint32_t index) {
-    uint32_t mux = index / options.muxChannels;
-    return mux < (uint32_t)getMuxCount(options.muxChannels) && AnalogInput::isAdcPin(getMuxADCPin(options, mux));
-}
+#include <algorithm>
 
 bool HETriggerAddon::available() {
     return Storage::getInstance().getAddonOptions().heTriggerOptions.enabled;
@@ -41,11 +12,11 @@ void HETriggerAddon::setup() {
     this->muxTotal = getMuxCount(options.muxChannels);
 
     // Init the ADC options
-    for(int mux = 0; mux < HETRIGGER_MUX_COUNT; mux++) {
+    for(int mux = 0; mux < MAX_HETRIGGER_MUX_COUNT; mux++) {
         muxPinArray[mux] = getMuxADCPin(options, mux);
     }
     for(int i = 0; i < muxTotal; i++) {
-        if (AnalogInput::isAdcPin(muxPinArray[i])) {
+        if (isAdcPin(muxPinArray[i])) {
             adc_gpio_init(muxPinArray[i]);
         }
     }
@@ -67,7 +38,7 @@ void HETriggerAddon::setup() {
             break;
     }
 
-    for(int mux = 0; mux < HETRIGGER_MUX_COUNT; mux++) {
+    for(int mux = 0; mux < MAX_HETRIGGER_MUX_COUNT; mux++) {
         int src = options.separateSelectPins ? mux : 0;
         selectPinArray[mux][0] = options.muxes[src].selectPin0;
         selectPinArray[mux][1] = options.muxes[src].selectPin1;
@@ -98,7 +69,7 @@ void HETriggerAddon::setup() {
                 continue;
             mux = (i / options.muxChannels);
             // Ignore triggers past the configured multiplexers or on one without an ADC pin
-            if ( mux >= (uint32_t)muxTotal || !AnalogInput::isAdcPin(muxPinArray[mux]) )
+            if ( mux >= (uint32_t)muxTotal || !isAdcPin(muxPinArray[mux]) )
                 continue;
             channel = (i % options.muxChannels);
             selectChannel(mux, channel);
@@ -131,6 +102,61 @@ void HETriggerAddon::preprocess() {
     scan(true);
 }
 
+void HETriggerAddon::heRapidTriggerReset(HERapidTriggerState& state) {
+    state.active = false;
+    state.engaged = false;
+    state.extreme = 0;
+}
+
+bool HETriggerAddon::heRapidTriggerUpdate(HERapidTriggerState& state, const HERapidTriggerConfig& config, int32_t depth) {
+    const int32_t noise = std::max(config.noise, (int32_t)0);
+    const int32_t actuation = std::max(config.actuation, (int32_t)1);
+    // Releasing must always be possible from idle, so hysteresis stays below the actuation point.
+    const int32_t releaseBelow = actuation - std::min(noise, actuation - 1);
+
+    if (!config.rapidTrigger) {
+        state.engaged = false;
+        state.extreme = depth;
+        state.active = state.active ? depth >= releaseBelow : depth >= actuation;
+        return state.active;
+    }
+
+    if (!state.engaged) {
+        state.engaged = state.active = depth >= actuation;
+        state.extreme = depth;
+        return state.active;
+    }
+
+    int32_t exitBelow = releaseBelow;
+    if (config.continuous) {
+        const int32_t releasedZone = std::max(noise, std::max(config.travel, (int32_t)0) / HE_RAPID_TRIGGER_RELEASED_ZONE_DIVISOR);
+        exitBelow = std::min(releasedZone + 1, releaseBelow);
+    }
+    if (depth < exitBelow) {
+        state.engaged = state.active = false;
+        state.extreme = depth;
+        return state.active;
+    }
+
+    const int32_t minSensitivity = std::max(noise, (int32_t)1);
+    if (state.active) {
+        if (depth > state.extreme) {
+            state.extreme = depth;
+        } else if (state.extreme - depth >= std::max(config.releaseSensitivity, minSensitivity)) {
+            state.active = false;
+            state.extreme = depth;
+        }
+    } else {
+        if (depth < state.extreme) {
+            state.extreme = depth;
+        } else if (depth - state.extreme >= std::max(config.pressSensitivity, minSensitivity)) {
+            state.active = true;
+            state.extreme = depth;
+        }
+    }
+    return state.active;
+}
+
 // Web config skips core0 add-ons, so only track sensor state for LEDs and the display
 void HETriggerAddon::configModeProcess() {
     scan(false);
@@ -148,7 +174,7 @@ void HETriggerAddon::scan(bool applyActions) {
             continue;
         mux = (he / options.muxChannels);
         // Ignore triggers past the configured multiplexers or on one without an ADC pin
-        if ( mux >= (uint32_t)muxTotal || !AnalogInput::isAdcPin(muxPinArray[mux]) )
+        if ( mux >= (uint32_t)muxTotal || !isAdcPin(muxPinArray[mux]) )
             continue;
         channel = (he % options.muxChannels);
         selectChannel(mux, channel);

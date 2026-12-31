@@ -1247,7 +1247,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, muxADCPin2, HETRIGGER_ADC2);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, muxADCPin3, HETRIGGER_ADC3);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, muxChannels, HETRIGGER_MUX_CHANNELS);
-    if (!HETriggerAddon::isValidMuxChannels(config.addonOptions.heTriggerOptions.muxChannels))
+    if (!isValidMuxChannels(config.addonOptions.heTriggerOptions.muxChannels))
         config.addonOptions.heTriggerOptions.muxChannels = HETRIGGER_MUX_CHANNELS;
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, emaSmoothing, HETRIGGER_SMOOTHING_ENABLED);
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, smoothingFactor, HETRIGGER_SMOOTHING_FACTOR);
@@ -1272,7 +1272,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
 
     // Legacy Rapid Trigger moved once a reading changed by more than `noise`; keep that feel.
     // Runs before the trigger defaults below so only settings loaded from flash count as legacy.
-    for (int i = 0; i < HETRIGGER_COUNT; i++) {
+    for (int i = 0; i < MAX_HETRIGGER_COUNT; i++) {
         HETriggerInfo& trigger = config.addonOptions.heTriggerOptions.triggers[i];
         const bool legacyRapidTrigger = trigger.has_rapidTrigger && trigger.rapidTrigger && trigger.has_noise && trigger.noise > 0;
         INIT_UNSET_PROPERTY(trigger, rtPressSensitivity, legacyRapidTrigger ? trigger.noise + 1 : HETRIGGER_DEFAULT_RT_PRESS_SENSITIVITY);
@@ -1541,7 +1541,7 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.heTriggerOptions, switchTravel, HETRIGGER_DEFAULT_SWITCH_TRAVEL);
 
     // reminder that this must be set or else nanopb won't retain anything
-    config.addonOptions.heTriggerOptions.triggers_count = HETRIGGER_COUNT;
+    config.addonOptions.heTriggerOptions.triggers_count = MAX_HETRIGGER_COUNT;
 
     // addonOptions.absoluteAnalogOptions
     INIT_UNSET_PROPERTY(config.addonOptions.absoluteAnalogOptions, enabled, !!ABSOLUTE_ANALOG_ENABLED);

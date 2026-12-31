@@ -43,8 +43,8 @@ bool hasDigitalAxisMappings() {
     }
     if (addons.heTriggerOptions.enabled) {
         HETriggerOptions const &heTriggers = addons.heTriggerOptions;
-        for (uint32_t i = 0; i < HETRIGGER_COUNT; ++i) {
-            if (isDigitalAxisAction(heTriggers.triggers[i].action) && HETriggerAddon::isTriggerScanned(heTriggers, i)) {
+        for (uint32_t i = 0; i < MAX_HETRIGGER_COUNT; ++i) {
+            if (isDigitalAxisAction(heTriggers.triggers[i].action) && isTriggerScanned(heTriggers, i)) {
                 return true;
             }
         }

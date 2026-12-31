@@ -840,15 +840,14 @@ struct HostLighting::Writer {
 };
 
 // Hall-effect triggers the add-on scans, one bit per trigger
-// (HETriggerAddon::isTriggerScanned)
 static uint32_t triggersScanned() {
 	const HETriggerOptions& options = Storage::getInstance().getAddonOptions().heTriggerOptions;
 	int32_t channels = options.muxChannels;
 	if (!options.enabled || ((channels != 1) && (channels != 4) && (channels != 8) && (channels != 16)))
 		return 0;
 	uint32_t scanned = 0;
-	for (uint32_t i = 0; i < HETRIGGER_COUNT; i++)
-		scanned |= HETriggerAddon::isTriggerScanned(options, i) ? (1u << i) : 0;
+	for (uint32_t i = 0; i < MAX_HETRIGGER_COUNT; i++)
+		scanned |= isTriggerScanned(options, i) ? (1u << i) : 0;
 	return scanned;
 }
 
@@ -861,7 +860,7 @@ static uint8_t expanderTotal(bool loaded) {
 
 // Whether a key is a Hall-effect trigger the add-on scans
 bool HostLighting::isScannedTriggerKey(uint16_t key) {
-	return (key >= KEY_TRIGGER) && ((key - KEY_TRIGGER) < HETRIGGER_COUNT) &&
+	return (key >= KEY_TRIGGER) && ((key - KEY_TRIGGER) < MAX_HETRIGGER_COUNT) &&
 		(scannedTriggers & (1u << (key - KEY_TRIGGER)));
 }
 
@@ -871,7 +870,7 @@ int HostLighting::ownerKey(const Light& light) {
 	if (light.InputKey < 0)
 		return -1;
 	if (light.InputSource == LightInputSource::LightInputSource_HallEffect)
-		return ((light.InputIndex < HETRIGGER_COUNT) && isScannedTriggerKey(KEY_TRIGGER + light.InputIndex)) ?
+		return ((light.InputIndex < MAX_HETRIGGER_COUNT) && isScannedTriggerKey(KEY_TRIGGER + light.InputIndex)) ?
 			(int)KEY_TRIGGER + light.InputIndex : -1;
 	return (light.InputIndex < NUM_BANK0_GPIOS) ? (int)light.InputIndex : -1;
 }
@@ -2308,7 +2307,7 @@ void HostLighting::registerLights(const Lights& layout, uint16_t rateHz) {
 		if (light.InputKey < 0)
 			continue;
 		if (light.InputSource == LightInputSource::LightInputSource_HallEffect)
-			triggers |= (light.InputIndex < HETRIGGER_COUNT) ? (1u << light.InputIndex) : 0;
+			triggers |= (light.InputIndex < MAX_HETRIGGER_COUNT) ? (1u << light.InputIndex) : 0;
 		else if (light.InputIndex < NUM_BANK0_GPIOS)
 			pins |= 1ULL << light.InputIndex;
 	}
