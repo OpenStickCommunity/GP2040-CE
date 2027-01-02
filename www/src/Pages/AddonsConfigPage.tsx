@@ -73,6 +73,11 @@ import DRV8833Rumble, {
 	drv8833RumbleScheme,
 	drv8833RumbleState,
 } from '../Addons/DRV8833';
+import Amiibo, { amiiboScheme, amiiboState } from '../Addons/Amiibo';
+import NFCReader, {
+	nfcReaderScheme,
+	nfcReaderState,
+} from '../Addons/NFCReader';
 import ReactiveLED, {
 	reactiveLEDScheme,
 	reactiveLEDState,
@@ -120,6 +125,8 @@ const schema = yup.object().shape({
 	...gamepadUSBHostScheme,
 	...HETriggerScheme,
 	...absoluteAnalogScheme,
+	...amiiboScheme,
+	...nfcReaderScheme,
 });
 
 export const DEFAULT_VALUES = {
@@ -149,6 +156,8 @@ export const DEFAULT_VALUES = {
 	...gamepadUSBHostState,
 	...HETriggerState,
 	...absoluteAnalogState,
+	...amiiboState,
+	...nfcReaderState,
 } as const;
 
 const ADDONS = [
@@ -176,6 +185,8 @@ const ADDONS = [
 	PCF8575,
 	DRV8833Rumble,
 	ReactiveLED,
+	NFCReader,
+	Amiibo,
 	HETrigger,
 	AbsoluteAnalog,
 ];

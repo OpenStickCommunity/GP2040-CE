@@ -298,6 +298,9 @@ src/addons/playerleds.cpp
 src/addons/reactiveleds.cpp
 src/addons/rotaryencoder.cpp
 src/addons/reverse.cpp
+src/addons/amiibo.cpp
+src/addons/amiibo_crypto.cpp
+src/addons/nfcreader.cpp
 src/addons/drv8833_rumble.cpp
 src/addons/turbo.cpp
 src/addons/slider_profile.cpp

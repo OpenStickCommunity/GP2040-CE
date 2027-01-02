@@ -4,6 +4,7 @@
  */
 
 // GP2040 Libraries
+#include "addons/amiibo.h"
 #include "gamepad.h"
 #include "enums.pb.h"
 #include "storagemanager.h"
@@ -471,7 +472,7 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 		return;
 
 	uint32_t hotkeyButtons = state.buttons | processedButtons;
-	if ((hotkeyButtons & commonHotkeyButtons) != commonHotkeyButtons) {
+	if (heldHotkey == HOTKEY_NONE && (hotkeyButtons & commonHotkeyButtons) != commonHotkeyButtons) {
 		lastAction = HOTKEY_NONE;
 		return;
 	}
@@ -488,6 +489,10 @@ void __not_in_flash_func(Gamepad::hotkey)() {
 			processHotkeyAction(selectHotkey(hotkey));
 			hasHotkey = true;
 		}
+	}
+	if (heldHotkey != HOTKEY_NONE) {
+		processHotkeyAction(heldHotkey);
+		hasHotkey = true;
 	}
 	if (hasHotkey == false ) {
 		lastAction = HOTKEY_NONE;
@@ -719,6 +724,14 @@ void Gamepad::processHotkeyAction(GamepadHotkey action) {
 		case HOTKEY_REBOOT_WEBCONFIG:
 			if (action != lastAction) {
 				EventManager::getInstance().triggerEvent(new GPRestartEvent((System::BootMode)System::BootMode::WEBCONFIG));
+			}
+			break;
+		case HOTKEY_AMIIBO_1:
+		case HOTKEY_AMIIBO_2:
+		case HOTKEY_AMIIBO_3:
+		case HOTKEY_AMIIBO_4:
+			if (action != lastAction) {
+				AmiiboAddon::tap(action - HOTKEY_AMIIBO_1);
 			}
 			break;
 		case HOTKEY_REBOOT_USB:

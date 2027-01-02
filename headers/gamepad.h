@@ -239,6 +239,9 @@ public:
 	const SOCDMode getActiveSOCDMode() { return activeSOCDMode; }
 	SOCDMode getStoredSOCDMode() const;
 
+	// Treated by hotkey() as a hotkey that is held down, for add-ons that trigger hotkey actions.
+	void setHeldHotkey(GamepadHotkey action) { heldHotkey = action; }
+
 private:
 	void processHotkeyAction(GamepadHotkey action);
 	uint8_t invertDpadAxes(uint8_t dpad);
@@ -259,6 +262,7 @@ private:
 	GamepadHotkey lastAction = HOTKEY_NONE;
 	uint32_t processedButtons = 0;
 	uint8_t analogDpad = 0;
+	GamepadHotkey heldHotkey = HOTKEY_NONE;
 
 	absolute_time_t disableFocusModeTimeout = nil_time;
 };

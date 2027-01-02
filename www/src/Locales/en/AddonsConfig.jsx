@@ -223,4 +223,86 @@ export default {
 	'tg16-extension-data-pin2-label': 'Data GPIO Pin 2 (D_SELECT)',
 	'tg16-extension-data-pin3-label': 'Data GPIO Pin 3 (L_RUN)',
 	'tg16-extension-desc-header': 'PC Engine/TurboGrafx-16 Extension Mapping',
+	'amiibo-header-text': 'Amiibo',
+	'amiibo-sub-header-text':
+		'Load amiibo dumps (.bin, 540 or 572 bytes) of amiibo you own.',
+	'amiibo-assign-help':
+		'Assign each slot (Amiibo 1 through Amiibo 4) to a GPIO button on the Pin Mapping page or set it as a hotkey action. Then press the assigned control while the game is waiting for an amiibo to be tapped.',
+	'amiibo-mode-warning':
+		"Works only in the 'Nintendo Switch 2 Pro Controller' input mode. Amiibo reading is supported, but writing changes back to the amiibo is not currently supported.",
+	'amiibo-keys-title': 'Keys for serial randomization',
+	'amiibo-keys-help':
+		'Upload both the unfixed-info.bin and locked-secret.bin files below to enable serial randomization on each press. If either file is missing or a slot’s toggle is off, the amiibo uses its original serial and, in some games, may only be usable once per day.',
+	'amiibo-keys-warning':
+		'The GP2040-CE team will not provide these files. Please do not ask.',
+	'amiibo-randomize-label': 'Randomize serial on every press',
+	'amiibo-option-saving': 'Saving…',
+	'amiibo-option-saved': 'Slot setting saved to the controller.',
+	'amiibo-option-failed':
+		'Could not save the setting. Check the connection; enabling randomization with both keys loaded requires an authenticated dump.',
+	'amiibo-clear-failed':
+		'Could not clear the slot. Check the connection and retry.',
+	'amiibo-key-unfixed': 'unfixed-info.bin',
+	'amiibo-key-locked': 'locked-secret.bin',
+	'amiibo-key-loaded': 'Loaded',
+	'amiibo-key-missing': 'Missing',
+	'amiibo-key-unknown': 'Unknown',
+	'amiibo-keys-loading': 'Loading key status…',
+	'amiibo-keys-status-failed':
+		'Could not read key status. Retry to check the controller.',
+	'amiibo-keys-ready':
+		'Both keys loaded. Serial randomization is available for enabled slots.',
+	'amiibo-keys-saving': 'Saving key…',
+	'amiibo-key-saved': 'Key saved to the controller.',
+	'amiibo-key-failed':
+		'Could not save this key. Check the file type and connection, then retry.',
+	'amiibo-key-invalid-size':
+		'This file is {{size}} bytes. Each key must be exactly 80 bytes.',
+	'amiibo-keys-clear': 'Clear both keys',
+	'amiibo-keys-clearing': 'Clearing keys…',
+	'amiibo-keys-cleared': 'Both keys cleared. Serial randomization is inactive.',
+	'amiibo-keys-clear-failed':
+		'Could not clear keys. Retry and check the controller status.',
+	'amiibo-keys-retry': 'Refresh key status',
+	'amiibo-slot-label': 'Slot {{slot}}',
+	'amiibo-empty': 'Empty',
+	'amiibo-unnamed': 'Unnamed',
+	'amiibo-clear': 'Clear',
+	'amiibo-saved': 'Saved to the controller.',
+	'amiibo-save-failed':
+		'Could not save the amiibo. Check the connection and file; slots with randomization enabled require an authenticated dump when both keys are loaded.',
+	'amiibo-invalid-size':
+		'This file is {{size}} bytes. Amiibo dumps are 540 or 572 bytes.',
+	'amiibo-nfc-reader-help':
+		'With the NFC Reader add-on enabled, an amiibo or amiibo emulator placed on the reader is used as a tapped amiibo in the Nintendo Switch 2 Pro Controller input mode.',
+	'nfc-reader-header-text': 'NFC Reader (PN532)',
+	'nfc-reader-sub-header-text':
+		'Reads NFC tags with a PN532 module wired to an I2C block. Enable the block on the Peripheral Mapping page and set the module to I2C mode. Saved tags trigger actions in any input mode. With the Amiibo add-on enabled, tags are also used as amiibo in the Nintendo Switch 2 Pro Controller input mode. Save and reboot after enabling.',
+	'nfc-reader-status-unknown': 'Reader status unavailable.',
+	'nfc-reader-status-reboot': 'Save and reboot to start the reader.',
+	'nfc-reader-status-missing':
+		'No PN532 found at I2C address 0x24. Devices answering on the bus: {{scan}}. Check wiring, the I2C mode switches and the Peripheral Mapping page.',
+	'nfc-reader-status-ready':
+		'PN532 v{{firmware}} ready. Place a tag on the reader.',
+	'nfc-reader-status-tag': 'Tag {{uid}} on the reader.',
+	'nfc-reader-status-amiibo': 'Amiibo {{uid}} on the reader (signature read).',
+	'nfc-reader-status-amiibo-nosig':
+		'Amiibo {{uid}} on the reader (no signature returned).',
+	'nfc-reader-tags-title': 'Saved tags',
+	'nfc-reader-tags-help':
+		'Each saved tag runs its action once when it is tapped on the reader. Hotkey actions and buttons are held for the hold time.',
+	'nfc-reader-tag-name': 'Name',
+	'nfc-reader-tag-uid': 'UID (hex)',
+	'nfc-reader-tag-use-current': 'Use tag on reader',
+	'nfc-reader-tag-action': 'Action',
+	'nfc-reader-tag-hold': 'Hold (ms)',
+	'nfc-reader-tag-add': 'Add tag',
+	'nfc-reader-tag-remove': 'Remove',
+	'nfc-reader-action-none': 'None',
+	'nfc-reader-action-hotkey': 'Hotkey action',
+	'nfc-reader-action-buttons': 'Buttons',
+	'nfc-reader-tags-save': 'Save tags',
+	'nfc-reader-tags-saving': 'Saving…',
+	'nfc-reader-tags-saved': 'Tags saved to the controller.',
+	'nfc-reader-tags-failed': 'Could not save the tags. Check the connection.',
 };

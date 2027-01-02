@@ -5,6 +5,7 @@
 
 #include "drivers/switch2pro/Switch2ProDriver.h"
 #include "storagemanager.h"
+#include "addons/amiibo.h"
 #include "mbedtls/aes.h"
 #include "drivers/shared/switchidentity.h"
 
@@ -16,7 +17,7 @@
 #define CMD_ACK               0xF8
 #define CMD_HEADER_LEN        8
 #define CMD_BUFFER_LEN        64
-#define CMD_REPLY_MAX         160
+#define CMD_REPLY_MAX         640
 
 #define VENDOR_REQ_DEVICE_INFO  0x02
 #define VENDOR_REQ_FACTORY_DATA 0x03
@@ -47,6 +48,9 @@ static uint8_t cmdReply[CMD_REPLY_MAX];
 static uint16_t cmdReplyLen;
 static bool cmdReplyPending;
 static bool reportsEnabled = true;
+static uint8_t nfcCounter;
+static uint8_t nfcState;
+static bool nfcRead;
 static uint8_t playerLedMask;
 static uint8_t btLongTermKey[16];
 static uint8_t hostAddress[6];
@@ -71,6 +75,9 @@ static void resetProtocolState() {
     cmdReplyPending = false;
     reportsEnabled = true;
     playerLedMask = 0;
+    nfcCounter = 0;
+    nfcState = 0x09;
+    nfcRead = false;
 }
 
 static void setReply(uint8_t command, uint8_t subcommand, const uint8_t *payload, uint16_t payloadLen) {
@@ -170,21 +177,80 @@ static void replyPairing(const uint8_t *req) {
     }
 }
 
+static void copyTagUid(uint8_t *out, const uint8_t *tag) {
+    memcpy(out, tag, 3);
+    memcpy(out + 3, tag + 4, 4);
+}
+
+static void replyNfc(const uint8_t *req) {
+    const uint8_t sub = req[3];
+    const uint8_t *tag = AmiiboAddon::tagPresent() ? AmiiboAddon::tagData() : nullptr;
+    switch (sub) {
+        case 0x0C: {
+            const uint8_t payload[] = { 0x61, 0x12, 0x50, 0x10 };
+            setReply(CMD_NFC, sub, payload, sizeof(payload));
+            break;
+        }
+        case 0x05: {
+            uint8_t payload[61] = { 0x09, 0x00, 0x00, 0x00, 0x01, 0x01, 0x02, 0x00, 0x07 };
+            if (tag != nullptr) {
+                payload[0] = nfcState;
+                copyTagUid(&payload[9], tag);
+            }
+            setReply(CMD_NFC, sub, payload, sizeof(payload));
+            break;
+        }
+        case 0x15: {
+            if (tag == nullptr) {
+                setReply(CMD_NFC, sub, nullptr, 0);
+                break;
+            }
+            static const uint8_t header[] = { 0x01, 0x58, 0x02, 0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x07 };
+            static const uint8_t footer[] = { 0x03, 0x00, 0x3B, 0x3C, 0x77, 0x78, 0x86, 0x00, 0x00 };
+            static uint8_t payload[sizeof(header) + 7 + 4 + AMIIBO_SIGNATURE_SIZE + sizeof(footer) + AMIIBO_DATA_SIZE + 19];
+            memset(payload, 0, sizeof(payload));
+            uint8_t *p = payload;
+            memcpy(p, header, sizeof(header)); p += sizeof(header);
+            copyTagUid(p, tag); p += 7;
+            p += 4;
+            const uint8_t *signature = AmiiboAddon::tagSignature();
+            if (signature != nullptr)
+                memcpy(p, signature, AMIIBO_SIGNATURE_SIZE);
+            p += AMIIBO_SIGNATURE_SIZE;
+            memcpy(p, footer, sizeof(footer)); p += sizeof(footer);
+            memcpy(p, tag, AMIIBO_DATA_SIZE);
+            setReply(CMD_NFC, sub, payload, sizeof(payload));
+            nfcRead = true;
+            break;
+        }
+        case 0x03:
+            if (tag != nullptr && req[5] == 0x05 && req[11] == 0x2C && req[12] == 0x01)
+                nfcCounter = (nfcCounter + 1) & 0x07;
+            if (nfcRead) {
+                nfcRead = false;
+                nfcState = 0x09;
+            }
+            setReply(CMD_NFC, sub, nullptr, 0);
+            break;
+        case 0x06:
+            if (tag != nullptr)
+                nfcCounter = (nfcCounter + 1) & 0x07;
+            nfcState = 0x04;
+            setReply(CMD_NFC, sub, nullptr, 0);
+            break;
+        default:
+            setReply(CMD_NFC, sub, nullptr, 0);
+            break;
+    }
+}
+
 static void handleCommand(const uint8_t *req) {
     const uint8_t command = req[0];
     const uint8_t sub = req[3];
 
     switch (command) {
         case CMD_NFC:
-            if (sub == 0x0C) {
-                const uint8_t payload[] = { 0x61, 0x12, 0x50, 0x10 };
-                setReply(command, sub, payload, sizeof(payload));
-            } else if (sub == 0x05) {
-                uint8_t payload[61] = { 0x09, 0x00, 0x00, 0x00, 0x01, 0x01, 0x02, 0x00, 0x07 };
-                setReply(command, sub, payload, sizeof(payload));
-            } else {
-                setReply(command, sub, nullptr, 0);
-            }
+            replyNfc(req);
             break;
         case CMD_FLASH_MEMORY:
             if (sub == 0x01 || sub == 0x04) {
@@ -592,6 +658,16 @@ static void packStick(uint8_t *out, uint16_t x16, uint16_t y16) {
 }
 
 bool Switch2ProDriver::process(Gamepad * gamepad) {
+    static bool tagWasPresent = false;
+    static uint32_t lastTapGeneration = 0;
+    const bool tagIsPresent = AmiiboAddon::tagPresent();
+    const uint32_t tapGeneration = AmiiboAddon::tapGeneration();
+    if (tagIsPresent && (!tagWasPresent || tapGeneration != lastTapGeneration)) {
+        nfcCounter = (nfcCounter + 1) & 0x07;
+        nfcState = 0x09;
+    }
+    tagWasPresent = tagIsPresent;
+    lastTapGeneration = tapGeneration;
     Gamepad * processedGamepad = Storage::getInstance().GetProcessedGamepad();
     processedGamepad->auxState.playerID.active = reportsEnabled;
     processedGamepad->auxState.playerID.ledValue = playerLedMask;
@@ -658,6 +734,8 @@ bool Switch2ProDriver::process(Gamepad * gamepad) {
     if (gamecube) {
         inputReport[12] = gamepad->pressedL2() ? 0xFF : (gamepad->hasAnalogTriggers ? gamepad->state.lt : 0x00);
         inputReport[13] = gamepad->pressedR2() ? 0xFF : (gamepad->hasAnalogTriggers ? gamepad->state.rt : 0x00);
+    } else {
+        inputReport[12] = nfcCounter;
     }
     if (joyCon2Side != 0) {
         const bool left = joyCon2Side == 1;
