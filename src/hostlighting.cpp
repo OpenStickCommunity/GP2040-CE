@@ -13,7 +13,6 @@
 #include "hardware/pwm.h"
 #include "device/dcd.h"
 
-#include "BoardConfig.h"
 #include "drivermanager.h"
 #include "eventmanager.h"
 #include "helper.h"
@@ -22,7 +21,6 @@
 #include "storagemanager.h"
 #include "system.h"
 #include "usbfunctionmanager.h"
-#include "version.h"
 #include "animationstation.h"
 #include "pixel.h"
 #include "NeoPico.h"
@@ -31,301 +29,327 @@
 #include "lightingreport.h"
 #include "addons/he_trigger.h"
 
+
+// Report descriptor with one 64-byte input and one 64-byte output report and
+// no report IDs. Hosts find the interface by usage page 0xFF47; the usage is
+// the protocol major version.
+static const uint8_t hostlighting_report_descriptor[] __attribute__((unused)) =
+{
+	0x06, 0x47, 0xFF,  // USAGE_PAGE (Vendor Defined 0xFF47)
+	0x09, 0x01,        // USAGE (0x01, protocol major 1)
+	0xA1, 0x01,        // COLLECTION (Application)
+	0x15, 0x00,        //   LOGICAL_MINIMUM (0)
+	0x26, 0xFF, 0x00,  //   LOGICAL_MAXIMUM (255)
+	0x75, 0x08,        //   REPORT_SIZE (8)
+	0x95, 0x40,        //   REPORT_COUNT (64)
+	0x09, 0x01,        //   USAGE (0x01)
+	0x81, 0x02,        //   INPUT (Data,Var,Abs)
+	0x09, 0x02,        //   USAGE (0x02)
+	0x91, 0x02,        //   OUTPUT (Data,Var,Abs)
+	0xC0               // END_COLLECTION
+};
+
 namespace {
 
-// Wire constants, in the order of the tables in docs/host-lighting.md.
+	// Wire constants, in the order of the tables in docs/host-lighting.md.
 
-constexpr uint8_t PROTOCOL_MAJOR = 1;
-constexpr uint8_t PROTOCOL_MINOR = 0;
-constexpr uint8_t REPLY_FLAG = 0x80;
-constexpr uint8_t EVENT_MARKER = 0x80;
+	constexpr uint8_t PROTOCOL_MAJOR = 1;
+	constexpr uint8_t PROTOCOL_MINOR = 0;
+	constexpr uint8_t REPLY_FLAG = 0x80;
+	constexpr uint8_t EVENT_MARKER = 0x80;
 
-// Request flags
-constexpr uint8_t FLAG_COMMIT_AFTER = 1 << 0;
-constexpr uint8_t FLAG_NO_REPLY = 1 << 1;
-constexpr uint8_t FLAG_KEEPALIVE = 1 << 2;
-constexpr uint8_t FLAG_HOLDER = 1 << 3;
-// Bits 4-6 hold the claim generation the sender acts under, 0 for none
-constexpr uint8_t FLAG_GENERATION_SHIFT = 4;
-constexpr uint8_t FLAG_GENERATION = 7 << FLAG_GENERATION_SHIFT;
-constexpr uint8_t FLAGS_DEFINED = FLAG_COMMIT_AFTER | FLAG_NO_REPLY | FLAG_KEEPALIVE | FLAG_HOLDER | FLAG_GENERATION;
+	// Request flags
+	constexpr uint8_t FLAG_COMMIT_AFTER = 1 << 0;
+	constexpr uint8_t FLAG_NO_REPLY = 1 << 1;
+	constexpr uint8_t FLAG_KEEPALIVE = 1 << 2;
+	constexpr uint8_t FLAG_HOLDER = 1 << 3;
+	// Bits 4-6 hold the claim generation the sender acts under, 0 for none
+	constexpr uint8_t FLAG_GENERATION_SHIFT = 4;
+	constexpr uint8_t FLAG_GENERATION = 7 << FLAG_GENERATION_SHIFT;
+	constexpr uint8_t FLAGS_DEFINED = FLAG_COMMIT_AFTER | FLAG_NO_REPLY | FLAG_KEEPALIVE | FLAG_HOLDER | FLAG_GENERATION;
 
-// Status
-constexpr uint8_t STATUS_OK = 0;
-constexpr uint8_t STATUS_UNSUPPORTED = 1;
-constexpr uint8_t STATUS_INVALID = 2;
-constexpr uint8_t STATUS_STALE = 3;
-constexpr uint8_t STATUS_CLAIMED = 4;
+	// Status
+	constexpr uint8_t STATUS_OK = 0;
+	constexpr uint8_t STATUS_UNSUPPORTED = 1;
+	constexpr uint8_t STATUS_INVALID = 2;
+	constexpr uint8_t STATUS_STALE = 3;
+	constexpr uint8_t STATUS_CLAIMED = 4;
 
-// Commands
-constexpr uint8_t CMD_HELLO = 0x01;
-constexpr uint8_t CMD_GET_PAGE = 0x02;
-constexpr uint8_t CMD_CLAIM = 0x03;
-constexpr uint8_t CMD_CONFIGURE = 0x04;
-constexpr uint8_t CMD_SUBSCRIBE = 0x05;
-constexpr uint8_t CMD_STAGE = 0x10;
-constexpr uint8_t CMD_UNSTAGE = 0x11;
-constexpr uint8_t CMD_FILL = 0x12;
-constexpr uint8_t CMD_CLEAR = 0x13;
-constexpr uint8_t CMD_COMMIT = 0x20;
-constexpr uint8_t CMD_RELEASE = 0x21;
-constexpr uint8_t CMD_SET_PROFILE = 0x30;
-constexpr uint8_t CMD_SET_ANIMATION = 0x31;
-constexpr uint8_t CMD_SET_ANIMATION_SPEED = 0x32;
-constexpr uint8_t CMD_SET_BRIGHTNESS = 0x33;
-constexpr uint8_t CMD_SET_KEYBOARD_MAPPING = 0x34;
-constexpr uint8_t CMD_SET_INPUT_MODE = 0x70;
-constexpr uint8_t CMD_REBOOT = 0x71;
-// Staging and lifecycle commands refresh the keepalive of a takeover and
-// of an unsaved brightness step
-constexpr uint8_t CMD_KEEPALIVE_FIRST = 0x10;
-constexpr uint8_t CMD_KEEPALIVE_LAST = 0x2F;
+	// Commands
+	constexpr uint8_t CMD_HELLO = 0x01;
+	constexpr uint8_t CMD_GET_PAGE = 0x02;
+	constexpr uint8_t CMD_CLAIM = 0x03;
+	constexpr uint8_t CMD_CONFIGURE = 0x04;
+	constexpr uint8_t CMD_SUBSCRIBE = 0x05;
+	constexpr uint8_t CMD_STAGE = 0x10;
+	constexpr uint8_t CMD_UNSTAGE = 0x11;
+	constexpr uint8_t CMD_FILL = 0x12;
+	constexpr uint8_t CMD_CLEAR = 0x13;
+	constexpr uint8_t CMD_COMMIT = 0x20;
+	constexpr uint8_t CMD_RELEASE = 0x21;
+	constexpr uint8_t CMD_SET_PROFILE = 0x30;
+	constexpr uint8_t CMD_SET_ANIMATION = 0x31;
+	constexpr uint8_t CMD_SET_ANIMATION_SPEED = 0x32;
+	constexpr uint8_t CMD_SET_BRIGHTNESS = 0x33;
+	constexpr uint8_t CMD_SET_KEYBOARD_MAPPING = 0x34;
+	constexpr uint8_t CMD_SET_INPUT_MODE = 0x70;
+	constexpr uint8_t CMD_REBOOT = 0x71;
+	// Staging and lifecycle commands refresh the keepalive of a takeover and
+	// of an unsaved brightness step
+	constexpr uint8_t CMD_KEEPALIVE_FIRST = 0x10;
+	constexpr uint8_t CMD_KEEPALIVE_LAST = 0x2F;
 
-// HELLO reply
-constexpr uint8_t HELLO_MAGIC = 3;
-constexpr uint8_t HELLO_MAJOR = 7;
-constexpr uint8_t HELLO_MINOR = 8;
-constexpr uint8_t HELLO_BOARD_ID = 9;
-constexpr uint8_t HELLO_QUEUE_LIMIT = 17;
-constexpr uint8_t HELLO_FLAGS = 18;
-constexpr uint8_t HELLO_COMMANDS = 19;
-constexpr uint8_t HELLO_PAGES = 35;
-constexpr uint8_t HELLO_ADDRESSING = 39;
-constexpr uint8_t HELLO_PIXEL_FORMATS = 41;
-constexpr uint8_t HELLO_EVENTS = 43;
-constexpr uint8_t HELLO_EVENTS_ENABLED = 45;
+	// HELLO reply
+	constexpr uint8_t HELLO_MAGIC = 3;
+	constexpr uint8_t HELLO_MAJOR = 7;
+	constexpr uint8_t HELLO_MINOR = 8;
+	constexpr uint8_t HELLO_BOARD_ID = 9;
+	constexpr uint8_t HELLO_QUEUE_LIMIT = 17;
+	constexpr uint8_t HELLO_FLAGS = 18;
+	constexpr uint8_t HELLO_COMMANDS = 19;
+	constexpr uint8_t HELLO_PAGES = 35;
+	constexpr uint8_t HELLO_ADDRESSING = 39;
+	constexpr uint8_t HELLO_PIXEL_FORMATS = 41;
+	constexpr uint8_t HELLO_EVENTS = 43;
+	constexpr uint8_t HELLO_EVENTS_ENABLED = 45;
 
-// CLAIM request and reply; the reply echoes the action and token, then
-// shows the holder as page 1's Holder group, as a status 4 reply does
-constexpr uint8_t CLAIM_ACTION = 3;
-constexpr uint8_t CLAIM_TOKEN = 4;
-constexpr uint8_t CLAIM_NAME = 8;
-constexpr uint8_t CLAIM_FLAGS = 24;
-constexpr uint8_t CLAIM_HOLDER = 8;
-constexpr uint8_t CLAIMED_HOLDER = 3;
-constexpr uint8_t HOLDER_SIZE = 22;
-// The claim generation steps 1 to GENERATION_MAX and back to 1
-constexpr uint8_t GENERATION_MAX = 7;
-constexpr uint8_t CLAIM_TAKE_OVER = 1;
-constexpr uint8_t CLAIM_GIVE_UP = 2;
-constexpr uint8_t CLAIM_EXCLUSIVE = 1 << 0;
-constexpr uint8_t CLAIM_FLAGS_DEFINED = CLAIM_EXCLUSIVE;
-// What an exclusive claim lets through from a request without HOLDER and the
-// current generation, these commands always and these others unless sent
-// with these flags
-constexpr uint8_t EXCLUSIVE_OPEN_COMMANDS[] = { CMD_CLAIM };
-constexpr uint8_t EXCLUSIVE_OPEN_UNFLAGGED[] = { CMD_HELLO, CMD_GET_PAGE, CMD_SUBSCRIBE };
-constexpr uint8_t EXCLUSIVE_REFUSED_FLAGS = FLAG_COMMIT_AFTER | FLAG_KEEPALIVE;
+	// CLAIM request and reply; the reply echoes the action and token, then
+	// shows the holder as page 1's Holder group, as a status 4 reply does
+	constexpr uint8_t CLAIM_ACTION = 3;
+	constexpr uint8_t CLAIM_TOKEN = 4;
+	constexpr uint8_t CLAIM_NAME = 8;
+	constexpr uint8_t CLAIM_FLAGS = 24;
+	constexpr uint8_t CLAIM_HOLDER = 8;
+	constexpr uint8_t CLAIMED_HOLDER = 3;
+	constexpr uint8_t HOLDER_SIZE = 22;
+	// The claim generation steps 1 to GENERATION_MAX and back to 1
+	constexpr uint8_t GENERATION_MAX = 7;
+	constexpr uint8_t CLAIM_TAKE_OVER = 1;
+	constexpr uint8_t CLAIM_GIVE_UP = 2;
+	constexpr uint8_t CLAIM_EXCLUSIVE = 1 << 0;
+	constexpr uint8_t CLAIM_FLAGS_DEFINED = CLAIM_EXCLUSIVE;
+	// What an exclusive claim lets through from a request without HOLDER and the
+	// current generation, these commands always and these others unless sent
+	// with these flags
+	constexpr uint8_t EXCLUSIVE_OPEN_COMMANDS[] = { CMD_CLAIM };
+	constexpr uint8_t EXCLUSIVE_OPEN_UNFLAGGED[] = { CMD_HELLO, CMD_GET_PAGE, CMD_SUBSCRIBE };
+	constexpr uint8_t EXCLUSIVE_REFUSED_FLAGS = FLAG_COMMIT_AFTER | FLAG_KEEPALIVE;
 
-// CONFIGURE request and reply, the same layout
-constexpr uint8_t CONFIGURE_TAKEOVER = 3;
-constexpr uint8_t CONFIGURE_TIMEOUT = 4;
-constexpr uint8_t CONFIGURE_BRIGHTNESS = 6;
-constexpr uint8_t TAKEOVER_OVERLAY = 1;
-constexpr uint16_t TIMEOUT_MIN_MS = 100;
-constexpr uint16_t TIMEOUT_MAX_MS = 10000;
+	// CONFIGURE request and reply, the same layout
+	constexpr uint8_t CONFIGURE_TAKEOVER = 3;
+	constexpr uint8_t CONFIGURE_TIMEOUT = 4;
+	constexpr uint8_t CONFIGURE_BRIGHTNESS = 6;
+	constexpr uint8_t TAKEOVER_OVERLAY = 1;
+	constexpr uint16_t TIMEOUT_MIN_MS = 100;
+	constexpr uint16_t TIMEOUT_MAX_MS = 10000;
 
-// Pages
-constexpr uint8_t PAGE_IDENTITY = 0;
-constexpr uint8_t PAGE_STATE = 1;
-constexpr uint8_t PAGE_INPUT_MODES = 2;
-constexpr uint8_t PAGE_NAMES = 3;
-constexpr uint8_t PAGE_BOOT_HOLDS = 4;
-constexpr uint8_t PAGE_SUMMARY = 8;
-constexpr uint8_t PAGE_PROFILES = 9;
-constexpr uint8_t PAGE_CONTROLS = 10;
-constexpr uint8_t PAGE_KEYBOARD_MAPPING = 11;
-constexpr uint8_t PAGE_LIGHTS = 12;
-constexpr uint8_t PAGE_ANIMATIONS = 13;
-constexpr uint8_t PAGE_REACTIVE_LEDS = 14;
+	// Pages
+	constexpr uint8_t PAGE_IDENTITY = 0;
+	constexpr uint8_t PAGE_STATE = 1;
+	constexpr uint8_t PAGE_INPUT_MODES = 2;
+	constexpr uint8_t PAGE_NAMES = 3;
+	constexpr uint8_t PAGE_BOOT_HOLDS = 4;
+	constexpr uint8_t PAGE_SUMMARY = 8;
+	constexpr uint8_t PAGE_PROFILES = 9;
+	constexpr uint8_t PAGE_CONTROLS = 10;
+	constexpr uint8_t PAGE_KEYBOARD_MAPPING = 11;
+	constexpr uint8_t PAGE_LIGHTS = 12;
+	constexpr uint8_t PAGE_ANIMATIONS = 13;
+	constexpr uint8_t PAGE_REACTIVE_LEDS = 14;
 
-// SUBSCRIBE request and reply
-constexpr uint8_t SUBSCRIBE_EVENTS = 3;
+	// SUBSCRIBE request and reply
+	constexpr uint8_t SUBSCRIBE_EVENTS = 3;
 
-// GET_PAGE request and the reply header
-constexpr uint8_t GET_PAGE_PAGE = 3;
-constexpr uint8_t GET_PAGE_START = 4;
-constexpr uint8_t GET_PAGE_TOKEN = 6;
-constexpr uint8_t GET_PAGE_MASK = 10;
-constexpr uint8_t HEADER_PAGE = 3;
-constexpr uint8_t HEADER_START = 4;
-constexpr uint8_t HEADER_TOTAL = 6;
-constexpr uint8_t HEADER_COUNT = 8;
-constexpr uint8_t HEADER_STRIDE = 9;
-constexpr uint8_t HEADER_GROUPS = 10;
-constexpr uint8_t HEADER_RECORDS = 12;
-constexpr uint8_t HEADER_TOKEN = 60;
-constexpr uint8_t RECORD_AREA = 48;
+	// GET_PAGE request and the reply header
+	constexpr uint8_t GET_PAGE_PAGE = 3;
+	constexpr uint8_t GET_PAGE_START = 4;
+	constexpr uint8_t GET_PAGE_TOKEN = 6;
+	constexpr uint8_t GET_PAGE_MASK = 10;
+	constexpr uint8_t HEADER_PAGE = 3;
+	constexpr uint8_t HEADER_START = 4;
+	constexpr uint8_t HEADER_TOTAL = 6;
+	constexpr uint8_t HEADER_COUNT = 8;
+	constexpr uint8_t HEADER_STRIDE = 9;
+	constexpr uint8_t HEADER_GROUPS = 10;
+	constexpr uint8_t HEADER_RECORDS = 12;
+	constexpr uint8_t HEADER_TOKEN = 60;
+	constexpr uint8_t RECORD_AREA = 48;
 
-// Field group widths, in bit order
-constexpr uint8_t IDENTITY_GROUPS = 8;
-constexpr uint8_t IDENTITY_STRING_MAX = 48;
-constexpr uint8_t STATE_GROUPS[] = { 10, HOLDER_SIZE, 4 };
-constexpr uint8_t INPUT_MODE_GROUPS[] = { 2, 22, 3, 3, 3 };
-constexpr uint8_t NAME_GROUPS[] = { 3, 40 };
-constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 15 };
-constexpr uint8_t SUMMARY_GROUPS[] = { 30, 8, 2 };
-constexpr uint8_t PROFILE_GROUPS[] = { 18 };
-constexpr uint8_t CONTROL_GROUPS[] = { 4, 4, 6, 4 };
-constexpr uint8_t KEYBOARD_MAPPING_GROUPS[] = { 3, 1 };
-constexpr uint8_t LIGHT_GROUPS[] = { 4, 2, 3, 4, 2, 1 };
-constexpr uint8_t ANIMATION_GROUPS[] = { 4, 3 };
-constexpr uint8_t REACTIVE_LED_GROUPS[] = { 4, 2 };
-constexpr uint8_t INPUT_MODE_NAME_SIZE = 22;
-constexpr uint8_t NAME_SIZE = 40;
-// Page 3 enums
-constexpr uint8_t NAMES_GPIO_ACTION = 0;
-constexpr uint8_t NAMES_LIGHT_TYPE = 1;
-constexpr uint8_t NAMES_AUTH_TYPE = 2;
-constexpr uint8_t NAMES_DEVICE_TYPE = 3;
-constexpr uint8_t NAMES_DPAD_MODE = 4;
-constexpr uint8_t NAMES_BUTTON_LAYOUT = 5;
-constexpr uint8_t NAMES_BUTTON_LAYOUT_RIGHT = 6;
-constexpr uint8_t NAMES_BUTTON_LAYOUT_ORIENTATION = 7;
-constexpr uint8_t NAMES_NON_PRESSED_EFFECT = 8;
-constexpr uint8_t NAMES_PRESSED_EFFECT = 9;
-constexpr uint8_t NAMES_REACTIVE_LED_MODE = 10;
-constexpr uint8_t PROFILE_LABEL_SIZE = 16;
+	// Field group widths, in bit order
+	constexpr uint8_t IDENTITY_GROUPS = 8;
+	constexpr uint8_t IDENTITY_STRING_MAX = 48;
+	constexpr uint8_t STATE_GROUPS[] = { 10, HOLDER_SIZE, 4 };
+	constexpr uint8_t INPUT_MODE_GROUPS[] = { 2, 22, 3, 3, 3 };
+	constexpr uint8_t NAME_GROUPS[] = { 3, 40 };
+	constexpr uint8_t BOOT_HOLD_GROUPS[] = { 4, 15 };
+	constexpr uint8_t SUMMARY_GROUPS[] = { 30, 8, 2 };
+	constexpr uint8_t PROFILE_GROUPS[] = { 18 };
+	constexpr uint8_t CONTROL_GROUPS[] = { 4, 4, 6, 4 };
+	constexpr uint8_t KEYBOARD_MAPPING_GROUPS[] = { 3, 1 };
+	constexpr uint8_t LIGHT_GROUPS[] = { 4, 2, 3, 4, 2, 1 };
+	constexpr uint8_t ANIMATION_GROUPS[] = { 4, 3 };
+	constexpr uint8_t REACTIVE_LED_GROUPS[] = { 4, 2 };
+	constexpr uint8_t INPUT_MODE_NAME_SIZE = 22;
+	constexpr uint8_t NAME_SIZE = 40;
+	// Page 3 enums
+	constexpr uint8_t NAMES_GPIO_ACTION = 0;
+	constexpr uint8_t NAMES_LIGHT_TYPE = 1;
+	constexpr uint8_t NAMES_AUTH_TYPE = 2;
+	constexpr uint8_t NAMES_DEVICE_TYPE = 3;
+	constexpr uint8_t NAMES_DPAD_MODE = 4;
+	constexpr uint8_t NAMES_BUTTON_LAYOUT = 5;
+	constexpr uint8_t NAMES_BUTTON_LAYOUT_RIGHT = 6;
+	constexpr uint8_t NAMES_BUTTON_LAYOUT_ORIENTATION = 7;
+	constexpr uint8_t NAMES_NON_PRESSED_EFFECT = 8;
+	constexpr uint8_t NAMES_PRESSED_EFFECT = 9;
+	constexpr uint8_t NAMES_REACTIVE_LED_MODE = 10;
+	constexpr uint8_t PROFILE_LABEL_SIZE = 16;
 
-// Staging
-constexpr uint8_t ADDRESSING_LED_RUN = 0;
-constexpr uint8_t ADDRESSING_LIGHT_RUN = 1;
-constexpr uint8_t ADDRESSING_LIGHT = 4;
-constexpr uint8_t ADDRESSING_PIN = 5;
-constexpr uint8_t ADDRESSING_ACTION = 6;
-constexpr uint8_t ADDRESSING_KIND = 7;
-constexpr uint8_t ADDRESSING_REACTIVE_LED = 8;
-constexpr uint8_t ADDRESSING_REACTIVE_LED_ACTION = 9;
-constexpr uint16_t ADDRESSING_DEFINED = (1 << 0) | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9);
-constexpr uint8_t PIXEL_RGB = 0;
-constexpr uint8_t PIXEL_RGBW = 1;
-constexpr uint8_t PIXEL_RGB565 = 2;
-constexpr uint8_t PIXEL_BYTES[] = { 3, 4, 2 };
-constexpr uint8_t STAGE_ADDRESSING = 3; // and the pixel format in bits 4-7
-constexpr uint8_t RUN_FIRST = 4;
-constexpr uint8_t RUN_COUNT = 6;
-constexpr uint8_t RUN_DATA = 7;
-constexpr uint8_t ENTRY_COUNT = 4;
-constexpr uint8_t ENTRY_DATA = 5;
-constexpr uint8_t OUTCOME_BITS = 32;
-constexpr uint8_t STAGE_APPLIED = 3;
-constexpr uint8_t STAGE_SKIPPED = 4;
-constexpr uint8_t STAGE_OUTCOME = 5;
-constexpr uint8_t FILL_FORMAT = 3; // in bits 4-7
-constexpr uint8_t FILL_PIXEL = 4;
+	// Staging
+	constexpr uint8_t ADDRESSING_LED_RUN = 0;
+	constexpr uint8_t ADDRESSING_LIGHT_RUN = 1;
+	constexpr uint8_t ADDRESSING_LIGHT = 4;
+	constexpr uint8_t ADDRESSING_PIN = 5;
+	constexpr uint8_t ADDRESSING_ACTION = 6;
+	constexpr uint8_t ADDRESSING_KIND = 7;
+	constexpr uint8_t ADDRESSING_REACTIVE_LED = 8;
+	constexpr uint8_t ADDRESSING_REACTIVE_LED_ACTION = 9;
+	constexpr uint16_t ADDRESSING_DEFINED = (1 << 0) | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9);
+	constexpr uint8_t PIXEL_RGB = 0;
+	constexpr uint8_t PIXEL_RGBW = 1;
+	constexpr uint8_t PIXEL_RGB565 = 2;
+	constexpr uint8_t PIXEL_BYTES[] = { 3, 4, 2 };
+	constexpr uint8_t STAGE_ADDRESSING = 3; // and the pixel format in bits 4-7
+	constexpr uint8_t RUN_FIRST = 4;
+	constexpr uint8_t RUN_COUNT = 6;
+	constexpr uint8_t RUN_DATA = 7;
+	constexpr uint8_t ENTRY_COUNT = 4;
+	constexpr uint8_t ENTRY_DATA = 5;
+	constexpr uint8_t OUTCOME_BITS = 32;
+	constexpr uint8_t STAGE_APPLIED = 3;
+	constexpr uint8_t STAGE_SKIPPED = 4;
+	constexpr uint8_t STAGE_OUTCOME = 5;
+	constexpr uint8_t FILL_FORMAT = 3; // in bits 4-7
+	constexpr uint8_t FILL_PIXEL = 4;
 
-// SET_PROFILE request
-constexpr uint8_t SET_PROFILE_NUMBER = 3;
+	// SET_PROFILE request
+	constexpr uint8_t SET_PROFILE_NUMBER = 3;
 
-// SET_ANIMATION request
-constexpr uint8_t SET_ANIMATION_INDEX = 3;
+	// SET_ANIMATION request
+	constexpr uint8_t SET_ANIMATION_INDEX = 3;
 
-// SET_ANIMATION_SPEED request; the three speeds are consecutive
-constexpr uint8_t SET_ANIMATION_SPEED_INDEX = 3;
-constexpr uint8_t SET_ANIMATION_SPEED_IDLE = 5;
-constexpr uint8_t SET_ANIMATION_SPEED_PRESSED = 6;
-constexpr uint8_t SET_ANIMATION_SPEED_CASE = 7;
-constexpr uint8_t SPEED_UNCHANGED = 0xFF;
+	// SET_ANIMATION_SPEED request; the three speeds are consecutive
+	constexpr uint8_t SET_ANIMATION_SPEED_INDEX = 3;
+	constexpr uint8_t SET_ANIMATION_SPEED_IDLE = 5;
+	constexpr uint8_t SET_ANIMATION_SPEED_PRESSED = 6;
+	constexpr uint8_t SET_ANIMATION_SPEED_CASE = 7;
+	constexpr uint8_t SPEED_UNCHANGED = 0xFF;
 
-// SET_BRIGHTNESS request
-constexpr uint8_t SET_BRIGHTNESS_STEP = 3;
-constexpr uint8_t SET_BRIGHTNESS_SAVE = 4;
-constexpr uint8_t BRIGHTNESS_SAVED = 0xFF;
+	// SET_BRIGHTNESS request
+	constexpr uint8_t SET_BRIGHTNESS_STEP = 3;
+	constexpr uint8_t SET_BRIGHTNESS_SAVE = 4;
+	constexpr uint8_t BRIGHTNESS_SAVED = 0xFF;
 
-// SET_KEYBOARD_MAPPING request; the codes are consecutive
-constexpr uint8_t SET_KEYBOARD_MAPPING_PROFILE = 3;
-constexpr uint8_t SET_KEYBOARD_MAPPING_FIRST = 4;
-constexpr uint8_t SET_KEYBOARD_MAPPING_COUNT = 6;
-constexpr uint8_t SET_KEYBOARD_MAPPING_CODES = 7;
+	// SET_KEYBOARD_MAPPING request; the codes are consecutive
+	constexpr uint8_t SET_KEYBOARD_MAPPING_PROFILE = 3;
+	constexpr uint8_t SET_KEYBOARD_MAPPING_FIRST = 4;
+	constexpr uint8_t SET_KEYBOARD_MAPPING_COUNT = 6;
+	constexpr uint8_t SET_KEYBOARD_MAPPING_CODES = 7;
 
-// SET_INPUT_MODE and REBOOT requests, each with its magic
-constexpr uint8_t SET_INPUT_MODE_MODE = 3;
-constexpr uint8_t REBOOT_TARGET = 3;
-constexpr uint8_t REQUEST_MAGIC = 4;
+	// SET_INPUT_MODE and REBOOT requests, each with its magic
+	constexpr uint8_t SET_INPUT_MODE_MODE = 3;
+	constexpr uint8_t REBOOT_TARGET = 3;
+	constexpr uint8_t REQUEST_MAGIC = 4;
 
-// A status 2 reply, the offset of the invalid argument
-constexpr uint8_t INVALID_OFFSET = 3;
+	// A status 2 reply, the offset of the invalid argument
+	constexpr uint8_t INVALID_OFFSET = 3;
 
-// Page 1 State flags
-constexpr uint8_t STATE_LIVE = 1 << 0;
-constexpr uint8_t STATE_UNSAVED = 1 << 1;
-constexpr uint8_t STATE_IDLE = 1 << 2;
+	// Page 1 State flags
+	constexpr uint8_t STATE_LIVE = 1 << 0;
+	constexpr uint8_t STATE_UNSAVED = 1 << 1;
+	constexpr uint8_t STATE_IDLE = 1 << 2;
 
-// Page 2 Input modes: flags, capabilities
-constexpr uint8_t INPUT_MODE_LIT = 1 << 0;
-constexpr uint8_t INPUT_MODE_DETECTED = 1 << 1;
-constexpr uint8_t INPUT_MODE_ACCEPTED = 1 << 2;
-constexpr uint8_t INPUT_MODE_CAP_PLAYER = 1 << 0;
-constexpr uint8_t INPUT_MODE_CAP_KEYBOARD_CODES = 1 << 1;
+	// Page 2 Input modes: flags, capabilities
+	constexpr uint8_t INPUT_MODE_LIT = 1 << 0;
+	constexpr uint8_t INPUT_MODE_DETECTED = 1 << 1;
+	constexpr uint8_t INPUT_MODE_ACCEPTED = 1 << 2;
+	constexpr uint8_t INPUT_MODE_CAP_PLAYER = 1 << 0;
+	constexpr uint8_t INPUT_MODE_CAP_KEYBOARD_CODES = 1 << 1;
 
-// Page 4 Boot holds: kinds (1 and 2 as REBOOT targets), flags, sources
-constexpr uint8_t HOLD_INPUT_MODE = 0;
-constexpr uint8_t HOLD_WEB_CONFIGURATOR = 1;
-constexpr uint8_t HOLD_UF2_BOOTLOADER = 2;
-constexpr uint8_t HOLD_LOCKED = 1 << 0;
-constexpr uint8_t HOLD_BUTTONS = 0;
-constexpr uint8_t HOLD_PINS = 1;
-constexpr uint8_t HOLD_ACTIONS = 3;
+	// Page 4 Boot holds: kinds (1 and 2 as REBOOT targets), flags, sources
+	constexpr uint8_t HOLD_INPUT_MODE = 0;
+	constexpr uint8_t HOLD_WEB_CONFIGURATOR = 1;
+	constexpr uint8_t HOLD_UF2_BOOTLOADER = 2;
+	constexpr uint8_t HOLD_LOCKED = 1 << 0;
+	constexpr uint8_t HOLD_BUTTONS = 0;
+	constexpr uint8_t HOLD_PINS = 1;
+	constexpr uint8_t HOLD_ACTIONS = 3;
 
-// Page 8 Summary flags
-constexpr uint8_t SUMMARY_WHITE_CHANNEL = 1 << 0;
-constexpr uint8_t SUMMARY_USB_HOST = 1 << 1;
+	// Page 8 Summary flags
+	constexpr uint8_t SUMMARY_WHITE_CHANNEL = 1 << 0;
+	constexpr uint8_t SUMMARY_USB_HOST = 1 << 1;
 
-// Page 9 Profiles flags
-constexpr uint8_t PROFILE_ENABLED = 1 << 0;
+	// Page 9 Profiles flags
+	constexpr uint8_t PROFILE_ENABLED = 1 << 0;
 
-// Page 10 Controls flags
-constexpr uint8_t CONTROL_DUPLICATED = 1 << 0;
-constexpr uint8_t CONTROL_LIT = 1 << 1;
+	// Page 10 Controls flags
+	constexpr uint8_t CONTROL_DUPLICATED = 1 << 0;
+	constexpr uint8_t CONTROL_LIT = 1 << 1;
 
-// Page 11 Keyboard mapping flags
-constexpr uint8_t KEYBOARD_MAPPING_SENDS_KEY = 1 << 0;
+	// Page 11 Keyboard mapping flags
+	constexpr uint8_t KEYBOARD_MAPPING_SENDS_KEY = 1 << 0;
 
-// Page 12 Lights flags
-constexpr uint8_t LIGHT_DUPLICATED = 1 << 0;
+	// Page 12 Lights flags
+	constexpr uint8_t LIGHT_DUPLICATED = 1 << 0;
 
-// Page 13 Animations flags
-constexpr uint8_t ANIMATION_ENABLED = 1 << 0;
+	// Page 13 Animations flags
+	constexpr uint8_t ANIMATION_ENABLED = 1 << 0;
 
-// Page 14 Reactive LEDs flags
-constexpr uint8_t REACTIVE_LED_SHARED = 1 << 0;
+	// Page 14 Reactive LEDs flags
+	constexpr uint8_t REACTIVE_LED_SHARED = 1 << 0;
 
-// Events
-constexpr uint16_t EVENT_STATE_CHANGED = 1 << 0;
-constexpr uint16_t EVENTS_DEFINED = EVENT_STATE_CHANGED;
+	// Events
+	constexpr uint16_t EVENT_STATE_CHANGED = 1 << 0;
+	constexpr uint16_t EVENTS_DEFINED = EVENT_STATE_CHANGED;
 
-// Page 10 keys. GPIO pin p is key p; add-on input n is its base + n
-constexpr uint8_t KEY_TRIGGER = 0x80;  // Hall-effect trigger
-constexpr uint8_t KEY_EXPANDER = 0xC0; // PCF8575 pin
-constexpr uint16_t KEY_END = 0x100;
+	// Page 10 keys. GPIO pin p is key p; add-on input n is its base + n
+	constexpr uint8_t KEY_TRIGGER = 0x80;  // Hall-effect trigger
+	constexpr uint8_t KEY_EXPANDER = 0xC0; // PCF8575 pin
+	constexpr uint16_t KEY_END = 0x100;
 
-// None values, never equal to a key
-constexpr uint8_t PIN_NONE = 0xFF;
-constexpr uint16_t ACTION_NONE = 0x8000;
-constexpr uint16_t INDEX_NONE = 0xFFFF;
-constexpr uint8_t SLOT_NONE = 0xFF;
-constexpr uint8_t VALUE_NONE = 0xFF; // an 8-bit enumerated value, input mode or profile
-constexpr uint16_t ANIMATION_OFF = 0xFFFF;
+	// None values, never equal to a key
+	constexpr uint8_t PIN_NONE = 0xFF;
+	constexpr uint16_t ACTION_NONE = 0x8000;
+	constexpr uint16_t INDEX_NONE = 0xFFFF;
+	constexpr uint8_t SLOT_NONE = 0xFF;
+	constexpr uint8_t VALUE_NONE = 0xFF; // an 8-bit enumerated value, input mode or profile
+	constexpr uint16_t ANIMATION_OFF = 0xFFFF;
 
-// A gap this long between two clock checks is a core-0 stall (a settings
-// flash write stops core 0 and core 1 for hundreds of milliseconds); it is
-// not counted toward the keepalive or the lease.
-constexpr uint32_t STALL_US = 20000;
+	// A gap this long between two clock checks is a core-0 stall (a settings
+	// flash write stops core 0 and core 1 for hundreds of milliseconds); it is
+	// not counted toward the keepalive or the lease.
+	constexpr uint32_t STALL_US = 20000;
 
-// The state token's hash, 32-bit FNV-1a
-constexpr uint32_t FNV_OFFSET_BASIS = 2166136261u;
-constexpr uint32_t FNV_PRIME = 16777619u;
+	// The state token's hash, 32-bit FNV-1a
+	constexpr uint32_t FNV_OFFSET_BASIS = 2166136261u;
+	constexpr uint32_t FNV_PRIME = 16777619u;
 
-// While subscribed, page 1 fields changed outside the request path are
-// compared at this interval, so their event follows within it
-constexpr uint32_t WATCH_INTERVAL_US = 10000;
+	// While subscribed, page 1 fields changed outside the request path are
+	// compared at this interval, so their event follows within it
+	constexpr uint32_t WATCH_INTERVAL_US = 10000;
 
-inline void put16(uint8_t* p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
-inline void put32(uint8_t* p, uint32_t v) { put16(p, (uint16_t)v); put16(p + 2, (uint16_t)(v >> 16)); }
-inline uint16_t get16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-inline uint32_t get32(const uint8_t* p) { return get16(p) | ((uint32_t)get16(p + 2) << 16); }
-inline void setBit(uint8_t* bitmap, unsigned bit) { bitmap[bit / 8] |= (uint8_t)(1u << (bit % 8)); }
+	inline void put16(uint8_t* p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+	inline void put32(uint8_t* p, uint32_t v) { put16(p, (uint16_t)v); put16(p + 2, (uint16_t)(v >> 16)); }
+	inline uint16_t get16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
+	inline uint32_t get32(const uint8_t* p) { return get16(p) | ((uint32_t)get16(p + 2) << 16); }
+	inline void setBit(uint8_t* bitmap, unsigned bit) { bitmap[bit / 8] |= (uint8_t)(1u << (bit % 8)); }
 
+	// Page 0 - Identity. The firmware information of /api/getFirmwareVersion
+	// plus the version ID, one string per group
+	const char* const identityStrings[IDENTITY_GROUPS] = {
+		BOARD_CONFIG_LABEL, GP2040_BOARDCONFIG, GP2040PLATFORM, GP2040VERSION,
+		GP2040VERSIONID, GP2040BUILD, GP2040CONFIG, BOARD_CONFIG_FILE_NAME,
+	};
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -338,7 +362,7 @@ uint16_t HostLighting::lightCount() {
 	return (uint16_t)std::min<size_t>(n, 0xFFFF);
 }
 
-static uint8_t gridCoord(int v) {
+uint8_t HostLighting::gridCoord(int v) {
 	return (uint8_t)std::clamp(v, 0, 255);
 }
 
@@ -355,14 +379,14 @@ bool HostLighting::lightLeds(const Light& light, uint16_t& first, uint16_t& end)
 // ---------------------------------------------------------------------------
 // Frames
 
-static bool whiteChain() {
+bool HostLighting::whiteChain() {
 	LEDFormat_Proto format = Storage::getInstance().getLedOptions().ledFormat;
 	return (format == LEDFormat_Proto_LED_FORMAT_GRBW) || (format == LEDFormat_Proto_LED_FORMAT_RGBW);
 }
 
 // A wire pixel as stored. On a chain with a white emitter an RGB or RGB565
 // grey is stored as W alone, as RGB::value() maps it for the animations.
-static uint32_t decodePixel(const uint8_t* p, uint8_t format, bool white) {
+uint32_t HostLighting::decodePixel(const uint8_t* p, uint8_t format, bool white) {
 	uint8_t r, g, b;
 	if (format == PIXEL_RGBW)
 		return ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
@@ -384,7 +408,7 @@ static uint32_t decodePixel(const uint8_t* p, uint8_t format, bool white) {
 
 // Scaled channels in the chain's order. The packing must stay in step with
 // RGB::value() (animation.h).
-static inline uint32_t packPixel(uint32_t r, uint32_t g, uint32_t b, uint32_t w, int format) {
+uint32_t HostLighting::packPixel(uint32_t r, uint32_t g, uint32_t b, uint32_t w, int format) {
 	switch (format) {
 		case LED_FORMAT_GRB:  return (g << 16) | (r << 8) | b;
 		case LED_FORMAT_RGB:  return (r << 16) | (g << 8) | b;
@@ -567,7 +591,7 @@ uint8_t HostLighting::speedSteps() {
 	return ledsActive ? CYCLE_STEPS : 0;
 }
 
-static uint8_t speedByte(int32_t speed) {
+uint8_t HostLighting::speedByte(int32_t speed) {
 	return (uint8_t)std::clamp<int32_t>(speed, 0, 255);
 }
 
@@ -639,21 +663,10 @@ uint16_t HostLighting::animationIndex() {
 	return (index < 0) ? ANIMATION_OFF : (uint16_t)index;
 }
 
-static uint32_t storedProfile() {
-	return Storage::getInstance().getGamepadOptions().profileNumber;
-}
-
-// The profile the pin map was last built from (GP2040::getReinitGamepad).
-// The pages report its mappings. A switch reaches it at the next
-// main-loop pass, with the token
-static uint32_t appliedProfile() {
-	return Storage::getInstance().GetGamepad()->lastReinitProfileNumber;
-}
-
 // The profile with the pin map a stored number puts in effect, as
 // Storage::setFunctionalPinMappings() selects. A number that is not an
 // enabled alternative profile means the base mapping, profile 1
-static uint8_t activeProfile(uint32_t number) {
+uint8_t HostLighting::activeProfile(uint32_t number) {
 	const ProfileOptions& profiles = Storage::getInstance().getProfileOptions();
 	if ((number >= 2) && (number <= profiles.gpioMappingsSets_count + 1u) &&
 			profiles.gpioMappingsSets[number - 2].enabled)
@@ -661,7 +674,7 @@ static uint8_t activeProfile(uint32_t number) {
 	return 1;
 }
 
-static uint8_t playerNumber() {
+uint8_t HostLighting::playerNumber() {
 	uint32_t player = Storage::getInstance().GetProcessedGamepad()->auxState.playerID.value;
 	return (uint8_t)std::min<uint32_t>(player, 255);
 }
@@ -670,13 +683,13 @@ static uint8_t playerNumber() {
 // Input modes (page 2), from the InputMode attribute table (inputmodes.h)
 
 // Every InputMode but the config mode, which REBOOT target 1 enters
-static bool listedInputMode(const InputModeAttributes& mode) {
+bool HostLighting::listedInputMode(const InputModeAttributes& mode) {
 	return mode.mode != INPUT_MODE_CONFIG;
 }
 
 // A listed mode with a driver, one that requires the USB host peripheral only
 // while it is enabled, as the web configurator allows
-static bool acceptedInputMode(const InputModeAttributes& mode) {
+bool HostLighting::acceptedInputMode(const InputModeAttributes& mode) {
 	return listedInputMode(mode) && (mode.capabilities & INPUT_MODE_DRIVER) &&
 		((mode.usbHost != INPUT_MODE_USB_HOST_REQUIRED) || PeripheralManager::getInstance().isUSBEnabled(0));
 }
@@ -762,62 +775,62 @@ static constexpr EnumNames nameEnums[] = {
 
 namespace {
 
-constexpr char upperCase(char c) {
-	return ((c >= 'a') && (c <= 'z')) ? (char)(c - 'a' + 'A') : c;
-}
-
-constexpr bool sameKey(const char* field, const char* action) {
-	return (*field == 0) ? (*action == 0) : ((upperCase(*field) == *action) && sameKey(field + 1, action + 1));
-}
-
-// The button a field maps, the name after keyDpad or keyButton
-constexpr const char* keyButton(const char* field) {
-	return hasPrefix(field, "keyDpad") ? field + sizeof("keyDpad") - 1
-		: (hasPrefix(field, "keyButton") ? field + sizeof("keyButton") - 1 : nullptr);
-}
-
-// The BUTTON_PRESS_ action of a field's button; NONE when there is none
-constexpr int16_t keyboardAction(const char* field) {
-	const char* button = keyButton(field);
-	for (const EnumName& entry : actionNames) {
-		if ((button != nullptr) && hasPrefix(entry.name, "BUTTON_PRESS_")
-				&& sameKey(button, entry.name + sizeof("BUTTON_PRESS_") - 1))
-			return entry.value;
+	constexpr char upperCase(char c) {
+		return ((c >= 'a') && (c <= 'z')) ? (char)(c - 'a' + 'A') : c;
 	}
-	return (int16_t)GpioAction::NONE;
-}
 
-struct KeyboardMappingField {
-	int16_t action;
-	uint8_t KeyboardMapping::* code;
-};
-
-#define HOST_LIGHTING_KEYBOARD_FIELD(parent, atype, htype, ltype, name, tag, other) \
-{ keyboardAction(#name), &KeyboardMapping::name },
-constexpr KeyboardMappingField keyboardMappingFields[] = { KeyboardMapping_FIELDLIST(HOST_LIGHTING_KEYBOARD_FIELD, unused) };
-#undef HOST_LIGHTING_KEYBOARD_FIELD
-constexpr uint8_t KEYBOARD_MAPPING_FIELDS = sizeof(keyboardMappingFields) / sizeof(keyboardMappingFields[0]);
-
-constexpr bool keyboardMappingNamed() {
-	for (const KeyboardMappingField& field : keyboardMappingFields) {
-		if (field.action == (int16_t)GpioAction::NONE)
-			return false;
+	constexpr bool sameKey(const char* field, const char* action) {
+		return (*field == 0) ? (*action == 0) : ((upperCase(*field) == *action) && sameKey(field + 1, action + 1));
 	}
-	return true;
-}
-static_assert(keyboardMappingNamed(), "each KeyboardMapping field names the BUTTON_PRESS_ action of its button");
 
-// Page 10 actions join page 11, so each action has at most one field
-constexpr bool keyboardMappingUnique() {
-	for (uint8_t i = 0; i < KEYBOARD_MAPPING_FIELDS; i++) {
-		for (uint8_t j = i + 1; j < KEYBOARD_MAPPING_FIELDS; j++) {
-			if (keyboardMappingFields[i].action == keyboardMappingFields[j].action)
+	// The button a field maps, the name after keyDpad or keyButton
+	constexpr const char* keyButton(const char* field) {
+		return hasPrefix(field, "keyDpad") ? field + sizeof("keyDpad") - 1
+			: (hasPrefix(field, "keyButton") ? field + sizeof("keyButton") - 1 : nullptr);
+	}
+
+	// The BUTTON_PRESS_ action of a field's button; NONE when there is none
+	constexpr int16_t keyboardAction(const char* field) {
+		const char* button = keyButton(field);
+		for (const EnumName& entry : actionNames) {
+			if ((button != nullptr) && hasPrefix(entry.name, "BUTTON_PRESS_")
+					&& sameKey(button, entry.name + sizeof("BUTTON_PRESS_") - 1))
+				return entry.value;
+		}
+		return (int16_t)GpioAction::NONE;
+	}
+
+	struct KeyboardMappingField {
+		int16_t action;
+		uint8_t KeyboardMapping::* code;
+	};
+
+	#define HOST_LIGHTING_KEYBOARD_FIELD(parent, atype, htype, ltype, name, tag, other) \
+	{ keyboardAction(#name), &KeyboardMapping::name },
+	constexpr KeyboardMappingField keyboardMappingFields[] = { KeyboardMapping_FIELDLIST(HOST_LIGHTING_KEYBOARD_FIELD, unused) };
+	#undef HOST_LIGHTING_KEYBOARD_FIELD
+	constexpr uint8_t KEYBOARD_MAPPING_FIELDS = sizeof(keyboardMappingFields) / sizeof(keyboardMappingFields[0]);
+
+	constexpr bool keyboardMappingNamed() {
+		for (const KeyboardMappingField& field : keyboardMappingFields) {
+			if (field.action == (int16_t)GpioAction::NONE)
 				return false;
 		}
+		return true;
 	}
-	return true;
-}
-static_assert(keyboardMappingUnique(), "each action has at most one KeyboardMapping field");
+	static_assert(keyboardMappingNamed(), "each KeyboardMapping field names the BUTTON_PRESS_ action of its button");
+
+	// Page 10 actions join page 11, so each action has at most one field
+	constexpr bool keyboardMappingUnique() {
+		for (uint8_t i = 0; i < KEYBOARD_MAPPING_FIELDS; i++) {
+			for (uint8_t j = i + 1; j < KEYBOARD_MAPPING_FIELDS; j++) {
+				if (keyboardMappingFields[i].action == keyboardMappingFields[j].action)
+					return false;
+			}
+		}
+		return true;
+	}
+	static_assert(keyboardMappingUnique(), "each action has at most one KeyboardMapping field");
 
 } // namespace
 
@@ -840,20 +853,19 @@ struct HostLighting::Writer {
 };
 
 // Hall-effect triggers the add-on scans, one bit per trigger
-// (HETriggerAddon::isTriggerScanned)
-static uint32_t triggersScanned() {
+uint32_t HostLighting::triggersScanned() {
 	const HETriggerOptions& options = Storage::getInstance().getAddonOptions().heTriggerOptions;
 	int32_t channels = options.muxChannels;
 	if (!options.enabled || ((channels != 1) && (channels != 4) && (channels != 8) && (channels != 16)))
 		return 0;
 	uint32_t scanned = 0;
-	for (uint32_t i = 0; i < HETRIGGER_COUNT; i++)
-		scanned |= HETriggerAddon::isTriggerScanned(options, i) ? (1u << i) : 0;
+	for (uint32_t i = 0; i < MAX_HETRIGGER_COUNT; i++)
+		scanned |= isTriggerScanned(options, i) ? (1u << i) : 0;
 	return scanned;
 }
 
 // Expander pins, while the PCF8575 add-on is loaded
-static uint8_t expanderTotal(bool loaded) {
+uint8_t HostLighting::expanderTotal(bool loaded) {
 	const PCF8575Options& options = Storage::getInstance().getAddonOptions().pcf8575Options;
 	const uint8_t size = sizeof(options.pins) / sizeof(options.pins[0]);
 	return !loaded ? 0 : (uint8_t)std::min<uint32_t>(options.pins_count, size);
@@ -861,7 +873,7 @@ static uint8_t expanderTotal(bool loaded) {
 
 // Whether a key is a Hall-effect trigger the add-on scans
 bool HostLighting::isScannedTriggerKey(uint16_t key) {
-	return (key >= KEY_TRIGGER) && ((key - KEY_TRIGGER) < HETRIGGER_COUNT) &&
+	return (key >= KEY_TRIGGER) && ((key - KEY_TRIGGER) < MAX_HETRIGGER_COUNT) &&
 		(scannedTriggers & (1u << (key - KEY_TRIGGER)));
 }
 
@@ -871,7 +883,7 @@ int HostLighting::ownerKey(const Light& light) {
 	if (light.InputKey < 0)
 		return -1;
 	if (light.InputSource == LightInputSource::LightInputSource_HallEffect)
-		return ((light.InputIndex < HETRIGGER_COUNT) && isScannedTriggerKey(KEY_TRIGGER + light.InputIndex)) ?
+		return ((light.InputIndex < MAX_HETRIGGER_COUNT) && isScannedTriggerKey(KEY_TRIGGER + light.InputIndex)) ?
 			(int)KEY_TRIGGER + light.InputIndex : -1;
 	return (light.InputIndex < NUM_BANK0_GPIOS) ? (int)light.InputIndex : -1;
 }
@@ -889,7 +901,7 @@ uint16_t HostLighting::nextKey(uint16_t key) {
 
 // The action of a key from nextKey(). An expander output mirrors a button
 // and is not an input.
-static GpioAction keyAction(uint16_t key) {
+GpioAction HostLighting::keyAction(uint16_t key) {
 	const AddonOptions& addons = Storage::getInstance().getAddonOptions();
 	if (key < KEY_TRIGGER)
 		return Storage::getInstance().getProfilePinMappings()[key].action;
@@ -913,10 +925,12 @@ void HostLighting::controlInstance(uint16_t key, GpioAction action, uint16_t& in
 	}
 }
 
-static bool isControl(GpioAction action) { return (int)action > 0; }
+bool HostLighting::isControl(GpioAction action) {
+	return (int)action > 0;
+}
 
 // The button labels of the actions that press one button, nullptr for others
-static const char* buttonLabel(GpioAction action) {
+const char* HostLighting::buttonLabel(GpioAction action) {
 	static const char* const labels[] = {
 		"Up", "Down", "Left", "Right", "B1", "B2", "B3", "B4", "L1", "R1", "L2", "R2", "S1", "S2", "A1", "A2", "L3", "R3",
 	};
@@ -935,7 +949,7 @@ static const char* buttonLabel(GpioAction action) {
 }
 
 // Writes text, then a space and number when number is not 0, cut to size
-static void writeName(char* name, size_t size, const char* text, uint16_t number) {
+void HostLighting::writeName(char* name, size_t size, const char* text, uint16_t number) {
 	char digits[6];
 	uint8_t count = 0;
 	for (uint16_t n = number; n != 0; n /= 10)
@@ -1009,45 +1023,14 @@ bool HostLighting::controlKey(uint16_t index, uint16_t& key) {
 	return false;
 }
 
-struct HostLighting::ControlCounts {
-	uint16_t total = 0;
-	uint16_t lit = 0;
-};
-
-HostLighting::ControlCounts HostLighting::controlCounts() {
-	ControlCounts counts;
-	for (uint16_t k = 0; k != KEY_END; k = nextKey(k)) {
-		if (!isControl(keyAction(k)))
-			continue;
-		counts.total++;
-		// Lights follow GPIO pins and Hall-effect triggers
-		if ((k < NUM_BANK0_GPIOS) && (litPins & (1ULL << k)))
-			counts.lit++;
-		else if ((k >= KEY_TRIGGER) && (k < KEY_EXPANDER) && (litTriggers & (1u << (k - KEY_TRIGGER))))
-			counts.lit++;
-	}
-	return counts;
-}
-
-// Page 0 - Identity. The firmware information of /api/getFirmwareVersion
-// plus the version ID, one string per group
-static const char* const identityStrings[IDENTITY_GROUPS] = {
-	BOARD_CONFIG_LABEL, GP2040_BOARDCONFIG, GP2040PLATFORM, GP2040VERSION,
-	GP2040VERSIONID, GP2040BUILD, GP2040CONFIG, BOARD_CONFIG_FILE_NAME,
-};
-
-static uint8_t identityWidth(uint8_t group) {
+uint8_t HostLighting::identityWidth(uint8_t group) {
 	size_t n = strlen(identityStrings[group]);
 	return (uint8_t)std::min<size_t>(n + 1, IDENTITY_STRING_MAX);
 }
 
 // Page 1 - State
-uint16_t HostLighting::oneRecord() { return 1; }
-
-// The D-pad mode Gamepad::process applies, from a held SUSTAIN_DP_MODE_* button
-// or else GamepadOptions.dpadMode
-static uint8_t dpadMode() {
-	return (uint8_t)Storage::getInstance().GetGamepad()->getActiveDpadMode();
+uint16_t HostLighting::oneRecord() {
+	return 1;
 }
 
 void HostLighting::stateRecord(uint16_t, uint16_t groups, Writer& w) {
@@ -1058,13 +1041,13 @@ void HostLighting::stateRecord(uint16_t, uint16_t groups, Writer& w) {
 		w.u8((uint8_t)((liveActive ? STATE_LIVE : 0) | ((shown != saved) ? STATE_UNSAVED : 0) |
 			(animationsIdle() ? STATE_IDLE : 0)));
 		w.u8((uint8_t)DriverManager::getInstance().getInputMode());
-		w.u8(activeProfile(appliedProfile()));
+		w.u8(activeProfile(Storage::getInstance().GetGamepad()->lastReinitProfileNumber));
 		w.u8(playerNumber());
 		w.u16(animationIndex());
 		w.u8(shown);
 		w.u8(takeoverNumber);
 		w.u8(saved);
-		w.u8(dpadMode());
+		w.u8((uint8_t)Storage::getInstance().GetGamepad()->getActiveDpadMode());
 	}
 	if (groups & (1 << 1)) {
 		uint8_t holder[HOLDER_SIZE];
@@ -1088,7 +1071,7 @@ uint16_t HostLighting::inputModeTotal() {
 
 // The authentication method the mode's driver uses: its GamepadOptions
 // setting, or the one method it supports; VALUE_NONE for a mode with none
-static uint8_t selectedAuthType(const InputModeAttributes& m) {
+uint8_t HostLighting::selectedAuthType(const InputModeAttributes& m) {
 	if (m.authSetting != nullptr)
 		return (uint8_t)(Storage::getInstance().getGamepadOptions().*m.authSetting);
 	for (uint8_t type = 0; type < 8; type++) {
@@ -1166,131 +1149,135 @@ void HostLighting::nameRecord(uint16_t index, uint16_t groups, Writer& w) {
 
 // Page 4 - Boot holds, in the order GP2040::getBootAction() and
 // getGpioMappedBootAction() check them
-
 namespace {
-
-// The GamepadOptions fields that pick the input mode of a button held alone at
-// boot, found by name as page 11's are: inputModeB1 is BUTTON_PRESS_B1. They
-// are int32, a mode below zero disabled.
-constexpr int16_t bootButtonAction(const char* field) {
-	const char* button = hasPrefix(field, "inputMode") ? field + sizeof("inputMode") - 1 : nullptr;
-	for (const EnumName& entry : actionNames) {
-		if ((button != nullptr) && (*button != 0) && hasPrefix(entry.name, "BUTTON_PRESS_")
-				&& sameKey(button, entry.name + sizeof("BUTTON_PRESS_") - 1))
-			return entry.value;
-	}
-	return (int16_t)GpioAction::NONE;
-}
-
-constexpr int32_t GamepadOptions::* int32Field(int32_t GamepadOptions::* field) { return field; }
-template <typename T>
-constexpr int32_t GamepadOptions::* int32Field(T GamepadOptions::*) { return nullptr; }
-
-struct GamepadOptionField {
-	const char* name;
-	int16_t action;
-	int32_t GamepadOptions::* mode;
-};
-
-#define HOST_LIGHTING_GAMEPAD_FIELD(parent, atype, htype, ltype, name, tag, other) \
-	{ #name, bootButtonAction(#name), int32Field(&GamepadOptions::name) },
-constexpr GamepadOptionField gamepadOptionFields[] = { GamepadOptions_FIELDLIST(HOST_LIGHTING_GAMEPAD_FIELD, unused) };
-#undef HOST_LIGHTING_GAMEPAD_FIELD
-
-constexpr bool isBootButton(const GamepadOptionField& field) {
-	return (field.action != (int16_t)GpioAction::NONE) && (field.mode != nullptr);
-}
-
-// Every inputMode<button> field is an int32 that names a BUTTON_PRESS_ action
-constexpr bool bootButtonsNamed() {
-	for (const GamepadOptionField& field : gamepadOptionFields) {
-		if (hasPrefix(field.name, "inputMode") && (field.name[sizeof("inputMode") - 1] != 0) && !isBootButton(field))
-			return false;
-	}
-	return true;
-}
-static_assert(bootButtonsNamed(), "each GamepadOptions inputMode<button> field is an int32 naming a BUTTON_PRESS_ action");
-
-constexpr uint8_t bootButtonCount() {
-	uint8_t n = 0;
-	for (const GamepadOptionField& field : gamepadOptionFields)
-		n += isBootButton(field) ? 1 : 0;
-	return n;
-}
-
-constexpr uint8_t BOOT_MAPPINGS = sizeof(BootModeOptions::inputModeMappings) / sizeof(InputModeMapping);
-
-// The UF2 bootloader and the web configurator, then the input modes
-constexpr uint8_t BOOT_HOLDS_MAX = 2 + ((bootButtonCount() > BOOT_MAPPINGS) ? bootButtonCount() : BOOT_MAPPINGS);
-
-struct BootHold {
-	uint8_t kind;
-	uint8_t mode;
-	uint8_t profile;
-	uint8_t flags;
-	uint8_t source;
-	int16_t actions[HOLD_ACTIONS];
-	uint64_t pins;
-};
-
-// The boot holds written so far, in page order
-struct BootHoldList {
-	BootHold* holds;
-	uint8_t n;
-
-	void add(uint8_t kind, uint8_t mode, uint8_t profile, bool locked, uint64_t pins,
-			int16_t first, int16_t second = (int16_t)ACTION_NONE, int16_t third = (int16_t)ACTION_NONE) {
-		holds[n++] = { kind, mode, profile, (uint8_t)(locked ? HOLD_LOCKED : 0),
-			(pins != 0) ? HOLD_PINS : HOLD_BUTTONS, { first, second, third }, pins };
+	constexpr uint8_t activeProfile(uint32_t number) {
+		const ProfileOptions& profiles = Storage::getInstance().getProfileOptions();
+		if ((number >= 2) && (number <= profiles.gpioMappingsSets_count + 1u) &&
+				profiles.gpioMappingsSets[number - 2].enabled)
+			return (uint8_t)number;
+		return 1;
 	}
 
-	// A hold into the config mode boots the web configurator
-	void addMode(int32_t mode, uint8_t profile, bool locked, uint64_t pins, int16_t action) {
-		if (mode == INPUT_MODE_CONFIG)
-			add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, profile, locked, pins, action);
-		else
-			add(HOLD_INPUT_MODE, (uint8_t)mode, profile, locked, pins, action);
+	// The GamepadOptions fields that pick the input mode of a button held alone at
+	// boot, found by name as page 11's are: inputModeB1 is BUTTON_PRESS_B1. They
+	// are int32, a mode below zero disabled.
+	constexpr int16_t bootButtonAction(const char* field) {
+		const char* button = hasPrefix(field, "inputMode") ? field + sizeof("inputMode") - 1 : nullptr;
+		for (const EnumName& entry : actionNames) {
+			if ((button != nullptr) && (*button != 0) && hasPrefix(entry.name, "BUTTON_PRESS_")
+					&& sameKey(button, entry.name + sizeof("BUTTON_PRESS_") - 1))
+				return entry.value;
+		}
+		return (int16_t)GpioAction::NONE;
 	}
-};
 
-// The profile a pin hold boots into. The board keeps the saved profile when the
-// mapping names none, or one Storage::setProfile() refuses.
-uint8_t bootProfile(uint32_t number) {
-	return (activeProfile(number) == number) ? (uint8_t)number : VALUE_NONE;
-}
+	constexpr int32_t GamepadOptions::* int32Field(int32_t GamepadOptions::* field) { return field; }
+	template <typename T>
+	constexpr int32_t GamepadOptions::* int32Field(T GamepadOptions::*) { return nullptr; }
 
-uint8_t bootHolds(BootHold* holds) {
-	Storage& storage = Storage::getInstance();
-	const BootModeOptions& boot = storage.getBootModeOptions();
-	const int16_t none = (int16_t)ACTION_NONE;
-	BootHoldList list = { holds, 0 };
-	if (boot.enabled) {
-		// Pins held exactly. A mask of zero, or a mapping's below zero, is unset
-		if (boot.usbModePinMask != 0)
-			list.add(HOLD_UF2_BOOTLOADER, VALUE_NONE, VALUE_NONE, false, boot.usbModePinMask, none);
-		if (boot.webConfigPinMask != 0)
-			list.add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, VALUE_NONE, false, boot.webConfigPinMask, none);
-		for (size_t i = 0; (i < boot.inputModeMappings_count) && (list.n < BOOT_HOLDS_MAX); i++) {
-			const InputModeMapping& mapping = boot.inputModeMappings[i];
-			if (mapping.pinMask > 0)
-				list.addMode(mapping.inputMode, bootProfile(mapping.profileNumber), false, (uint64_t)mapping.pinMask, none);
+	struct GamepadOptionField {
+		const char* name;
+		int16_t action;
+		int32_t GamepadOptions::* mode;
+	};
+
+	#define HOST_LIGHTING_GAMEPAD_FIELD(parent, atype, htype, ltype, name, tag, other) \
+		{ #name, bootButtonAction(#name), int32Field(&GamepadOptions::name) },
+	constexpr GamepadOptionField gamepadOptionFields[] = { GamepadOptions_FIELDLIST(HOST_LIGHTING_GAMEPAD_FIELD, unused) };
+	#undef HOST_LIGHTING_GAMEPAD_FIELD
+
+	constexpr bool isBootButton(const GamepadOptionField& field) {
+		return (field.action != (int16_t)GpioAction::NONE) && (field.mode != nullptr);
+	}
+
+	// Every inputMode<button> field is an int32 that names a BUTTON_PRESS_ action
+	constexpr bool bootButtonsNamed() {
+		for (const GamepadOptionField& field : gamepadOptionFields) {
+			if (hasPrefix(field.name, "inputMode") && (field.name[sizeof("inputMode") - 1] != 0) && !isBootButton(field))
+				return false;
+		}
+		return true;
+	}
+
+	constexpr uint8_t bootButtonCount() {
+		uint8_t n = 0;
+		for (const GamepadOptionField& field : gamepadOptionFields)
+			n += isBootButton(field) ? 1 : 0;
+		return n;
+	}
+
+	constexpr uint8_t BOOT_MAPPINGS = sizeof(BootModeOptions::inputModeMappings) / sizeof(InputModeMapping);
+
+	// The UF2 bootloader and the web configurator, then the input modes
+	constexpr uint8_t BOOT_HOLDS_MAX = 2 + ((bootButtonCount() > BOOT_MAPPINGS) ? bootButtonCount() : BOOT_MAPPINGS);
+
+	struct BootHold {
+		uint8_t kind;
+		uint8_t mode;
+		uint8_t profile;
+		uint8_t flags;
+		uint8_t source;
+		int16_t actions[HOLD_ACTIONS];
+		uint64_t pins;
+	};
+
+	// The boot holds written so far, in page order
+	struct BootHoldList {
+		BootHold* holds;
+		uint8_t n;
+
+		void add(uint8_t kind, uint8_t mode, uint8_t profile, bool locked, uint64_t pins,
+				int16_t first, int16_t second = (int16_t)ACTION_NONE, int16_t third = (int16_t)ACTION_NONE) {
+			holds[n++] = { kind, mode, profile, (uint8_t)(locked ? HOLD_LOCKED : 0),
+				(pins != 0) ? HOLD_PINS : HOLD_BUTTONS, { first, second, third }, pins };
+		}
+
+		// A hold into the config mode boots the web configurator
+		void addMode(int32_t mode, uint8_t profile, bool locked, uint64_t pins, int16_t action) {
+			if (mode == INPUT_MODE_CONFIG)
+				add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, profile, locked, pins, action);
+			else
+				add(HOLD_INPUT_MODE, (uint8_t)mode, profile, locked, pins, action);
+		}
+	};
+
+	// The profile a pin hold boots into. The board keeps the saved profile when the
+	// mapping names none, or one Storage::setProfile() refuses.
+	uint8_t bootProfile(uint32_t number) {
+		return (activeProfile(number) == number) ? (uint8_t)number : VALUE_NONE;
+	}
+
+	uint8_t bootHolds(BootHold* holds) {
+		Storage& storage = Storage::getInstance();
+		const BootModeOptions& boot = storage.getBootModeOptions();
+		const int16_t none = (int16_t)ACTION_NONE;
+		BootHoldList list = { holds, 0 };
+		if (boot.enabled) {
+			// Pins held exactly. A mask of zero, or a mapping's below zero, is unset
+			if (boot.usbModePinMask != 0)
+				list.add(HOLD_UF2_BOOTLOADER, VALUE_NONE, VALUE_NONE, false, boot.usbModePinMask, none);
+			if (boot.webConfigPinMask != 0)
+				list.add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, VALUE_NONE, false, boot.webConfigPinMask, none);
+			for (size_t i = 0; (i < boot.inputModeMappings_count) && (list.n < BOOT_HOLDS_MAX); i++) {
+				const InputModeMapping& mapping = boot.inputModeMappings[i];
+				if (mapping.pinMask > 0)
+					list.addMode(mapping.inputMode, bootProfile(mapping.profileNumber), false, (uint64_t)mapping.pinMask, none);
+			}
+			return list.n;
+		}
+		const ForcedSetupMode forced = storage.getForcedSetupOptions().mode;
+		const bool modeSwitchLocked = (forced == FORCED_SETUP_MODE_LOCK_MODE_SWITCH) || (forced == FORCED_SETUP_MODE_LOCK_BOTH);
+		const bool webConfigLocked = (forced == FORCED_SETUP_MODE_LOCK_WEB_CONFIG) || (forced == FORCED_SETUP_MODE_LOCK_BOTH);
+		list.add(HOLD_UF2_BOOTLOADER, VALUE_NONE, VALUE_NONE, false, 0,
+			GpioAction::BUTTON_PRESS_S1, GpioAction::BUTTON_PRESS_S2, GpioAction::BUTTON_PRESS_UP);
+		list.add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, VALUE_NONE, webConfigLocked, 0, GpioAction::BUTTON_PRESS_S2);
+		const GamepadOptions& gamepad = storage.getGamepadOptions();
+		for (const GamepadOptionField& field : gamepadOptionFields) {
+			if (isBootButton(field) && ((gamepad.*field.mode) >= 0))
+				list.addMode(gamepad.*field.mode, VALUE_NONE, modeSwitchLocked, 0, field.action);
 		}
 		return list.n;
 	}
-	const ForcedSetupMode forced = storage.getForcedSetupOptions().mode;
-	const bool modeSwitchLocked = (forced == FORCED_SETUP_MODE_LOCK_MODE_SWITCH) || (forced == FORCED_SETUP_MODE_LOCK_BOTH);
-	const bool webConfigLocked = (forced == FORCED_SETUP_MODE_LOCK_WEB_CONFIG) || (forced == FORCED_SETUP_MODE_LOCK_BOTH);
-	list.add(HOLD_UF2_BOOTLOADER, VALUE_NONE, VALUE_NONE, false, 0,
-		GpioAction::BUTTON_PRESS_S1, GpioAction::BUTTON_PRESS_S2, GpioAction::BUTTON_PRESS_UP);
-	list.add(HOLD_WEB_CONFIGURATOR, VALUE_NONE, VALUE_NONE, webConfigLocked, 0, GpioAction::BUTTON_PRESS_S2);
-	const GamepadOptions& gamepad = storage.getGamepadOptions();
-	for (const GamepadOptionField& field : gamepadOptionFields) {
-		if (isBootButton(field) && ((gamepad.*field.mode) >= 0))
-			list.addMode(gamepad.*field.mode, VALUE_NONE, modeSwitchLocked, 0, field.action);
-	}
-	return list.n;
-}
-
 } // namespace
 
 uint16_t HostLighting::bootHoldTotal() {
@@ -1372,12 +1359,31 @@ void HostLighting::controlRecord(uint16_t index, uint16_t groups, Writer& w) {
 	}
 }
 
-uint16_t HostLighting::controlTotal() { return controlCounts().total; }
+uint16_t HostLighting::controlTotal() {
+	return controlCounts().total;
+}
+
+HostLighting::ControlCounts HostLighting::controlCounts() {
+	ControlCounts counts;
+	for (uint16_t k = 0; k != KEY_END; k = nextKey(k)) {
+		if (!isControl(keyAction(k)))
+			continue;
+		counts.total++;
+		// Lights follow GPIO pins and Hall-effect triggers
+		if ((k < NUM_BANK0_GPIOS) && (litPins & (1ULL << k)))
+			counts.lit++;
+		else if ((k >= KEY_TRIGGER) && (k < KEY_EXPANDER) && (litTriggers & (1u << (k - KEY_TRIGGER))))
+			counts.lit++;
+	}
+	return counts;
+}
 
 // Page 11 - Keyboard mapping. The code is the low byte, as
 // KeyboardDriver::pressKey takes it. The flags mark the buttons the keyboard
 // interface sends as keys, none while it is not active
-uint16_t HostLighting::keyboardMappingTotal() { return KEYBOARD_MAPPING_FIELDS; }
+uint16_t HostLighting::keyboardMappingTotal() {
+	return KEYBOARD_MAPPING_FIELDS;
+}
 
 void HostLighting::keyboardMappingRecord(uint16_t index, uint16_t groups, Writer& w) {
 	const KeyboardMappingField& field = keyboardMappingFields[index];
@@ -1482,7 +1488,9 @@ void HostLighting::animationRecord(uint16_t index, uint16_t groups, Writer& w) {
 }
 
 // Page 14 - Reactive LEDs, the add-on's LEDs with a pin in its order
-uint16_t HostLighting::reactiveLEDTotal() { return reactiveLEDCount; }
+uint16_t HostLighting::reactiveLEDTotal() {
+	return reactiveLEDCount;
+}
 
 void HostLighting::reactiveLEDRecord(uint16_t index, uint16_t groups, Writer& w) {
 	const ReactiveLEDInfo& led = reactiveLEDInfo[reactiveLEDs[index]];
@@ -1498,19 +1506,19 @@ void HostLighting::reactiveLEDRecord(uint16_t index, uint16_t groups, Writer& w)
 	}
 }
 
-const HostLighting::PageDef HostLighting::pages[] = {
-	{ PAGE_STATE, STATE_GROUPS, sizeof(STATE_GROUPS), &HostLighting::oneRecord, &HostLighting::stateRecord },
-	{ PAGE_INPUT_MODES, INPUT_MODE_GROUPS, sizeof(INPUT_MODE_GROUPS), &HostLighting::inputModeTotal, &HostLighting::inputModeRecord },
-	{ PAGE_NAMES, NAME_GROUPS, sizeof(NAME_GROUPS), &HostLighting::nameTotal, &HostLighting::nameRecord },
-	{ PAGE_BOOT_HOLDS, BOOT_HOLD_GROUPS, sizeof(BOOT_HOLD_GROUPS), &HostLighting::bootHoldTotal, &HostLighting::bootHoldRecord },
-	{ PAGE_SUMMARY, SUMMARY_GROUPS, sizeof(SUMMARY_GROUPS), &HostLighting::oneRecord, &HostLighting::summaryRecord },
-	{ PAGE_PROFILES, PROFILE_GROUPS, sizeof(PROFILE_GROUPS), &HostLighting::profileTotal, &HostLighting::profileRecord },
-	{ PAGE_CONTROLS, CONTROL_GROUPS, sizeof(CONTROL_GROUPS), &HostLighting::controlTotal, &HostLighting::controlRecord },
-	{ PAGE_KEYBOARD_MAPPING, KEYBOARD_MAPPING_GROUPS, sizeof(KEYBOARD_MAPPING_GROUPS), &HostLighting::keyboardMappingTotal, &HostLighting::keyboardMappingRecord },
-	{ PAGE_LIGHTS, LIGHT_GROUPS, sizeof(LIGHT_GROUPS), &HostLighting::lightCount, &HostLighting::lightRecord },
-	{ PAGE_ANIMATIONS, ANIMATION_GROUPS, sizeof(ANIMATION_GROUPS), &HostLighting::animationTotal, &HostLighting::animationRecord },
-	{ PAGE_REACTIVE_LEDS, REACTIVE_LED_GROUPS, sizeof(REACTIVE_LED_GROUPS), &HostLighting::reactiveLEDTotal, &HostLighting::reactiveLEDRecord },
-};
+void HostLighting::setupPages() {
+	pages.push_back({ PAGE_STATE, STATE_GROUPS, sizeof(STATE_GROUPS), &HostLighting::oneRecord, &HostLighting::stateRecord });
+	pages.push_back({ PAGE_INPUT_MODES, INPUT_MODE_GROUPS, sizeof(INPUT_MODE_GROUPS), &HostLighting::inputModeTotal, &HostLighting::inputModeRecord });
+	pages.push_back({ PAGE_NAMES, NAME_GROUPS, sizeof(NAME_GROUPS), &HostLighting::nameTotal, &HostLighting::nameRecord });
+	pages.push_back({ PAGE_BOOT_HOLDS, BOOT_HOLD_GROUPS, sizeof(BOOT_HOLD_GROUPS), &HostLighting::bootHoldTotal, &HostLighting::bootHoldRecord });
+	pages.push_back({ PAGE_SUMMARY, SUMMARY_GROUPS, sizeof(SUMMARY_GROUPS), &HostLighting::oneRecord, &HostLighting::summaryRecord });
+	pages.push_back({ PAGE_PROFILES, PROFILE_GROUPS, sizeof(PROFILE_GROUPS), &HostLighting::profileTotal, &HostLighting::profileRecord });
+	pages.push_back({ PAGE_CONTROLS, CONTROL_GROUPS, sizeof(CONTROL_GROUPS), &HostLighting::controlTotal, &HostLighting::controlRecord });
+	pages.push_back({ PAGE_KEYBOARD_MAPPING, KEYBOARD_MAPPING_GROUPS, sizeof(KEYBOARD_MAPPING_GROUPS), &HostLighting::keyboardMappingTotal, &HostLighting::keyboardMappingRecord });
+	pages.push_back({ PAGE_LIGHTS, LIGHT_GROUPS, sizeof(LIGHT_GROUPS), &HostLighting::lightCount, &HostLighting::lightRecord });
+	pages.push_back({ PAGE_ANIMATIONS, ANIMATION_GROUPS, sizeof(ANIMATION_GROUPS), &HostLighting::animationTotal, &HostLighting::animationRecord });
+	pages.push_back({ PAGE_REACTIVE_LEDS, REACTIVE_LED_GROUPS, sizeof(REACTIVE_LED_GROUPS), &HostLighting::reactiveLEDTotal, &HostLighting::reactiveLEDRecord });
+}
 
 const HostLighting::PageDef* HostLighting::findPage(uint8_t number) {
 	for (const PageDef& page : pages) {
@@ -1554,7 +1562,7 @@ bool HostLighting::speedsChanged() {
 uint32_t HostLighting::currentToken() {
 	if (speedsChanged())
 		tokenStale = true;
-	const uint32_t profile = appliedProfile();
+	const uint32_t profile = Storage::getInstance().GetGamepad()->lastReinitProfileNumber;
 	if (profile != hashedProfile) {
 		hashedProfile = profile;
 		tokenStale = true;
@@ -1676,13 +1684,13 @@ void HostLighting::endSession() {
 
 // Records those fields as page 1 shows them now; true when any changed
 bool HostLighting::noteState() {
-	uint8_t profile = activeProfile(appliedProfile());
+	uint8_t profile = activeProfile(Storage::getInstance().GetGamepad()->lastReinitProfileNumber);
 	uint8_t player = playerNumber();
 	uint16_t animation = animationIndex();
 	uint8_t brightness = shownBrightness();
 	uint8_t saved = savedBrightness();
 	bool idle = animationsIdle();
-	uint8_t dpad = dpadMode();
+	uint8_t dpad = (uint8_t)Storage::getInstance().GetGamepad()->getActiveDpadMode();
 	uint32_t token = currentToken();
 	bool changed = (profile != seenProfile) || (player != seenPlayer) || (animation != seenAnimation) ||
 		(brightness != seenBrightness) || (saved != seenSaved) || (idle != seenIdle) ||
@@ -1727,14 +1735,13 @@ void HostLighting::drain() {
 
 // ---------------------------------------------------------------------------
 // Commands
-
-static uint8_t invalid(uint8_t* reply, uint8_t offset) {
+uint8_t HostLighting::invalid(uint8_t* reply, uint8_t offset) {
 	reply[INVALID_OFFSET] = offset;
 	return STATUS_INVALID;
 }
 
 // Offset of the first byte of magic that differs, 0 when all match
-static uint8_t magicMismatch(const uint8_t* req, const char* magic) {
+uint8_t HostLighting::magicMismatch(const uint8_t* req, const char* magic) {
 	for (uint8_t i = 0; i < 4; i++) {
 		if (req[REQUEST_MAGIC + i] != (uint8_t)magic[i])
 			return (uint8_t)(REQUEST_MAGIC + i);
@@ -1952,8 +1959,13 @@ uint8_t HostLighting::stageCommand(const uint8_t* req, uint8_t* reply, bool unst
 	return STATUS_OK;
 }
 
-uint8_t HostLighting::cmdStage(const uint8_t* req, uint8_t* reply) { return stageCommand(req, reply, false); }
-uint8_t HostLighting::cmdUnstage(const uint8_t* req, uint8_t* reply) { return stageCommand(req, reply, true); }
+uint8_t HostLighting::cmdStage(const uint8_t* req, uint8_t* reply) {
+	return stageCommand(req, reply, false);
+}
+
+uint8_t HostLighting::cmdUnstage(const uint8_t* req, uint8_t* reply) {
+	return stageCommand(req, reply, true);
+}
 
 uint8_t HostLighting::cmdFill(const uint8_t* req, uint8_t* reply) {
 	uint8_t format = (uint8_t)(req[FILL_FORMAT] >> 4);
@@ -1982,7 +1994,7 @@ uint8_t HostLighting::cmdRelease(const uint8_t*, uint8_t*) {
 
 uint8_t HostLighting::cmdSetProfile(const uint8_t* req, uint8_t* reply) {
 	Storage& storage = Storage::getInstance();
-	if (req[SET_PROFILE_NUMBER] == activeProfile(storedProfile()))
+	if (req[SET_PROFILE_NUMBER] == activeProfile(Storage::getInstance().getGamepadOptions().profileNumber))
 		return STATUS_OK;
 	if (!storage.setProfile(req[SET_PROFILE_NUMBER]))
 		return invalid(reply, SET_PROFILE_NUMBER);
@@ -2084,8 +2096,8 @@ uint8_t HostLighting::cmdSetKeyboardMapping(const uint8_t* req, uint8_t* reply) 
 		return invalid(reply, SET_KEYBOARD_MAPPING_FIRST);
 	if ((count == 0) || (count > (uint16_t)(KEYBOARD_MAPPING_FIELDS - first)))
 		return invalid(reply, SET_KEYBOARD_MAPPING_COUNT);
-	const uint32_t applied = appliedProfile();
-	if ((storedProfile() != applied) || (req[SET_KEYBOARD_MAPPING_PROFILE] != activeProfile(applied)))
+	const uint32_t applied = Storage::getInstance().GetGamepad()->lastReinitProfileNumber;
+	if ((Storage::getInstance().getGamepadOptions().profileNumber != applied) || (req[SET_KEYBOARD_MAPPING_PROFILE] != activeProfile(applied)))
 		return STATUS_STALE;
 	KeyboardMapping& mapping = Storage::getInstance().getActiveKeyboardMapping();
 	bool changed = false;
@@ -2134,26 +2146,26 @@ uint8_t HostLighting::cmdReboot(const uint8_t* req, uint8_t* reply) {
 	return STATUS_OK;
 }
 
-const HostLighting::Command HostLighting::commands[] = {
-	{ CMD_HELLO, &HostLighting::cmdHello },
-	{ CMD_GET_PAGE, &HostLighting::cmdGetPage },
-	{ CMD_CLAIM, &HostLighting::cmdClaim },
-	{ CMD_CONFIGURE, &HostLighting::cmdConfigure },
-	{ CMD_SUBSCRIBE, &HostLighting::cmdSubscribe },
-	{ CMD_STAGE, &HostLighting::cmdStage },
-	{ CMD_UNSTAGE, &HostLighting::cmdUnstage },
-	{ CMD_FILL, &HostLighting::cmdFill },
-	{ CMD_CLEAR, &HostLighting::cmdClear },
-	{ CMD_COMMIT, &HostLighting::cmdCommit },
-	{ CMD_RELEASE, &HostLighting::cmdRelease },
-	{ CMD_SET_PROFILE, &HostLighting::cmdSetProfile },
-	{ CMD_SET_ANIMATION, &HostLighting::cmdSetAnimation },
-	{ CMD_SET_ANIMATION_SPEED, &HostLighting::cmdSetAnimationSpeed },
-	{ CMD_SET_BRIGHTNESS, &HostLighting::cmdSetBrightness },
-	{ CMD_SET_KEYBOARD_MAPPING, &HostLighting::cmdSetKeyboardMapping },
-	{ CMD_SET_INPUT_MODE, &HostLighting::cmdSetInputMode },
-	{ CMD_REBOOT, &HostLighting::cmdReboot },
-};
+void HostLighting::setupCommands() {
+	commands.push_back(	{ CMD_HELLO, &HostLighting::cmdHello });
+	commands.push_back(	{ CMD_GET_PAGE, &HostLighting::cmdGetPage });
+	commands.push_back(	{ CMD_CLAIM, &HostLighting::cmdClaim });
+	commands.push_back(	{ CMD_CONFIGURE, &HostLighting::cmdConfigure });
+	commands.push_back(	{ CMD_SUBSCRIBE, &HostLighting::cmdSubscribe });
+	commands.push_back(	{ CMD_STAGE, &HostLighting::cmdStage });
+	commands.push_back(	{ CMD_UNSTAGE, &HostLighting::cmdUnstage });
+	commands.push_back(	{ CMD_FILL, &HostLighting::cmdFill });
+	commands.push_back(	{ CMD_CLEAR, &HostLighting::cmdClear });
+	commands.push_back(	{ CMD_COMMIT, &HostLighting::cmdCommit });
+	commands.push_back(	{ CMD_RELEASE, &HostLighting::cmdRelease });
+	commands.push_back(	{ CMD_SET_PROFILE, &HostLighting::cmdSetProfile });
+	commands.push_back(	{ CMD_SET_ANIMATION, &HostLighting::cmdSetAnimation });
+	commands.push_back(	{ CMD_SET_ANIMATION_SPEED, &HostLighting::cmdSetAnimationSpeed });
+	commands.push_back(	{ CMD_SET_BRIGHTNESS, &HostLighting::cmdSetBrightness });
+	commands.push_back(	{ CMD_SET_KEYBOARD_MAPPING, &HostLighting::cmdSetKeyboardMapping });
+	commands.push_back(	{ CMD_SET_INPUT_MODE, &HostLighting::cmdSetInputMode });
+	commands.push_back(	{ CMD_REBOOT, &HostLighting::cmdReboot });
+}
 
 // HELLO lists, and the dispatch runs, only the commands found here.
 // SET_KEYBOARD_MAPPING needs HostLightingOptions.allowKeyboardMappingChanges.
@@ -2168,7 +2180,9 @@ const HostLighting::Command* HostLighting::findCommand(uint8_t id) {
 	return nullptr;
 }
 
-bool HostLighting::commandImplemented(uint8_t command) { return findCommand(command) != nullptr; }
+bool HostLighting::commandImplemented(uint8_t command) {
+	return findCommand(command) != nullptr;
+}
 
 // A bus reset recorded by usbEvent() since the last call
 bool HostLighting::busResetSeen() {
@@ -2308,7 +2322,7 @@ void HostLighting::registerLights(const Lights& layout, uint16_t rateHz) {
 		if (light.InputKey < 0)
 			continue;
 		if (light.InputSource == LightInputSource::LightInputSource_HallEffect)
-			triggers |= (light.InputIndex < HETRIGGER_COUNT) ? (1u << light.InputIndex) : 0;
+			triggers |= (light.InputIndex < MAX_HETRIGGER_COUNT) ? (1u << light.InputIndex) : 0;
 		else if (light.InputIndex < NUM_BANK0_GPIOS)
 			pins |= 1ULL << light.InputIndex;
 	}
@@ -2549,6 +2563,8 @@ void HostLighting::usbSuspended() {
 void HostLighting::setup(bool expanderInputs) {
 	scannedTriggers = triggersScanned();
 	expanderKeys = expanderTotal(expanderInputs);
+	setupPages();
+	setupCommands();
 }
 
 void __not_in_flash_func(HostLighting::process)() {

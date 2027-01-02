@@ -10,8 +10,6 @@
 #include <algorithm>
 #include <math.h>
 
-#define ADC_MAX ((1 << 12) - 1) // 4095
-#define ADC_PIN_OFFSET ADC_BASE_PIN
 #define ANALOG_MAX 1.0f
 #define ANALOG_CENTER 0.5f
 #define ANALOG_MINIMUM 0.0f
@@ -19,26 +17,6 @@
 
 bool AnalogInput::available() {
     return Storage::getInstance().getAddonOptions().analogOptions.enabled;
-}
-
-bool AnalogInput::isAdcPin(Pin_t pin) {
-    return pin >= static_cast<Pin_t>(ADC_PIN_OFFSET) && pin < static_cast<Pin_t>(ADC_PIN_OFFSET + NUM_ADC_CHANNELS - 1);
-}
-
-uint16_t AnalogInput::readCalibrationSample(Pin_t pin) {
-    if (!isAdcPin(pin)) {
-        return 0;
-    }
-
-    adc_gpio_init(pin);
-    adc_select_input(pin - ADC_PIN_OFFSET);
-    uint32_t sum = 0;
-    
-    for (int i = 0; i < 16; i++) {
-        sum += adc_read();
-    }
-
-    return (sum + 8) / 16;
 }
 
 void AnalogInput::setup() {
@@ -96,8 +74,10 @@ void AnalogInput::setup() {
         adc_pairs[i].in_deadzone = std::clamp(adc_pairs[i].in_deadzone, ANALOG_MINIMUM, ANALOG_MAX - ANALOG_MIN_DEADZONE_BAND);
         adc_pairs[i].out_deadzone = std::clamp(adc_pairs[i].out_deadzone, adc_pairs[i].in_deadzone + ANALOG_MIN_DEADZONE_BAND, ANALOG_MAX);
         inverse_deadzone_span[i] = 1.0f / (adc_pairs[i].out_deadzone - adc_pairs[i].in_deadzone);
-        if (isValidPin(adc_pairs[i].x_pin)) samples[sampleCount++] = { (uint8_t)i, true, adc_pairs[i].x_pin_adc };
-        if (isValidPin(adc_pairs[i].y_pin)) samples[sampleCount++] = { (uint8_t)i, false, adc_pairs[i].y_pin_adc };
+        if (isValidPin(adc_pairs[i].x_pin))
+            samples[sampleCount++] = { (uint8_t)i, true, adc_pairs[i].x_pin_adc };
+        if (isValidPin(adc_pairs[i].y_pin))
+            samples[sampleCount++] = { (uint8_t)i, false, adc_pairs[i].y_pin_adc };
         adc_pairs[i].x_value = ANALOG_CENTER;
         adc_pairs[i].y_value = ANALOG_CENTER;
         adc_pairs[i].xy_magnitude = 0.0f;

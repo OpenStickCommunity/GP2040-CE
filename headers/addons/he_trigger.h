@@ -2,10 +2,7 @@
 #define _HE_Trigger_H
 
 #include "gpaddon.h"
-#include "addons/he_rapid_trigger.h"
-
-#define HETRIGGER_COUNT 32
-#define HETRIGGER_MUX_COUNT 4 // Multiplexers, one per muxADCPin0-3
+#include "helper.h"
 
 #ifndef HETRIGGER_ENABLED
 #define HETRIGGER_ENABLED 0
@@ -911,8 +908,11 @@
 #define HETRIGGER_HE31_RAPID HETRIGGER_DEFAULT_RAPID
 #endif
 
+// The bottom 5% of travel (or the noise band, if larger) counts as fully released.
+#define HE_RAPID_TRIGGER_RELEASED_ZONE_DIVISOR 20
+
 // HETrigger Module Name
-#define HETriggerAddonName "Hall Effect Trigger"
+#define HETriggerAddonName "HETrigger"
 
 class HETriggerAddon : public GPAddon {
 public:
@@ -923,22 +923,38 @@ public:
     virtual void postprocess(bool sent) {}
     virtual void reinit() {}
     virtual std::string name() { return HETriggerAddonName; }
-    void configModeProcess();
-    // Number of multiplexers scanned (HETRIGGER_COUNT / muxChannels, at most HETRIGGER_MUX_COUNT)
-    static int getMuxCount(int32_t muxChannels);
-    static bool isValidMuxChannels(int32_t muxChannels);
-    // True if the trigger is on a scanned multiplexer with an ADC pin
-    static bool isTriggerScanned(const HETriggerOptions & options, uint32_t index);
-private:
     void scan(bool applyActions);
+private:
+    struct HERapidTriggerState {
+        bool active;
+        bool engaged;    // inside the Rapid Trigger zone
+        int32_t extreme; // deepest point while active, shallowest while released
+    };
+
+    // Rapid Trigger for analog switches. Keep in sync with www/src/Addons/HERapidTrigger.ts.
+    // Positions are depths in ADC counts: 0 at idle, increasing as the switch is pressed.
+    struct HERapidTriggerConfig {
+        int32_t actuation;          // depth where the key first activates
+        int32_t pressSensitivity;   // downstroke distance to re-press inside the Rapid Trigger zone
+        int32_t releaseSensitivity; // upstroke distance to release inside the Rapid Trigger zone
+        int32_t noise;              // hysteresis around actuation and minimum sensitivity
+        int32_t travel;             // calibrated idle-to-pressed distance
+        bool rapidTrigger;
+        bool continuous;            // stay in the Rapid Trigger zone until fully released
+    };
+    
     void selectChannel(uint8_t mux, uint8_t channel);
     uint16_t emaSmoothing(uint16_t value, uint16_t previous);
+    void heRapidTriggerReset(HERapidTriggerState& state);
+    bool heRapidTriggerUpdate(HERapidTriggerState& state, const HERapidTriggerConfig& config, int32_t depth);
+
     int muxTotal;
     int selectPins;
-    Pin_t muxPinArray[HETRIGGER_MUX_COUNT];
-    Pin_t selectPinArray[HETRIGGER_MUX_COUNT][4]; // Select pins indexed by [mux][selectBit]
+    Pin_t muxPinArray[MAX_HETRIGGER_MUX_COUNT];
+    Pin_t selectPinArray[MAX_HETRIGGER_MUX_COUNT][4]; // Select pins indexed by [mux][selectBit]
 
     uint16_t emaSmoothingReads[32];
+    
     HERapidTriggerState triggerState[32];
     float emaSmoothingFactor;
 

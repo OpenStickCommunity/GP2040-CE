@@ -2296,7 +2296,7 @@ std::string getHETriggerVoltage()
 
     // Mux Channels determines how many select pins we use
     if (calibrationMuxChannels == 1) {
-        if ( id >= (uint32_t)HETriggerAddon::getMuxCount(1) ) {
+        if ( id >= (uint32_t)getMuxCount(1) ) {
             doc["error"] = "id out of range";
             return serialize_json(doc);
         }
@@ -2304,7 +2304,7 @@ std::string getHETriggerVoltage()
     } else if ( calibrationMuxChannels == 4) {
         uint32_t adcNum = id / 4;
         uint32_t channel = (id % 4);
-        if ( adcNum >= (uint32_t)HETriggerAddon::getMuxCount(4) ) {
+        if ( adcNum >= (uint32_t)getMuxCount(4) ) {
             doc["error"] = "id out of 4-channel mux range";
             return serialize_json(doc);
         }
@@ -2314,7 +2314,7 @@ std::string getHETriggerVoltage()
     } else if (calibrationMuxChannels == 8) {
         uint32_t adcNum = id / 8;
         uint32_t channel = (id % 8);
-        if ( adcNum >= (uint32_t)HETriggerAddon::getMuxCount(8) ) {
+        if ( adcNum >= (uint32_t)getMuxCount(8) ) {
             doc["error"] = "id out of 8-channel mux range";
             return serialize_json(doc);
         }
@@ -2325,7 +2325,7 @@ std::string getHETriggerVoltage()
     } else if (calibrationMuxChannels == 16) {
         uint32_t adcNum = id / 16;
         uint32_t channel = (id % 16);
-        if ( adcNum >= (uint32_t)HETriggerAddon::getMuxCount(16) ) {
+        if ( adcNum >= (uint32_t)getMuxCount(16) ) {
             doc["error"] = "id out of 16-channel mux range";
             return serialize_json(doc);
         }
@@ -2362,7 +2362,7 @@ std::string getHETriggerVoltage()
 // Reads every scanned trigger in one request for Quick Calibrate; unscanned triggers report -1.
 std::string getHETriggerVoltages()
 {
-    const size_t capacity = JSON_OBJECT_SIZE(2) + JSON_ARRAY_SIZE(HETRIGGER_COUNT);
+    const size_t capacity = JSON_OBJECT_SIZE(2) + JSON_ARRAY_SIZE(MAX_HETRIGGER_COUNT);
     DynamicJsonDocument doc(capacity);
 
     const uint32_t muxChannels = calibrationMuxChannels;
@@ -2377,13 +2377,13 @@ std::string getHETriggerVoltages()
             return serialize_json(doc);
     }
 
-    const uint32_t muxCount = HETriggerAddon::getMuxCount(muxChannels);
+    const uint32_t muxCount = getMuxCount(muxChannels);
     JsonArray voltages = doc.createNestedArray("voltages");
-    for (uint32_t id = 0; id < HETRIGGER_COUNT; id++) {
+    for (uint32_t id = 0; id < MAX_HETRIGGER_COUNT; id++) {
         const uint32_t mux = id / muxChannels;
         const uint32_t channel = id % muxChannels;
         const Pin_t adcPin = mux < muxCount ? calibrationADCPins[mux] : -1;
-        if (!AnalogInput::isAdcPin(adcPin)) {
+        if (!isAdcPin(adcPin)) {
             voltages.add(-1);
             continue;
         }
@@ -2781,7 +2781,7 @@ std::string setAddonOptions()
     HETriggerOptions& heTriggerOptions = Storage::getInstance().getAddonOptions().heTriggerOptions;
     docToValue(heTriggerOptions.enabled, doc, "HETriggerEnabled");
     docToValue(heTriggerOptions.muxChannels, doc, "muxChannels");
-    if (!HETriggerAddon::isValidMuxChannels(heTriggerOptions.muxChannels))
+    if (!isValidMuxChannels(heTriggerOptions.muxChannels))
         heTriggerOptions.muxChannels = HETRIGGER_MUX_CHANNELS;
     docToPin(heTriggerOptions.muxADCPin0, doc, "muxADCPin0");
     docToPin(heTriggerOptions.muxADCPin1, doc, "muxADCPin1");
@@ -3589,8 +3589,8 @@ std::string reboot() {
 
 static std::string getJoystickCalibrationSample(Pin_t pinX, Pin_t pinY) {
     DynamicJsonDocument doc(JSON_OBJECT_SIZE(8));
-    const bool validX = AnalogInput::isAdcPin(pinX);
-    const bool validY = AnalogInput::isAdcPin(pinY);
+    const bool validX = isAdcPin(pinX);
+    const bool validY = isAdcPin(pinY);
     if (!Storage::getInstance().getAddonOptions().analogOptions.enabled) {
         doc["success"] = false;
         doc["error"] = "analog is not enabled";
@@ -3602,8 +3602,8 @@ static std::string getJoystickCalibrationSample(Pin_t pinX, Pin_t pinY) {
         doc["success"] = true;
         doc["pinX"] = pinX;
         doc["pinY"] = pinY;
-        doc["x"] = AnalogInput::readCalibrationSample(pinX);
-        doc["y"] = AnalogInput::readCalibrationSample(pinY);
+        doc["x"] = readCalibrationSample(pinX);
+        doc["y"] = readCalibrationSample(pinY);
     }
     return serialize_json(doc);
 }
@@ -3633,7 +3633,7 @@ std::string getBoardDefinition() {
 
     JsonArray availablePins = picoPins.createNestedArray("availablePins");
     for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
-        if (AnalogInput::isAdcPin(pin)) analogPins.add(pin);
+        if (isAdcPin(pin)) analogPins.add(pin);
         availablePins.add(pin);
     }
 
