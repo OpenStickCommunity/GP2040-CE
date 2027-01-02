@@ -59,5 +59,4 @@ export default {
 	'controller-analog-axis-x': 'X +/- Axis',
 	'controller-analog-axis-y': 'Y +/- Axis',
 	'controller-analog-axis-trigger': 'Trigger',
-	'button-save': 'Save Controllers',
 };

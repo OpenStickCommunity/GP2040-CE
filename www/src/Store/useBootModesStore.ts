@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import isEqual from 'lodash/isEqual';
+
 import { INPUT_MODE_OPTIONS } from '../Data/InputBootModes';
 import WebApi, { baseUrl } from '../Services/WebApi';
 import { InputMode } from '@proto/enums';
@@ -26,7 +28,7 @@ type Actions = {
 	addBootMode: () => void;
 	removeBootMode: (key: string) => void;
 	fetchBootModeOptions: () => void;
-	saveBootModeOptions: (errorMessage: string) => void;
+	saveBootModeOptions: (errorMessage: string) => Promise<boolean>;
 	addPin: (key: string, gpioPin: number) => void;
 	removePin: (key: string, gpioPinIndex: number) => void;
 	setInputMode: (key: string, inputMode?: InputMode) => void;
@@ -86,6 +88,21 @@ function findDuplicates(bootModes: { [key: string]: BootModeMapping }) {
 	return Object.values(seen)
 		.filter((a) => a.length > 1)
 		.flat();
+}
+
+function toRequest({ bootModes, enabled }: State): APIResponseData {
+	return {
+		webConfigPinMask: setToMask(bootModes['webConfig'].pins),
+		usbModePinMask: setToMask(bootModes['usbMode'].pins),
+		enabled: enabled,
+		inputModeMappings: Object.entries(bootModes)
+			.filter(([k, _v], _i) => k.startsWith('inputMode-'))
+			.map(([_, m], _i) => ({
+				pinMask: setToMask(m.pins),
+				inputMode: m.inputMode === undefined ? 0 : m.inputMode,
+				profileNumber: m.profileIndex === undefined ? 0 : m.profileIndex + 1,
+			})),
+	};
 }
 
 const INITIAL_STATE = {
@@ -178,6 +195,10 @@ export const useBootModeStore = create<State & { actions: Actions }>()(
 				set((state) => ({
 					...state,
 					loadingBootModes: false,
+					dirty: false,
+					saveAttempted: false,
+					modesWithDuplicates: [],
+					errorMessage: undefined,
 					enabled: !!enabled,
 					bootModes: {
 						webConfig: {
@@ -196,26 +217,16 @@ export const useBootModeStore = create<State & { actions: Actions }>()(
 			},
 
 			saveBootModeOptions: async (errorMessage: string) => {
-				const { bootModes, enabled } = get();
+				const postData = toRequest(get());
 				set({ saveAttempted: true });
-				const postData: APIResponseData = {
-					webConfigPinMask: setToMask(bootModes['webConfig'].pins),
-					usbModePinMask: setToMask(bootModes['usbMode'].pins),
-					enabled: enabled,
-					inputModeMappings: Object.entries(bootModes)
-						.filter(([k, _v], _i) => k.startsWith('inputMode-'))
-						.map(([_, m], _i) => ({
-							pinMask: setToMask(m.pins),
-							inputMode: m.inputMode === undefined ? 0 : m.inputMode,
-							profileNumber:
-								m.profileIndex === undefined ? 0 : m.profileIndex + 1,
-						})),
-				};
 				try {
 					await WebApi.setBootModeOptions(postData);
-					set({ dirty: false });
+					// Changes made during the save are still unsaved
+					set((state) => ({ dirty: !isEqual(toRequest(state), postData) }));
+					return true;
 				} catch (error) {
 					set({ saveAttempted: true, errorMessage: errorMessage });
+					return false;
 				}
 			},
 

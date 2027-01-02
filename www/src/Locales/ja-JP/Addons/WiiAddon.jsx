@@ -44,5 +44,4 @@ export default {
 	'controller-analog-axis-x': 'X軸 +/-',
 	'controller-analog-axis-y': 'Y軸 +/-',
 	'controller-analog-axis-trigger': 'トリガー',
-	'button-save': 'コントローラを保存',
 };

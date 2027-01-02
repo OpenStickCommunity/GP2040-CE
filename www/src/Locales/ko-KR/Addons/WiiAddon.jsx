@@ -59,5 +59,4 @@ export default {
 	'controller-analog-axis-x': 'X +/- 축',
 	'controller-analog-axis-y': 'Y +/- 축',
 	'controller-analog-axis-trigger': '트리거',
-	'button-save': '컨트롤러 저장',
 };

@@ -52,7 +52,7 @@ export default {
 	'quick-calibration-instructions':
 		'Open this with all keys released. Press each key all the way down and let it go; it turns green once its full travel has been recorded. ' +
 		'Click Finish when you are done. Only green keys are updated, and the actuation point keeps the same share of travel. ' +
-		'Remember to click Save Trigger Values afterwards.',
+		'Remember to click Save afterwards.',
 	'quick-raw-label': 'Raw',
 	'quick-min-label': 'Min',
 	'quick-max-label': 'Max',
@@ -69,7 +69,6 @@ export default {
 	'finish-calibration-text': 'Finish Calibration',
 	'calibrate-idle-button': 'Calibrate Idle',
 	'calibrate-pressed-button': 'Calibrate Pressed',
-	'save-button': 'Save Trigger Values',
 	'manual-text': 'Manual Adjustments',
 	'restart-text': 'Restart',
 	'pressed-text': 'Pressed!',

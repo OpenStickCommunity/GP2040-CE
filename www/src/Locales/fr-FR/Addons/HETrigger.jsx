@@ -52,7 +52,7 @@ export default {
 	'quick-calibration-button': 'Calibration rapide ⚡',
 	'quick-calibration-header-text': 'Calibration rapide',
 	'quick-calibration-instructions':
-		"Ouvrez cette fenêtre avec tous les boutons relâchés. Enfoncez chaque bouton jusqu'en bas puis relâchez-le ; il devient vert une fois sa course complète enregistrée. Cliquez sur Terminer quand vous avez fini. Seuls les boutons verts sont mis à jour, et le point d'activation conserve la même proportion de la course. Pensez à cliquer ensuite sur Enregistrer les valeurs de déclenchement.",
+		"Ouvrez cette fenêtre avec tous les boutons relâchés. Enfoncez chaque bouton jusqu'en bas puis relâchez-le ; il devient vert une fois sa course complète enregistrée. Cliquez sur Terminer quand vous avez fini. Seuls les boutons verts sont mis à jour, et le point d'activation conserve la même proportion de la course. Pensez à cliquer ensuite sur Enregistrer.",
 	'quick-raw-label': 'Brut',
 	'quick-min-label': 'Min',
 	'quick-max-label': 'Max',
@@ -70,7 +70,6 @@ export default {
 	'finish-calibration-text': 'Terminer la calibration',
 	'calibrate-idle-button': 'Calibrer le repos',
 	'calibrate-pressed-button': 'Calibrer enfoncé',
-	'save-button': 'Enregistrer les valeurs de déclenchement',
 	'manual-text': 'Ajustements manuels',
 	'restart-text': 'Redémarrer',
 	'pressed-text': 'Enfoncé !',

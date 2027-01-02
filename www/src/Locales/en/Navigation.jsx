@@ -21,6 +21,7 @@ export default {
 	'reboot-modal-button-success-label': 'Done!',
 	'reboot-modal-label': 'Reboot?',
 	'reboot-modal-success': 'Done rebooting, this browser tab can now be closed.',
+	'reboot-modal-unsaved-warning': 'Press Save first, or changes will be lost.',
 	'resetSettings-label': 'Reset Settings',
 	'settings-label': 'Settings',
 };

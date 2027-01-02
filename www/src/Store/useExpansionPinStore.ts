@@ -1,19 +1,25 @@
 import { create } from 'zustand';
+import cloneDeep from 'lodash/cloneDeep';
 
 import WebApi from '../Services/WebApi';
 import { PinActionValues, PinDirectionValues } from '../Data/Pins';
 
+type Pins = {
+	[key: string]: [
+		{
+			[key: string]: {
+				option: PinActionValues;
+				direction: PinDirectionValues;
+			};
+		},
+	];
+};
+
 type State = {
-	pins: {
-		[key: string]: [
-			{
-				[key: string]: {
-					option: PinActionValues;
-					direction: PinDirectionValues;
-				};
-			},
-		];
-	};
+	pins: Pins;
+	// Last loaded or saved pins, for spotting unsaved edits. This is a copy, as
+	// the pin setters edit the lists in place.
+	savedPins: Pins;
 	loadingPins: boolean;
 };
 
@@ -34,7 +40,7 @@ type Actions = {
 	savePins: () => Promise<object>;
 };
 
-const INITIAL_STATE: State = {
+const INITIAL_STATE: Omit<State, 'savedPins'> = {
 	pins: {
 		pcf8575: [
 			{
@@ -62,12 +68,14 @@ const INITIAL_STATE: State = {
 
 const useExpansionPinStore = create<State & Actions>()((set, get) => ({
 	...INITIAL_STATE,
+	savedPins: cloneDeep(INITIAL_STATE.pins),
 	fetchPins: async () => {
 		set({ loadingPins: true });
 		const pins = await WebApi.getExpansionPins();
 		set((state) => ({
 			...state,
 			...pins,
+			savedPins: cloneDeep(pins?.pins ?? state.pins),
 			loadingPins: false,
 		}));
 	},
@@ -119,7 +127,12 @@ const useExpansionPinStore = create<State & Actions>()((set, get) => ({
 			};
 		});
 	},
-	savePins: async () => WebApi.setExpansionPins(get()),
+	savePins: async () => {
+		const savedPins = cloneDeep(get().pins);
+		const response = await WebApi.setExpansionPins({ pins: savedPins });
+		set({ savedPins });
+		return response;
+	},
 }));
 
 export default useExpansionPinStore;

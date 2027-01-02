@@ -1,4 +1,4 @@
-import { Alert, Button, Col, Container, Form, Row } from 'react-bootstrap';
+import { Button, Col, Container, Form, Row } from 'react-bootstrap';
 import { ReactNode, useContext, useEffect } from 'react';
 import Section from '../Components/Section';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,6 +8,8 @@ import {
 	useBootModeStoreActions,
 } from '../Store/useBootModesStore';
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
+import useSaveStore from '../Store/useSaveStore';
+import { useHeaderSave } from '../Hooks/useHeaderSave';
 import { INPUT_MODE_OPTIONS, InputModeOptions } from '../Data/InputBootModes';
 import { AppContext } from '../Contexts/AppContext';
 import CustomSelect from '../Components/CustomSelect';
@@ -314,9 +316,9 @@ export default function BootModeMappingPage() {
 	const enabled = useBootModeStore((state) => state.enabled);
 	const loadingBootModes = useBootModeStore((state) => state.loadingBootModes);
 	const bootModes = useBootModeStore((state) => state.bootModes);
-	const saveAttempted = useBootModeStore((state) => state.saveAttempted);
 	const dirty = useBootModeStore((state) => state.dirty);
 	const errorMessage = useBootModeStore((state) => state.errorMessage);
+	const reportSave = useSaveStore((state) => state.reportSave);
 
 	const {
 		addBootMode,
@@ -325,6 +327,7 @@ export default function BootModeMappingPage() {
 		clearErrors,
 		setEnabled,
 		setDirty,
+		validatePins,
 		validateRequired,
 	} = useBootModeStoreActions();
 
@@ -345,12 +348,19 @@ export default function BootModeMappingPage() {
 		k.startsWith('inputMode-'),
 	);
 
-	const handleSubmit = () => {
-		if (!validateRequired(t('BootModeMapping:required-validation-err'))) return;
-		saveBootModeOptions(t('BootModeMapping:generic-save-err'));
-	};
-
-	const showSaveMessage = !dirty && saveAttempted && errorMessage === undefined;
+	useHeaderSave(async () => {
+		if (
+			!validatePins(t('BootModeMapping:unique-validation-err')) ||
+			!validateRequired(t('BootModeMapping:required-validation-err'))
+		) {
+			reportSave('invalid');
+			return;
+		}
+		const success = await saveBootModeOptions(
+			t('BootModeMapping:generic-save-err'),
+		);
+		reportSave(success ? 'saved' : 'failed');
+	}, dirty);
 
 	return (
 		<div>
@@ -429,23 +439,8 @@ export default function BootModeMappingPage() {
 							)}
 						</Container>
 					))}
-				<div className="d-flex align-items-center gap-2">
-					<Button
-						onClick={handleSubmit}
-						disabled={!dirty || errorMessage !== undefined || showSaveMessage}
-					>
-						{t('Common:button-save-label')}
-					</Button>
-					{errorMessage && (
-						<div className="invalid-feedback d-block">
-							{errorMessage ? errorMessage : t('Common:saved-error-message')}
-						</div>
-					)}
-				</div>
-				{showSaveMessage && (
-					<Alert className="mt-2" variant="info">
-						{t('Common:saved-success-message')}
-					</Alert>
+				{errorMessage && (
+					<div className="invalid-feedback d-block">{errorMessage}</div>
 				)}
 			</Section>
 		</div>

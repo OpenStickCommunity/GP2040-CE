@@ -59,5 +59,4 @@ export default {
 	'controller-analog-axis-x': 'Eje X +/-',
 	'controller-analog-axis-y': 'Eje Y +/-',
 	'controller-analog-axis-trigger': 'Gatillo',
-	'button-save': 'Guardar Controladores',
 };

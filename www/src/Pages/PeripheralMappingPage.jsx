@@ -1,17 +1,19 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect } from 'react';
 import { AppContext } from '../Contexts/AppContext';
-import { Button, Form, FormCheck, FormSelect, Table } from 'react-bootstrap';
+import { Form, FormCheck, FormSelect, Table } from 'react-bootstrap';
 import { Formik, useFormikContext, getIn } from 'formik';
 import * as yup from 'yup';
 import { useTranslation } from 'react-i18next';
 import ContextualHelpOverlay from '../Components/ContextualHelpOverlay';
 
+import FormikHeaderSave from '../Components/FormikHeaderSave';
 import Section from '../Components/Section';
 import WebApi, { basePeripheralMapping } from '../Services/WebApi';
 import { PERIPHERAL_DEVICES } from '../Data/Peripherals';
 import boards from '../Data/Boards.json';
 
 import useBoardDefinition from '../Store/useBoardDefinitionStore';
+import useSaveStore from '../Store/useSaveStore';
 
 let peripheralFieldsSchema = {
 	peripheral: yup.object().shape(
@@ -65,7 +67,7 @@ const schema = yup
 	);
 
 const FormContext = () => {
-	const { values, setValues } = useFormikContext();
+	const { values, setValues, resetForm } = useFormikContext();
 	const { setLoading } = useContext(AppContext);
 
 	useEffect(() => {
@@ -75,10 +77,10 @@ const FormContext = () => {
 
 			const usb0 = peripheralOptions.peripheral.usb0;
 			usb0.dm = usb0.dp < 0 ? -1 : usb0.dp + (usb0.order ? -1 : 1);
-			setValues(peripheralOptions);
+			resetForm({ values: peripheralOptions });
 		}
 		fetchData();
-	}, [setValues]);
+	}, [resetForm]);
 
 	useEffect(() => {}, [values, setValues]);
 
@@ -87,7 +89,7 @@ const FormContext = () => {
 
 export default function PeripheralMappingPage() {
 	const { setButtonLabels, usedPins } = useContext(AppContext);
-	const [saveMessage, setSaveMessage] = useState('');
+	const reportSave = useSaveStore((state) => state.reportSave);
 
 	const { boardDefinition, getBoardDefinition } = useBoardDefinition();
 
@@ -110,11 +112,7 @@ export default function PeripheralMappingPage() {
 
 		const success = await WebApi.setPeripheralOptions(cleanValues);
 
-		setSaveMessage(
-			success
-				? t('Common:saved-success-message')
-				: t('Common:saved-error-message'),
-		);
+		reportSave(success ? 'saved' : 'failed');
 	};
 
 	const generatePeripheralDetails = (header, peripheral) => {
@@ -376,11 +374,8 @@ export default function PeripheralMappingPage() {
 									</Form.Group>
 								))}
 							</Section>
-							<Button type="submit">{t('Common:button-save-label')}</Button>
-							{saveMessage ? (
-								<span className="alert">{saveMessage}</span>
-							) : null}
 							<FormContext />
+							<FormikHeaderSave schema={schema} />
 						</Form>
 					</div>
 				)

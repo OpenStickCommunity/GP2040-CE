@@ -66,6 +66,8 @@ export const getProfilePins = (profile: PinsType) =>
 
 type State = {
 	profiles: PinsType[];
+	// Last loaded or saved profiles, for spotting unsaved edits
+	savedProfiles: PinsType[];
 	loadingProfiles: boolean;
 };
 
@@ -92,6 +94,7 @@ const INITIAL_STATE: State = {
 	profiles: [
 		// Profiles will be populated dynamically
 	],
+	savedProfiles: [],
 	loadingProfiles: false,
 };
 
@@ -121,6 +124,7 @@ const useProfilesStore = create<State & Actions>()((set, get) => ({
 		set((state) => ({
 			...state,
 			profiles: [baseProfile, ...profiles],
+			savedProfiles: [baseProfile, ...profiles],
 			loadingProfiles: false,
 		}));
 	},
@@ -161,9 +165,12 @@ const useProfilesStore = create<State & Actions>()((set, get) => ({
 			return { profiles };
 		}),
 	saveProfiles: async () => {
-		const [baseProfile, ...profiles] = get().profiles;
+		const savedProfiles = get().profiles;
+		const [baseProfile, ...profiles] = savedProfiles;
 		await WebApi.setPinMappings(baseProfile);
-		return WebApi.setProfileOptions(profiles);
+		const response = await WebApi.setProfileOptions(profiles);
+		set({ savedProfiles });
+		return response;
 	},
 	setPinInversionEnabled: (profileIndex, pinInversionEnabled) =>
 		set((state) => {

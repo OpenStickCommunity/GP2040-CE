@@ -52,7 +52,7 @@ export default {
 	'quick-calibration-instructions':
 		'すべてのボタンが未押下状態で開いてください。各ボタンを下死点まで押下してから離してください。ボタンの可動範囲が記録され緑になります。' +
 		'すべて完了したら完了ボタンを推してください。緑になったボタンのみ更新されます。作動点については同様の値が保持されます。' +
-		'完了後には必ず押下判定値保存ボタンを押してください。',
+		'完了後には必ず保存ボタンを押してください。',
 	'quick-calibrated-count': '{{total}} 中 {{count}} 個調整完了',
 	'quick-no-triggers': 'ADC端子にトリガーが有効なマルチプレクサ端子がありません',
 	'quick-read-error': 'ホールセンサトリガーの値を読み込めませんでした。',
@@ -66,7 +66,6 @@ export default {
 	'finish-calibration-text': '調整完了',
 	'calibrate-idle-button': '未押下状態調整',
 	'calibrate-pressed-button': '最大押下状態調整',
-	'save-button': '押下判定値保存',
 	'manual-text': '手動調整',
 	'restart-text': '再開',
 	'pressed-text': '押下！',

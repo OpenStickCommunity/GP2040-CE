@@ -1,6 +1,5 @@
 export default {
 	'header-text': '반응형 LED',
-	'button-save': 'LED 저장',
 	'led-panel-label': 'LED #{{index}}',
 	'led-pin-label': 'LED GPIO 핀',
 	'led-action-label': '동작',

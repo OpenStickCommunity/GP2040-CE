@@ -1,6 +1,5 @@
 export default {
 	'header-text': 'LEDs Reactivos',
-	'button-save': 'Guardar LEDs',
 	'led-panel-label': 'LED #{{index}}',
 	'led-pin-label': 'Pin GPIO LED',
 	'led-action-label': 'Acción',
