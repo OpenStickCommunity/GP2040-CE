@@ -46,7 +46,8 @@ void ReactiveLEDAddon::setup() {
         }
     }
 
-    // Host Lighting lists these LEDs and can stage their levels
+    // Host Lighting and the lighting report list these LEDs and can set
+    // their levels
     HostLighting::getInstance().registerReactiveLEDs(REACTIVE_LED_COUNT);
 }
 
@@ -55,17 +56,17 @@ void ReactiveLEDAddon::process() {
 
     uint32_t currUpdate = to_ms_since_boot(get_absolute_time());
 
-    // A live Host Lighting frame sets the LEDs it stages, scaled to the
-    // brightness range. An LED it stops staging shows its mode again.
+    // A live Host Lighting frame or the lighting report sets LEDs, scaled to
+    // the brightness range. The other LEDs show their modes.
     uint8_t hostLevels[REACTIVE_LED_COUNT];
-    bool staged[REACTIVE_LED_COUNT];
-    HostLighting::getInstance().reactiveLevels(hostLevels, staged, REACTIVE_LED_COUNT);
+    bool setByHost[REACTIVE_LED_COUNT];
+    HostLighting::getInstance().reactiveLevels(hostLevels, setByHost, REACTIVE_LED_COUNT);
 
     for (uint8_t led = 0; led < REACTIVE_LED_COUNT; led++) {
         if (!isValidPin(ledPins[led].pinNumber)) continue;
-        const bool released = hostStaged[led] && !staged[led];
-        hostStaged[led] = staged[led];
-        if (staged[led]) {
+        const bool released = wasSetByHost[led] && !setByHost[led];
+        wasSetByHost[led] = setByHost[led];
+        if (setByHost[led]) {
             pwm_set_gpio_level(ledPins[led].pinNumber, (uint16_t)(hostLevels[led] * REACTIVE_LED_MAX_BRIGHTNESS / 255));
             continue;
         }

@@ -143,7 +143,7 @@ export default {
 	'focus-mode-header-text': 'Focus Mode Configuration',
 	'host-lighting-header-text': 'Host Lighting Configuration',
 	'host-lighting-sub-header-text':
-		'For apps that support Host Lighting. They drive the RGB(W) LEDs over a dedicated USB interface in XInput, Keyboard, Generic HID and SInput modes, and can read the board and change its settings. On-board animations resume automatically when the app releases control or goes quiet. It does not need the Lighting Report add-on, which is intended for simpler lighting control.',
+		'For apps that support Host Lighting. They drive the RGB(W) and reactive LEDs over a dedicated USB interface in XInput, Keyboard, Generic HID and SInput modes, and can read the board and change its settings. On-board animations resume automatically when the app releases control or goes quiet. It does not need the Lighting Report add-on, which is intended for simpler lighting control.',
 	'host-lighting-xinput-mode-label': 'XInput Lighting',
 	'host-lighting-xinput-mode-off': 'Off (stock identity, console-safe)',
 	'host-lighting-xinput-mode-on': 'Always On (PC-only identity)',
@@ -156,7 +156,7 @@ export default {
 		'Changes apply only to the active input profile.',
 	'lighting-report-header-text': 'Lighting Report Configuration',
 	'lighting-report-sub-header-text':
-		"For lighting software that drives lights through standard HID output values. Adds a red, green and blue value for each light in XInput, Keyboard, Generic HID and SInput modes, named after its light and channel, such as B1 R. The board shows the values from the first report until USB suspends or resets. It does not need the Host Lighting add-on, which is intended for more advanced lighting control. If your lighting software supports Host Lighting, use that instead, as it finds the board's layout by itself.",
+		"For lighting software that drives lights through standard HID output values. Adds a red, green and blue value for each light in XInput, Keyboard, Generic HID and SInput modes, named after its light and channel, such as B1 R. Each reactive LED has one level, from 0 (off) to 255 (full brightness), such as B1 LED. The board shows the values from the first report until USB suspends or resets. It does not need the Host Lighting add-on, which is intended for more advanced lighting control. If your lighting software supports Host Lighting, use that instead, as it finds the board's layout by itself.",
 	'lighting-report-xinput-mode-label': 'XInput Lighting',
 	'lighting-report-xinput-mode-off': 'Off (stock identity, console-safe)',
 	'lighting-report-xinput-mode-on': 'Always On (PC-only identity)',

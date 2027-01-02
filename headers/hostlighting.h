@@ -79,10 +79,11 @@ public:
 	// lists those with a pin.
 	void registerReactiveLEDs(uint16_t count);
 
-	// Reactive LED add-on (core 1), each pass. Sets staged for each of the
-	// first count LEDs of ReactiveLEDOptions that a live host frame stages,
-	// and writes its level. None is staged outside a takeover.
-	void reactiveLevels(uint8_t* levels, bool* staged, uint16_t count);
+	// Reactive LED add-on (core 1), each pass. For each of the first count
+	// LEDs of ReactiveLEDOptions that a host sets, writes its level and makes
+	// setByHost true. A live host frame's staged levels come before the
+	// lighting report's.
+	void reactiveLevels(uint8_t* levels, bool* setByHost, uint16_t count);
 
 	// The lights for the lighting report (core 0), after registerLights(). A
 	// light's name is its control's button, numbered when several controls
@@ -90,6 +91,13 @@ public:
 	// for a control's later lights.
 	uint16_t getLightCount() { return lightCount(); }
 	void getLightName(uint16_t light, char* name, size_t size);
+
+	// The reactive LEDs for the lighting report (core 0), in page 14's order,
+	// after registerReactiveLEDs(). An LED is named after its button, such as
+	// B1 LED, numbered when several LEDs follow the button. One with no named
+	// button is LED #n, its number in the web configurator.
+	uint16_t getReactiveLEDCount() { return reactiveLEDTotal(); }
+	void getReactiveLEDName(uint16_t ordinal, char* name, size_t size);
 
 	const uint8_t* getReportDescriptor() override;
 	uint16_t getReportDescriptorLength() override;

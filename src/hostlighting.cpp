@@ -6,6 +6,7 @@
 #include "hostlighting.h"
 
 #include <algorithm>
+#include <stdio.h>
 #include <string.h>
 
 #include "pico/platform.h"
@@ -1008,6 +1009,32 @@ void HostLighting::getLightName(uint16_t light, char* name, size_t size) {
 			writeName(name, size, "Light", (uint16_t)(light + 1));
 			return;
 	}
+}
+
+void HostLighting::getReactiveLEDName(uint16_t ordinal, char* name, size_t size) {
+	if (ordinal >= reactiveLEDCount) {
+		writeName(name, size, "", 0);
+		return;
+	}
+	const uint8_t led = reactiveLEDs[ordinal];
+	const GpioAction action = reactiveLEDInfo[led].action;
+	const char* label = buttonLabel(action);
+	if (label == nullptr) {
+		// The first is LED #0, a number writeName() leaves out
+		snprintf(name, size, "LED #%u", led);
+		return;
+	}
+	uint16_t instance = 0, instances = 0;
+	for (uint16_t i = 0; i < reactiveLEDCount; i++) {
+		if (reactiveLEDInfo[reactiveLEDs[i]].action != action)
+			continue;
+		instances++;
+		if (i <= ordinal)
+			instance++;
+	}
+	writeName(name, size, label, 0);
+	const size_t at = strlen(name);
+	writeName(&name[at], size - at, " LED", (instances > 1) ? instance : 0);
 }
 
 // The key of the index-th control; false past the last
@@ -2365,24 +2392,50 @@ void HostLighting::registerReactiveLEDs(uint16_t count) {
 	tokenStale = true;
 }
 
-void HostLighting::reactiveLevels(uint8_t* levels, bool* staged, uint16_t count) {
-	memset(staged, 0, count * sizeof(bool));
+void HostLighting::reactiveLevels(uint8_t* levels, bool* setByHost, uint16_t count) {
+	memset(setByHost, 0, count * sizeof(bool));
+	count = std::min(count, REACTIVE_LED_LIMIT);
+	uint32_t before, after;
+
+	// The lighting report shows under a live host frame
+	const LightingReport& report = LightingReport::getInstance();
+	if (report.isShowingReactiveLEDs()) {
+		const uint16_t reported = std::min(report.getReactiveLEDCount(), reactiveLEDCount);
+		do {
+			while ((before = report.getSequence()) & 1)
+				tight_loop_contents();
+			__mem_fence_acquire();
+			for (uint16_t i = 0; i < reported; i++) {
+				const uint8_t led = reactiveLEDs[i];
+				if (led >= count)
+					continue;
+				levels[led] = report.getReactiveLEDLevel(i);
+				setByHost[led] = true;
+			}
+			__mem_fence_acquire();
+			after = report.getSequence();
+		} while (before != after);
+	}
 	if (!liveActive)
 		return;
-	count = std::min(count, REACTIVE_LED_LIMIT);
+
+	uint8_t staged[REACTIVE_LED_LIMIT];
 	uint32_t bits[REACTIVE_LED_BITS_SIZE];
-	uint32_t before, after;
 	do {
 		while ((before = liveSeq) & 1)
 			tight_loop_contents();
 		__mem_fence_acquire();
-		memcpy(levels, liveLevels, count);
+		memcpy(staged, liveLevels, sizeof(staged));
 		memcpy(bits, liveLevelBits, sizeof(bits));
 		__mem_fence_acquire();
 		after = liveSeq;
 	} while (before != after);
-	for (uint16_t led = 0; led < count; led++)
-		staged[led] = (bits[led / 32] >> (led % 32)) & 1;
+	for (uint16_t led = 0; led < count; led++) {
+		if (!((bits[led / 32] >> (led % 32)) & 1))
+			continue;
+		levels[led] = staged[led];
+		setByHost[led] = true;
+	}
 }
 
 void HostLighting::render(AnimationStation& station, uint32_t* frame, int format) {

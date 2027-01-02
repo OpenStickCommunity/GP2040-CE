@@ -19,10 +19,10 @@ stops.
   XInput setting is Always On.
 - The lighting report, its own add-on and off by default, gives software that
   drives lights through standard HID output values a red, green and blue
-  value for each light.
+  value for each light. Each reactive LED has a level.
 - A host can also light the reactive LEDs, the single-colour LEDs of the
-  Reactive LED add-on. Those it does not light react to their buttons as
-  usual.
+  Reactive LED add-on. A reactive LED that no host lights reacts to its button
+  as usual.
 - The board's own animations return when the host releases control or
   disconnects. When the host stops or crashes they return within a timeout, 2 s
   by default.
@@ -63,8 +63,9 @@ interface next to the regular controller interface. Hosts exchange fixed
   replaces only the pixels the host has staged, and the running animations show
   on the rest.
 - A reactive LED shows the host's level only while the host stages it, in
-  either takeover. Those it does not stage react to their buttons. All of them
-  react again when the host stops.
+  either takeover. Those it does not stage react to their buttons, or show the
+  lighting report's level when it sets one. All of them do so again when the
+  host stops.
 - `HELLO` and the capability pages report the LED map, colour order, board
   identity and current state from the board's live configuration, user remaps
   included. A host can subscribe to be told when they change.
@@ -146,11 +147,21 @@ in a board config.
   several controls share the button. A control's later lights are `Light n`,
   and other lights `Turbo`, `Player n`, `Case n` or `Light n`. Lights past the
   79th have no names.
-- The board shows the values from the first report until USB suspends,
-  unmounts or resets. The animations show until the next report, and lights it
-  does not set are off.
-- The board's brightness applies. A Host Lighting takeover shows over the
-  values.
+- Each reactive LED has one output value, its level, 0-255, in the order of
+  page 14. They have an output report of their own. Its report ID follows the
+  last one for the lights, or is 1 on a board with no lights. Level 0 is off
+  and 255 is the Reactive LED add-on's full brightness.
+- A reactive LED's level is named by its button, such as `B1 LED`, numbered
+  when several reactive LEDs follow the button. One with no named button is
+  `LED #n`, its number in the web configurator. String descriptors hold 239
+  names, and the lights take theirs first.
+- The board shows the values from the first report until USB suspends, unmounts
+  or resets. The animations show until the next report, and lights it does not
+  set are off. The reactive LEDs react to their buttons until their own report
+  arrives.
+- The board's brightness applies to the lights and not to the reactive LEDs. A
+  Host Lighting takeover shows over the values. A reactive LED the takeover
+  does not stage keeps its level from the report.
 
 ## Discovery
 
@@ -275,6 +286,7 @@ their change counters, which start again at 0 with each boot.
 | Stream a whole frame | 8 |
 | Per-light effects with geometry | 8, 12 |
 | Light single reactive LEDs | `STAGE` by reactive LED; 14 |
+| Light only the reactive LEDs and leave the lights as they are | `CONFIGURE` for overlay takeover, then `STAGE` by reactive LED; 14 |
 | Hand single lights back to the animation | `UNSTAGE` in overlay takeover. No pages |
 | Configure host inputs from the board | 9, 10 |
 | Read or set the codes the Keyboard input mode and the keyboard interface send | `SET_KEYBOARD_MAPPING`, when `HELLO` lists it; 1, 10, 11 |
@@ -629,13 +641,17 @@ Each pixel and reactive LED of the staged frame is staged or unstaged.
 | Command | Effect |
 |---|---|
 | `STAGE`, `UNSTAGE` | Change chosen LEDs and reactive LEDs (Staging) |
-| `FILL` | Stages every LED below the addressable LED limit with one pixel |
+| `FILL` | Stages every LED below the addressable LED limit with one pixel, and no reactive LED |
 | `CLEAR` | Unstages every pixel and reactive LED, and sets every pixel to off |
 
 To fill the lights of one kind, send `STAGE` by kind with one entry. An
 unstaged pixel shows off in whole-frame takeover and the on-board animation in
-overlay. An unstaged reactive LED shows its modes (page 14) in either. The
-takeover mode decides nothing else.
+overlay. An unstaged reactive LED shows its modes (page 14) in either, or the
+lighting report's level when it sets one. The takeover mode decides nothing
+else.
+
+In whole-frame takeover, a frame that stages only reactive LEDs turns the
+lights off. In overlay it leaves them as they are.
 
 `COMMIT` publishes the staged frame in one step and starts a takeover when none
 is live. The staged frame is kept while the takeover lasts, so the next frame
@@ -649,9 +665,9 @@ can stage only the pixels that change. A host that does so must:
 Either means that the takeover ended. The host's next frame can already have
 started a new one.
 
-`RELEASE` returns the LEDs to the on-board animations and the reactive LEDs to
-their modes at once, and clears the staged frame, even when no takeover is
-live. A claim survives it.
+`RELEASE` at once returns the LEDs to the on-board animations and the reactive
+LEDs to what they show unstaged. It clears the staged frame, even when no
+takeover is live. A claim survives it.
 
 The following refresh the keepalive of a live takeover and of an unsaved
 brightness step when they succeed, answered or not:
@@ -664,8 +680,9 @@ An unsaved `SET_BRIGHTNESS` also restarts its own step's keepalive. No other
 command refreshes either. `HELLO` and `CLAIM` without these flags do not.
 
 When a takeover ends, the board returns to its animations and the reactive LEDs
-to their modes. It clears the staged frame as `CLEAR` does, so every takeover
-starts from an empty frame. Session state lists what ends a takeover.
+to what they show unstaged. It clears the staged frame as `CLEAR` does, so
+every takeover starts from an empty frame. Session state lists what ends a
+takeover.
 
 `SET_PROFILE` selects the input profile as GP2040-CE's profile hotkeys do. The
 choice is applied live and saved. A profile that does not exist or is not
@@ -1395,8 +1412,8 @@ reply, and bit 1 alone 24.
 | Flags | Bit 0 shared: an earlier record's LED is on the same PWM output, and both show this LED's level; rest zero |
 | Down mode, up mode | `ReactiveLEDMode`, verbatim, 8-bit each: what the LED shows while its button is pressed and while it is released |
 
-A reactive LED shows its modes unless a live host frame stages it (Staging).
-Page 3 names the modes.
+A reactive LED shows its modes unless a live host frame stages it (Staging) or
+the lighting report sets it. Page 3 names the modes.
 
 ### Actions and kinds
 
@@ -1502,7 +1519,9 @@ again.
 
 A reactive LED takes one level from its pixel, the highest of the pixel's
 channels. Level 0 is off and 255 is the Reactive LED add-on's full brightness.
-A reactive LED is never scaled by the board's brightness.
+A reactive LED is never scaled by the board's brightness. To set a level, a
+host sends it in every channel of an RGB pixel. RGB565 cannot carry every
+level.
 
 Pixel formats:
 
@@ -1541,7 +1560,7 @@ white emitter, as the Summary's flag bit 0 shows.
 
 Each LED it reaches becomes as after `CLEAR`, unstaged and off. In overlay
 takeover the on-board animation shows there again. Each reactive LED it reaches
-shows its modes again.
+shows its modes again, or the lighting report's level when it sets one.
 
 Capacity per report:
 

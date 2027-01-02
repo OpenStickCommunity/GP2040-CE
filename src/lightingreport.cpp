@@ -34,13 +34,16 @@
 	0xC0               /* END_COLLECTION                 */
 
 static const uint8_t descriptorHead[] = { DESCRIPTOR_HEAD };
-static const uint8_t descriptorNoLights[] = { DESCRIPTOR_HEAD, DESCRIPTOR_END };
+static const uint8_t descriptorNoValues[] = { DESCRIPTOR_HEAD, DESCRIPTOR_END };
 
 // Sizes of a report ID item, a value's usage and output items, and a string
 // index item
 #define ITEM_REPORT_ID_SIZE  2
 #define ITEM_VALUE_SIZE      5
 #define ITEM_STRING_SIZE     2
+
+static_assert((sizeof(ReactiveLEDOptions::leds) / sizeof(ReactiveLEDInfo)) < CFG_TUD_HID_EP_BUFSIZE,
+	"one report holds every reactive LED's level");
 
 USBFunctionSetting LightingReport::setting(InputMode mode) {
 	const LightingReportOptions& options = Storage::getInstance().getAddonOptions().lightingReportOptions;
@@ -60,9 +63,18 @@ USBFunctionSetting LightingReport::setting(InputMode mode) {
 	}
 }
 
-// The string index of a value's name, 0 past the named lights
+// The ID of the report with a value. The reactive LED report follows the
+// light reports.
+uint8_t LightingReport::valueReport(uint16_t value) {
+	if (value >= (lightCount * CHANNELS))
+		return (uint8_t)(1 + ((lightCount + LIGHTS_PER_REPORT - 1) / LIGHTS_PER_REPORT));
+	return (uint8_t)(1 + (value / VALUES_PER_REPORT));
+}
+
+// The string index of a value's name, 0 past the named values
 uint8_t LightingReport::valueString(uint16_t value) {
-	if (value >= (NAMED_LIGHTS * CHANNELS))
+	const uint16_t named = (value < (lightCount * CHANNELS)) ? (NAMED_LIGHTS * CHANNELS) : NAMED_VALUES;
+	if (value >= named)
 		return 0;
 	uint32_t index = STRING_FIRST + value;
 	if (index >= STRING_MS_OS)
@@ -71,30 +83,31 @@ uint8_t LightingReport::valueString(uint16_t value) {
 }
 
 void LightingReport::build() {
-	const uint16_t lights = HostLighting::getInstance().getLightCount();
-	const uint16_t valueCount = lights * CHANNELS;
-	const uint16_t reports = (lights + LIGHTS_PER_REPORT - 1) / LIGHTS_PER_REPORT;
-	uint16_t length = sizeof(descriptorHead) + 1;
-	if (reports > 1)
-		length += (reports - 1) * ITEM_REPORT_ID_SIZE;
-	for (uint16_t v = 0; v < valueCount; v++)
-		length += ITEM_VALUE_SIZE + ((valueString(v) != 0) ? ITEM_STRING_SIZE : 0);
-
-	if (lights == 0) {
-		descriptor = (uint8_t*)descriptorNoLights;
-		descriptorLength = sizeof(descriptorNoLights);
+	lightCount = HostLighting::getInstance().getLightCount();
+	reactiveLEDCount = HostLighting::getInstance().getReactiveLEDCount();
+	const uint16_t valueCount = lightCount * CHANNELS + reactiveLEDCount;
+	if (valueCount == 0) {
+		descriptor = (uint8_t*)descriptorNoValues;
+		descriptorLength = sizeof(descriptorNoValues);
 		return;
 	}
 
+	uint16_t length = sizeof(descriptorHead) + 1;
+	length += (valueReport(valueCount - 1) - 1) * ITEM_REPORT_ID_SIZE;
+	for (uint16_t v = 0; v < valueCount; v++)
+		length += ITEM_VALUE_SIZE + ((valueString(v) != 0) ? ITEM_STRING_SIZE : 0);
+
 	// The SDK's malloc and calloc panic when they fail
 	uint8_t* built = (uint8_t*)malloc(length);
-	uint8_t* lightValues = (uint8_t*)calloc(valueCount, 1);
+	values = (uint8_t*)calloc(valueCount, 1);
 	uint16_t at = sizeof(descriptorHead);
 	memcpy(built, descriptorHead, at);
+	uint8_t report = 1;
 	for (uint16_t v = 0; v < valueCount; v++) {
-		if ((v != 0) && ((v % (LIGHTS_PER_REPORT * CHANNELS)) == 0)) {
+		if (valueReport(v) != report) {
+			report = valueReport(v);
 			built[at++] = 0x85;                                   // REPORT_ID
-			built[at++] = (uint8_t)(1 + (v / (LIGHTS_PER_REPORT * CHANNELS)));
+			built[at++] = report;
 		}
 		built[at++] = 0x0A;                                       // USAGE (Instance v + 1)
 		built[at++] = (uint8_t)((v + 1) & 0xFF);
@@ -109,8 +122,6 @@ void LightingReport::build() {
 	}
 	built[at++] = 0xC0;                                           // END_COLLECTION
 
-	values = lightValues;
-	lightCount = lights;
 	descriptorLength = at;
 	descriptor = built;
 }
@@ -147,38 +158,53 @@ void LightingReport::setReport(uint8_t report_id, hid_report_type_t report_type,
 	}
 	if ((report_type != HID_REPORT_TYPE_OUTPUT) || (report_id == 0))
 		return;
-	const uint32_t first = (uint32_t)(report_id - 1) * LIGHTS_PER_REPORT;
-	if (first >= lightCount)
+	const uint16_t lightValues = lightCount * CHANNELS;
+	const bool isReactiveLEDReport = (report_id == valueReport(lightValues));
+	const uint32_t first = isReactiveLEDReport ? lightValues : ((uint32_t)(report_id - 1) * VALUES_PER_REPORT);
+	const uint32_t end = isReactiveLEDReport ? (lightValues + reactiveLEDCount) : lightValues;
+	if (first >= end)
 		return;
-	const uint16_t count = (uint16_t)(((lightCount - first) < LIGHTS_PER_REPORT) ? (lightCount - first) : LIGHTS_PER_REPORT);
-	if (bufsize < (count * CHANNELS))
+	const uint16_t count = (uint16_t)(((end - first) < VALUES_PER_REPORT) ? (end - first) : VALUES_PER_REPORT);
+	if (bufsize < count)
 		return;
 
 	sequence = sequence + 1;
 	__mem_fence_release();
-	// A report after the values were hidden starts from every light off
-	if (!showing)
-		memset(values, 0, lightCount * CHANNELS);
-	memcpy(&values[first * CHANNELS], buffer, count * CHANNELS);
+	// A report after the values were hidden starts from every light off. The
+	// reactive LED report sets every level.
+	if (!isReactiveLEDReport && !showing)
+		memset(values, 0, lightValues);
+	memcpy(&values[first], buffer, count);
 	__mem_fence_release();
 	sequence = sequence + 1;
-	showing = true;
+	if (isReactiveLEDReport)
+		showingReactiveLEDs = true;
+	else
+		showing = true;
 }
 
-// A value's name, its light's name from Host Lighting and the channel
+// A value's name, from Host Lighting. A light's name is followed by the
+// channel.
 const uint16_t* LightingReport::getString(uint8_t index) {
-	if ((lightCount == 0) || (index < STRING_FIRST) || (index == STRING_MS_OS))
+	if ((index < STRING_FIRST) || (index == STRING_MS_OS))
 		return nullptr;
 	const uint16_t value = (uint16_t)(index - STRING_FIRST - ((index > STRING_MS_OS) ? 1 : 0));
-	if ((value >= (lightCount * CHANNELS)) || (value >= (NAMED_LIGHTS * CHANNELS)))
+	const uint16_t lightValues = lightCount * CHANNELS;
+	if ((value >= (lightValues + reactiveLEDCount)) || (valueString(value) == 0))
 		return nullptr;
 
 	static const char channels[CHANNELS] = { 'R', 'G', 'B' };
 	char text[sizeof(name) / sizeof(name[0])];
-	HostLighting::getInstance().getLightName(value / CHANNELS, text, sizeof(text) - 2);
-	size_t length = strlen(text);
-	text[length++] = ' ';
-	text[length++] = channels[value % CHANNELS];
+	size_t length;
+	if (value < lightValues) {
+		HostLighting::getInstance().getLightName(value / CHANNELS, text, sizeof(text) - 2);
+		length = strlen(text);
+		text[length++] = ' ';
+		text[length++] = channels[value % CHANNELS];
+	} else {
+		HostLighting::getInstance().getReactiveLEDName(value - lightValues, text, sizeof(text));
+		length = strlen(text);
+	}
 	for (size_t i = 0; i < length; i++)
 		name[1 + i] = (uint8_t)text[i];
 	name[0] = (uint16_t)((TUSB_DESC_STRING << 8) | (2 * length + 2));
@@ -198,13 +224,19 @@ void __not_in_flash_func(LightingReport::process)() {
 	if (!busReset)
 		return;
 	busReset = false;
-	showing = false;
+	hide();
 }
 
 void LightingReport::usbUnmounted() {
-	showing = false;
+	hide();
 }
 
 void LightingReport::usbSuspended() {
+	hide();
+}
+
+// The animations show again, and the reactive LEDs follow their buttons
+void LightingReport::hide() {
 	showing = false;
+	showingReactiveLEDs = false;
 }
