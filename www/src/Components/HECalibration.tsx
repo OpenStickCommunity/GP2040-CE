@@ -35,6 +35,26 @@ import {
 
 const ADC_MAX = 4096;
 
+// Averaging for "Calibrate Idle" / "Calibrate Pressed": the page polls every 50 ms, so 20 samples cover about a second
+const CALIBRATION_SAMPLE_COUNT = 20;
+// A spread wider than this (ADC counts) over the sampling window means the key is still moving or the signal is noisy
+const CALIBRATION_UNSTABLE_SPREAD = 60;
+
+const summarizeSamples = (samples: number[]) => {
+	if (samples.length === 0) {
+		return { mean: 0, spread: 0, count: 0 };
+	}
+	let sum = 0;
+	let min = samples[0];
+	let max = samples[0];
+	for (const sample of samples) {
+		sum += sample;
+		if (sample < min) min = sample;
+		if (sample > max) max = sample;
+	}
+	return { mean: sum / samples.length, spread: max - min, count: samples.length };
+};
+
 type HECalibrationProps = {
 	calibrateAllLoop: boolean;
 	calibrationTarget: number;
@@ -83,6 +103,27 @@ const HECalibration = ({
 	const [rtReleaseSensitivity, setRtReleaseSensitivity] = useState(100);
 	const [rtSeparateSensitivity, setRtSeparateSensitivity] = useState(false);
 	const [rtContinuous, setRtContinuous] = useState(false);
+	const samples = useRef<number[]>([]);
+	const [spread, setSpread] = useState(0);
+
+	const clearSamples = () => {
+		samples.current = [];
+		setSpread(0);
+	};
+
+	const pushSample = (value: number) => {
+		samples.current.push(value);
+		if (samples.current.length > CALIBRATION_SAMPLE_COUNT) {
+			samples.current.shift();
+		}
+		setSpread(summarizeSamples(samples.current).spread);
+	};
+
+	// Mean of the last samples, falls back to the current reading when nothing was collected (e.g. web test mode)
+	const getAveragedVoltage = () => {
+		const { mean, count } = summarizeSamples(samples.current);
+		return count > 0 ? Math.round(mean) : voltage;
+	};
 
 	const travelMm = Number(values?.heTriggerSwitchTravel) || 0;
 	const calibration = {
@@ -260,6 +301,7 @@ const HECalibration = ({
 
 	const updateCalibrationRead = (step: number) => {
 		setCalibrationStep(step);
+		clearSamples();
 		// Begin reading
 		if (timerId.current) clearInterval(timerId.current);
 		const intervalId = setInterval(() => {
@@ -323,7 +365,26 @@ const HECalibration = ({
 		} else {
 			// set the read voltage from real HE
 			setVoltage(data.voltage);
+			pushSample(data.voltage);
 		}
+	};
+
+	const noiseText = () => {
+		const unstable = spread > CALIBRATION_UNSTABLE_SPREAD;
+		return (
+			<small className={unstable ? 'text-danger' : 'text-muted'}>
+				{t('HETrigger:calibration-noise-text', {
+					defaultValue: 'Spread over the last second: {{spread}}',
+					spread,
+				})}
+				{unstable
+					? ' - ' +
+						t('HETrigger:calibration-unstable-text', {
+							defaultValue: 'hold the key still',
+						})
+					: ''}
+			</small>
+		);
 	};
 
 	const firstStep = () => {
@@ -347,6 +408,7 @@ const HECalibration = ({
 				</Col>
 				<Col xs={12} className="mb-3">
 					<h3>{voltage}</h3>
+					{noiseText()}
 				</Col>
 			</Row>
 		);
@@ -373,6 +435,7 @@ const HECalibration = ({
 				</Col>
 				<Col xs={12} className="mb-3">
 					<h3>{voltage}</h3>
+					{noiseText()}
 				</Col>
 				<Col xs={3} className="mb-3">
 					<Button
@@ -708,7 +771,7 @@ const HECalibration = ({
 				<Modal.Footer>
 					<Button
 						onClick={() => {
-							setVoltageIdle(voltage);
+							setVoltageIdle(getAveragedVoltage());
 							updateCalibrationRead(1);
 						}}
 						hidden={calibrationStep !== 0}
@@ -724,10 +787,12 @@ const HECalibration = ({
 					</Button>
 					<Button
 						onClick={() => {
-							setVoltagePressed(voltage);
-							setPolarity(voltage < voltageIdle);
+							const pressedVoltage = getAveragedVoltage();
+							setVoltagePressed(pressedVoltage);
+							setPolarity(pressedVoltage < voltageIdle);
 							setVoltageActive(
-								voltageIdle + Math.floor((voltage - voltageIdle) * 0.625),
+								voltageIdle +
+									Math.floor((pressedVoltage - voltageIdle) * 0.625),
 							);
 							updateCalibrationRead(2);
 						}}
